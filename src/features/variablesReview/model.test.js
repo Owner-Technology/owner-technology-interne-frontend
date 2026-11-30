@@ -145,3 +145,51 @@ test("counted and pending commissions display, only counted ones enter the total
   assert.equal(data.entries[0].originChannel, "WEB");
   assert.equal(resolveDeal(data, data.entries[0], settings.deals.E1).overridden, true);
 });
+
+// Coefficient servi par le serveur (statement.defaults) : tant que le réglage du mois ne le change pas, chaque vente
+// garde sa formule, donc son propre coefficient (règle datée, règle propre à une personne, vente d'un autre mois).
+const servedSource = {
+  cells: {
+    G1: { input: "Fixe Octobre" }, H1: { input: "1000" },
+    C1: { input: "2160" }, E1: { input: "=C1/12*1.5" },          // Ads, barème du head
+    C2: { input: "2160" }, E2: { input: "=C2/12*1.3" },          // Ads, coefficient propre à la vente
+    C3: { input: "3000" }, T3: { input: "=C3/12*0.3" },          // part d'équipe propre au vendeur (barème 0,5)
+    N1: { input: "=H1+E1+E2+T3" },
+  },
+  entries: [
+    { amountCell: "E1", originChannel: "ADS", plan: "M" },
+    { amountCell: "E2", originChannel: "ADS", plan: "M" },
+    { amountCell: "E3", teamCell: "T3", originChannel: "CC", plan: "M" },
+  ],
+};
+const servedRules = {
+  ADS: { enabled: true, coefficient: "1.5", coefficientAnnual: "1.7", team: "0.3" },
+  CC: { enabled: true, coefficient: "2", coefficientAnnual: "2.2", team: "0.5" },
+};
+const servedStatement = { totalCell: "N1", entryRefs: ["E1", "E2"], teamRefs: ["T3"], defaults: { acquisition: servedRules } };
+
+test("réglage du mois inchangé : chaque vente et chaque part d'équipe gardent le coefficient du serveur", () => {
+  const model = statementModel(servedSource, servedStatement, {}, { acquisition: servedRules });
+  assert.deepEqual([model.calculator.value("E1").toFixed(2), model.calculator.value("E2").toFixed(2)], ["270.00", "234.00"]);
+  assert.equal(model.calculator.value("T3").toFixed(2), "75.00");
+  assert.equal(model.total.toFixed(2), "1579.00");
+  assert.deepEqual(model.appliedAcquisition, { E1: "ADS", E2: "ADS", T3: "CC" });
+});
+
+test("réglage du mois changé : il s'applique à toutes les ventes du canal, et à la part d'équipe du canal", () => {
+  const ads = statementModel(servedSource, servedStatement, {}, {
+    acquisition: { ...servedRules, ADS: { ...servedRules.ADS, coefficient: "1.4" } } });
+  assert.deepEqual([ads.calculator.value("E1").toFixed(2), ads.calculator.value("E2").toFixed(2)], ["252.00", "252.00"]);
+  assert.equal(ads.calculator.value("T3").toFixed(2), "75.00");
+  const team = statementModel(servedSource, servedStatement, {}, {
+    acquisition: { ...servedRules, CC: { ...servedRules.CC, team: "0.4" } } });
+  assert.equal(team.calculator.value("T3").toFixed(2), "100.00");
+  assert.equal(team.calculator.value("E2").toFixed(2), "234.00");
+});
+
+test("canal corrigé à la main : la vente prend le coefficient du nouveau canal, même réglage inchangé", () => {
+  const source = { ...servedSource, entries: servedSource.entries.map((e) => (e.amountCell === "E2"
+    ? { ...e, baseByChannel: { ADS: "C2/12", CC: "C2/12" } } : e)) };
+  const model = statementModel(source, servedStatement, {}, { acquisition: servedRules, deals: { E2: { channel: "CC" } } });
+  assert.equal(model.calculator.value("E2").toFixed(2), "360.00");
+});
