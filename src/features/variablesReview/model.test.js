@@ -18,7 +18,7 @@ const data = {
   },
   statements: [{ totalCell: "N1" }, { totalCell: "N2" }],
 };
-test("palier : un minimum sur le total du mois, fixe, commissions et primes compris (feuille Apports d'affaires)", () => {
+test("palier : un minimum sur le total du mois, fixe et commissions ; une prime s'ajoute au palier (dev 30/11/2026)", () => {
   const tiered = (amount, { refs = ["E1"], changes = {}, settings = {}, binding } = {}) => statementModel(data, {
     totalCell: "N1", tier: { reached: { sales: 5, amount }, monthSales: 5, retracted: 0, refs, binding },
   }, changes, settings);
@@ -27,7 +27,10 @@ test("palier : un minimum sur le total du mois, fixe, commissions et primes comp
   assert.equal(under.total.toFixed(2), "2500.00");                   // 500 de fixe + 200 + 1 800 = le palier
   assert.equal(under.remainder.toFixed(2), "0.00");
   const withBonus = tiered("2500", { binding: true, settings: { bonuses: [{ label: "Prime", amount: "300" }] } });
-  assert.deepEqual([withBonus.tier.complement.toFixed(2), withBonus.total.toFixed(2)], ["1500.00", "2500.00"]);
+  assert.deepEqual([withBonus.tier.complement.toFixed(2), withBonus.total.toFixed(2)], ["1800.00", "2800.00"]);   // 2 500 + 300
+  const before = statementModel(data, { totalCell: "N1", tier: { reached: { sales: 5, amount: "2500" }, monthSales: 5, refs: ["E1"],
+    binding: true, bonusesInTier: true } }, {}, { bonuses: [{ label: "Prime", amount: "300" }] });
+  assert.deepEqual([before.tier.complement.toFixed(2), before.total.toFixed(2)], ["1500.00", "2500.00"]);       // avant nov. 2026
   const over = tiered("650", { binding: true });
   assert.equal(over.tier.complement.toFixed(2), "0.00");             // 700 ≥ 650 : aucun complément
   assert.equal(over.total.toFixed(2), "700.00");

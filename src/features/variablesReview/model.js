@@ -32,14 +32,17 @@ export function validateTiers(tiers) {
 }
 // Palier du relevé (statement.tier, décidé par le serveur), règle de la feuille de paie « Apports d'affaires » : un
 // minimum sur le total du mois, fixe + commissions des ventes du mois (tier.refs, aux coefficients du brouillon) +
-// part d'un head sur les ventes de son équipe signées dans le mois (tier.teamRefs) + primes. Il ne joue que si ce total
-// est en dessous (tier.binding) ; le complément est la différence, jamais négative.
+// part d'un head sur les ventes de son équipe signées dans le mois (tier.teamRefs). À partir de novembre 2026 les primes
+// n'y entrent pas : elles s'ajoutent au palier (dev 30/11/2026 : « une prime ne peut pas te faire le palier, ni te faire
+// toucher moins ») ; avant, la feuille de paie les comptait (tier.bonusesInTier, décidé par le serveur). Il ne joue que
+// si ce total est en dessous (tier.binding) ; le complément est la différence, jamais négative.
 export function tierOf(statement, calculator, { fixed = ZERO, bonuses = ZERO } = {}) {
   const tier = statement.tier;
   if (!tier?.reached || tier.binding === false) return null;
   const sum = (refs) => (refs || []).reduce((n, r) => n.add(calculator.value(r)), ZERO);
   const monthCommission = sum(tier.refs);
-  const monthTotal = fixed.add(monthCommission).add(sum(tier.teamRefs)).add(bonuses);
+  const bonusesInTier = tier.bonusesInTier === true;
+  const monthTotal = fixed.add(monthCommission).add(sum(tier.teamRefs)).add(bonusesInTier ? bonuses : ZERO);
   const gap = Rational.from(tier.reached.amount).sub(monthTotal);
   return {
     reached: tier.reached,
@@ -47,6 +50,7 @@ export function tierOf(statement, calculator, { fixed = ZERO, bonuses = ZERO } =
     retracted: tier.retracted,
     monthCommission,
     monthTotal,
+    bonusesInTier,
     complement: gap.n > 0n ? gap : ZERO,
   };
 }

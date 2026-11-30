@@ -17,10 +17,11 @@ const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
 const s = (n) => (n > 1 ? "s" : "");
 const salesText = (n) => (n ? plural(n, "vente") : "");
 
-// Calcul du complément, sous sa ligne : « 3 200,00 € garantis − 3 054,00 € de fixe, commissions et primes ».
-export const tierNote = ({ guaranteed, total, over }, format) => (over
-  ? `fixe, commissions et primes au-dessus des ${format(guaranteed)} garantis`
-  : `${format(guaranteed)} garantis − ${format(total)} de fixe, commissions et primes`);
+// Calcul du complément, sous sa ligne : « 3 200,00 € garantis − 3 054,00 € de fixe et commissions » (primes à part).
+export const tierNote = ({ guaranteed, total, over, bonusesInTier = false }, format) => {
+  const what = bonusesInTier ? "fixe, commissions et primes" : "fixe et commissions";
+  return over ? `${what} au-dessus des ${format(guaranteed)} garantis` : `${format(guaranteed)} garantis − ${format(total)} de ${what}`;
+};
 
 // Part d'équipe d'un head, découpée comme ses ventes : signée dans le mois et payée dans le mois (paid), signée dans le
 // mois et pas payée dans le mois (later : la Caisse), signée avant et payée ce mois (before).
@@ -78,7 +79,8 @@ export function ticketLines({ period, model, gross, teamShare, missed, bonuses =
   if (tier) {
     const guaranteed = Rational.from(tier.reached.amount);
     add({ key: "tier", label: `Complément palier ${tier.reached.sales} ventes`, amount: tier.complement, action: "tiers", icon: "pencil" });
-    add({ key: "tier-math", kind: "note", tier: { guaranteed, total: tier.monthTotal, over: tier.complement.n === 0n } });
+    add({ key: "tier-math", kind: "note", tier: { guaranteed, total: tier.monthTotal, over: tier.complement.n === 0n,
+      bonusesInTier: tier.bonusesInTier } });
   }
   if (team) {
     add({ key: "team", label: "Part d’équipe du mois", count: salesText(team.paid.count + team.later.count) || "0 vente",
