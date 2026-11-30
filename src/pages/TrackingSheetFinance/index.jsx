@@ -75,7 +75,7 @@ import { getColors } from '../../utils/ceoColors.js';
 import '../../index.css';
 
 import TableView from './TableView.jsx';
-import { canEditPaymentDates, financeRole, loadPaymentDateAccess, paymentDateIdentity } from './paymentDateAccess.js';
+import { canEditPaymentDates, canEnterPayments, financeRole, loadPaymentDateAccess, paymentDateIdentity } from './paymentDateAccess.js';
 import DetailPanel from './DetailPanel.jsx';
 // `displayEtat` : l'état affiché sur le board Owner/Opti'Lex, calculé par le
 // back (`etat_affiche`) — la même valeur que le board, jamais recalculée ici.
@@ -461,6 +461,7 @@ export default function TrackingSheetFinance() {
   const paymentDateAccount = paymentDateIdentity(currentUser);
   const [paymentDateAccess, setPaymentDateAccess] = useState(null);
   const paymentDatesEditable = canEditPaymentDates(currentUser, paymentDateAccess);
+  const paymentEntry = canEnterPayments(currentUser, paymentDateAccess);
   // Rôle tel que la page le juge : le serveur peut donner la direction
   // financière à un compte sur cette page seulement (GET /access).
   const pageRole = financeRole(currentUser, paymentDateAccess);
@@ -1714,6 +1715,7 @@ export default function TrackingSheetFinance() {
                 rows={filteredRows}
                 onPatchRow={onPatchRow}
                 paymentDatesEditable={paymentDatesEditable}
+                paymentEntry={paymentEntry}
                 financeRole={pageRole}
                 boardMap={boardMap}
                 onOpenRow={onOpenRow}
@@ -1744,6 +1746,7 @@ export default function TrackingSheetFinance() {
         boardMap={boardMap}
         onBoardEtatChange={onBoardEtatChange}
         financeRole={pageRole}
+        paymentEntry={paymentEntry}
         onShowToast={showToast}
         rows={rows}
         scope={scope}

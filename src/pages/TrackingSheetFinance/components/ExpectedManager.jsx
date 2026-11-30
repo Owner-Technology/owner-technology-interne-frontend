@@ -146,6 +146,8 @@ export default function ExpectedManager({
   open, onClose, clientId, client, periods, deferrals, scope, onDone, onShowToast,
   // Direction : les gestes s'appliquent. Équipe finance : ils partent en demande.
   canApply = true,
+  // Faux : le serveur retire la saisie des paiements à ce compte (le reçu reste en lecture ; attendus et reste dû inchangés).
+  canEnterPayments = true,
   // Corrections du reste dû déjà posées (profil, kind 'outstanding').
   outstanding = [],
   // Reports d'attendu en vigueur (profil, `reports`).
@@ -1163,7 +1165,7 @@ export default function ExpectedManager({
                             />
                           </span>
                           <span style={{ textAlign: 'right' }}>
-                            {receiptEditable(r.key, r.recu) ? (
+                            {canEnterPayments && receiptEditable(r.key, r.recu) ? (
                               <AmountInput
                                 width={82}
                                 value={recDrafts[r.id] ?? ''}
@@ -1171,7 +1173,7 @@ export default function ExpectedManager({
                                 onChange={(v) => setRecDrafts((d) => ({ ...d, [r.id]: v }))}
                               />
                             ) : (
-                              <span title={FUTURE_RECEIPT_TITLE} style={{ fontSize: 11.5, color: N.textFaint }}>—</span>
+                              <span title={canEnterPayments ? FUTURE_RECEIPT_TITLE : 'Saisie des paiements non autorisée pour ce compte'} style={{ fontSize: 11.5, color: N.textFaint }}>—</span>
                             )}
                           </span>
                           <span style={{ textAlign: 'right' }}>

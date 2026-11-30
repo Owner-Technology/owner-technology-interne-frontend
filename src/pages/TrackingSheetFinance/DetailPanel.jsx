@@ -163,6 +163,7 @@ export default function DetailPanel({
   boardMap,        // Map numero_client → row board Owner/Opti'Lex (états)
   onBoardEtatChange, // (numero_client, payload) → POST /optilex/etat-change
   financeRole = apiClient.getUser()?.role, // rôle de la page Finance servi par l'API
+  paymentEntry = true, // faux si le serveur retire la saisie des paiements à ce compte
   onShowToast,     // (msg, type?) → reuses page-level toast
   onPromiseChanged, // () → le parent recharge la ligne (promesse de règlement)
   rows,            // current period rows (so we can find focused row immediately)
@@ -1102,7 +1103,7 @@ export default function DetailPanel({
                       periods={periods}
                       scope={scope}
                       canEdit={canEdit}
-                      canEditMoney={canEditMoney}
+                      canEditMoney={canEditMoney && paymentEntry}
                       readOnly={readOnly}
                       onShowToast={onShowToast}
                       reloadKey={profile?.companies?.length || 0}
@@ -1154,6 +1155,7 @@ export default function DetailPanel({
           <ExpectedManager
             open={expectedOpen && (canEditMoney || canProposeMoney)}
             canApply={canEditMoney}
+            canEnterPayments={paymentEntry}
             currentUserId={apiClient.getUser()?.id || null}
             onClose={() => setExpectedOpen(false)}
             clientId={clientId}

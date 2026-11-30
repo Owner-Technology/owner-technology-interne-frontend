@@ -538,7 +538,7 @@ test('month remains explicit for partial, future, paused and deferred installmen
 
 // L'accès nominatif aux dates n'ouvre jamais la saisie des montants.
 import { canEditAmounts } from './constants.js';
-import { canEditPaymentDates, financeRole, loadPaymentDateAccess, paymentDateIdentity } from './paymentDateAccess.js';
+import { canEditPaymentDates, canEnterPayments, financeRole, loadPaymentDateAccess, paymentDateIdentity } from './paymentDateAccess.js';
 
 test('dates de paiement : refus par défaut, autorisation serveur stricte et propre au compte', () => {
   const user = { id: 'finance-one', role: 'finance_team' };
@@ -614,6 +614,38 @@ test('direction financière nominative : le rôle de la page vient du serveur, l
   assert.equal(financeRole({ id: 'boss', role: 'ceo' }, null), 'ceo');
   const failing = { getUser: () => user, request: async () => { throw new Error('403'); } };
   assert.equal(financeRole(user, await loadPaymentDateAccess(failing)), 'finance_team');
+});
+
+// Saisie des paiements retirée par le serveur à un compte qui garde ses droits de direction : encaissements, dates, ventilation.
+test('saisie des paiements : retirée par le serveur, la direction du compte reste', async () => {
+  const user = { id: 'finance-one', role: 'finance_team' };
+  const client = { getUser: () => user, request: async () => ({
+    can_edit_payment_dates: false, can_enter_payments: false, finance_role: 'finance_director' }) };
+  const access = await loadPaymentDateAccess(client);
+  assert.equal(access.paymentEntry, false);
+  assert.equal(canEnterPayments(user, access), false);
+  assert.equal(canEditPaymentDates(user, access), false);                     // le rôle de direction ne rouvre pas les dates
+  assert.equal(financeRole(user, access), 'finance_director');                // le reste des gestes de direction demeure
+  assert.equal(canEditAmounts(financeRole(user, access)), true);
+});
+
+test('saisie des paiements : ouverte par défaut, avant la réponse, en cas d’erreur et pour les autres comptes', async () => {
+  const user = { id: 'finance-one', role: 'finance_team' };
+  for (const access of [undefined, null, {}, { identity: paymentDateIdentity(user) },
+    { identity: paymentDateIdentity(user), paymentEntry: true },
+    { identity: 'finance-two:finance_team', paymentEntry: false }]) {          // réponse d'un autre compte : ignorée
+    assert.equal(canEnterPayments(user, access), true);
+  }
+  assert.equal(canEnterPayments(null, { identity: null, paymentEntry: false }), true);
+  const direction = { id: 'direction', role: 'finance_director' };
+  const client = { getUser: () => direction, request: async () => ({ can_edit_payment_dates: true, can_enter_payments: true }) };
+  const access = await loadPaymentDateAccess(client);
+  assert.equal(canEnterPayments(direction, access), true);
+  assert.equal(canEditPaymentDates(direction, access), true);
+  // Réponse sans le champ (serveur plus ancien) ou en échec : l'écran ne ferme rien, seul le serveur refuse.
+  for (const request of [async () => ({ can_edit_payment_dates: true }), async () => { throw new Error('403'); }]) {
+    assert.equal((await loadPaymentDateAccess({ getUser: () => direction, request })).paymentEntry, true);
+  }
 });
 
 test('pause : la fiche affiche début et fin quand les deux sont connus', () => {

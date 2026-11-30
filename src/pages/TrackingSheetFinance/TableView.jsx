@@ -152,12 +152,12 @@ const CELL_PAD_X = 12;
 // Champs backend par vision : `SCOPE_FIELDS` importé de constants.js
 // (source unique partagée avec index.jsx et DetailPanel depuis la phase 3).
 
-function buildCols(scope, paymentDatesEditable = false, role = apiClient.getUser()?.role) {
+function buildCols(scope, paymentDatesEditable = false, role = apiClient.getUser()?.role, paymentEntry = true) {
   const isGlobal = scope === 'global';
   // L'équipe finance ne saisit pas les encaissements : ses cellules de
   // montants restent en lecture. Les dates disposent d'une permission
   // séparée, fournie par le serveur sans élargir les droits sur les montants.
-  const amounts = canEditAmounts(role);
+  const amounts = canEditAmounts(role) && paymentEntry;
   const contract = canEditContract(role);
   const entityGroup = `entity_${scope}`;
   return {
@@ -230,9 +230,9 @@ function HeaderTypeIcon({ kind, Icon = null }) {
 const GUTTER = 0; // Retiré 2026-05-11 : drag handle pas branché, créait un espace inutile à gauche de N°
 
 // ── Util : compute derived col config based on splitActive + scope ─────────
-function useColumnConfig(splitActive, scope, paymentDatesEditable, role) {
+function useColumnConfig(splitActive, scope, paymentDatesEditable, role, paymentEntry = true) {
   return useMemo(() => {
-    const colsForScope = buildCols(scope, paymentDatesEditable, role);
+    const colsForScope = buildCols(scope, paymentDatesEditable, role, paymentEntry);
     const allScopeKeys = Object.keys(colsForScope);
     const keys = splitActive
       ? allScopeKeys.filter((k) => colsForScope[k].splitVisible)
@@ -245,7 +245,7 @@ function useColumnConfig(splitActive, scope, paymentDatesEditable, role) {
     }, {});
     const totalWidth = keys.reduce((acc, k) => acc + cols[k].w, 0);
     return { keys, cols, stickyKeys, stickyLefts, totalWidth };
-  }, [splitActive, scope, paymentDatesEditable, role]);
+  }, [splitActive, scope, paymentDatesEditable, role, paymentEntry]);
 }
 
 // ── Header (Notion-style label band) ──────────────────────────────────────
@@ -1620,6 +1620,7 @@ export default function TableView({
   onPatchRow,
   paymentDatesEditable = false, // permission nominative servie par l'API
   financeRole = apiClient.getUser()?.role, // rôle de la page Finance servi par l'API
+  paymentEntry = true, // faux si le serveur retire la saisie des paiements à ce compte
   boardMap,            // Map numero_client → row board (états Owner/Opti'Lex)
   onOpenClient,        // legacy (kept for back-compat)
   onOpenRow,           // (row) → opens the DetailPanel (only via OUVRIR button)
@@ -1634,8 +1635,8 @@ export default function TableView({
   showColRef,          // ref whose .current = (key) => show one col (called from parent)
 }) {
   const [scrollParent, setScrollParent] = useState(null);
-  const { keys: allKeys, cols: allCols } = useColumnConfig(splitActive, scope, paymentDatesEditable, financeRole);
-  const amountsEditable = canEditAmounts(financeRole);
+  const { keys: allKeys, cols: allCols } = useColumnConfig(splitActive, scope, paymentDatesEditable, financeRole, paymentEntry);
+  const amountsEditable = canEditAmounts(financeRole) && paymentEntry;
 
   // ── Bascule de vision : fondu SANS démontage ─────────────────────────────
   // La page ne reconstruit plus la table quand on change d'entité (elle le
