@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { ChevronRight, FileDown, History, Layers, Pencil, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
 import { money } from "./calculation.js";
 import { InfoTip } from "./InfoTip.jsx";
@@ -31,7 +30,7 @@ const MISSED = {
 // valeurs secondaires glissent de quelques pixels, décalées de 30 ms. Une valeur inchangée ne bouge pas.
 export function PersonCard({
   source, row, model, error, settings, monthText, readingDay, entry, teamShare, missed, gross, carried,
-  onCoefficients, onTiers, onHistory, onFixed, onBreakdown, onTeam, onMissed, onBonusAdd, onBonusRemove, onCheckRules, onTierValidate,
+  onCoefficients, onTiers, onHistory, onFixed, onBreakdown, onTeam, onMissed, onBonusAdd, onBonusRemove, onCheckRules, onTierValidate, tierPending,
   onPayslip, payslipBusy = false,
 }) {
   const from = entryOffset(entry, 6);
@@ -180,7 +179,7 @@ export function PersonCard({
               </div>
             </div>
             {model?.statementTier?.reached && model.statementTier.above && (
-              <TierValidate tier={model.statementTier} onChoose={onTierValidate} />
+              <TierValidate tier={model.statementTier} pending={tierPending} onChoose={onTierValidate} />
             )}
             <span className="vr-pay-group">Détail de la Rém. globale</span>
             <div className="vr-ticket">
@@ -218,18 +217,10 @@ export function PersonCard({
 
 // Palier dépassé : toutes les ventes du mois sont validées par défaut ; Paul peut le désactiver pour cette personne
 // (dev 30/11/2026). Le choix s'affiche tout de suite ; le serveur recalcule ensuite la Rém. nette et la Caisse.
-function TierValidate({ tier, onChoose }) {
-  const [on, setOn] = useState(!!tier.validate);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => { setOn(!!tier.validate); setBusy(false); }, [tier.validate]);
-  const toggle = async (next) => {
-    if (busy) return;
-    setOn(next);
-    setBusy(true);
-    const ok = await onChoose?.(next);
-    if (ok === false) setOn(!!tier.validate);
-    setBusy(false);
-  };
+function TierValidate({ tier, pending, onChoose }) {
+  const busy = !!pending;
+  const on = busy ? pending.value : !!tier.validate;
+  const toggle = (next) => { if (!busy) onChoose?.(next); };
   return (
     <label className={`vr-tier-validate${busy ? " busy" : ""}`}>
       <span className="vr-switch">
@@ -239,8 +230,9 @@ function TierValidate({ tier, onChoose }) {
       </span>
       <span className="vr-tier-validate-text">
         <b>Valider toutes les ventes du mois</b>
-        <small>Palier {tier.reached.sales} ventes dépassé</small>
+        <small>{busy ? "Recalcul de la Rém. nette…" : `Palier ${tier.reached.sales} ventes dépassé`}</small>
       </span>
+      {busy && <span className="vr-tier-validate-spinner" role="status" aria-label="Recalcul en cours" />}
     </label>
   );
 }

@@ -659,7 +659,10 @@ button.vr-group:hover { background: color-mix(in srgb, var(--vr-sunken) 60%, var
 
 
 .vr-tier-validate { display: flex; align-items: center; gap: 12px; margin: 4px 0 14px; padding: 12px 14px; border: 1px solid var(--vr-border-strong); border-radius: 12px; background: var(--vr-accent-soft); cursor: pointer; }
-.vr-tier-validate.busy { opacity: 0.75; transition: opacity 0.15s ease; }
+.vr-tier-validate.busy { cursor: progress; }
+.vr-tier-validate-spinner { width: 18px; height: 18px; margin-left: auto; flex: none; border: 2px solid var(--vr-accent-soft-2); border-top-color: var(--vr-accent); border-radius: 50%; animation: vr-spin 0.8s linear infinite; }
+.vr-pay-side:has(.vr-tier-validate.busy) .vr-total { opacity: 0.45; transition: opacity 0.15s ease; }
+@media (prefers-reduced-motion: reduce) { .vr-tier-validate-spinner { animation-duration: 2s; } }
 .vr-tier-validate-text { display: flex; flex-direction: column; gap: 2px; }
 .vr-tier-validate-text b { font-size: 14px; font-weight: 600; }
 .vr-tier-validate-text small { color: var(--vr-soft); font-size: 12px; }
