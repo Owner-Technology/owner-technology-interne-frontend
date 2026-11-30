@@ -60,10 +60,28 @@ export function statementModel(data, statement, changes = {}, settings = {}) {
     })
     .filter((r) => /^E\d+$/.test(r));
   const appliedAcquisition = {};
+  // Coefficient du mois identique à celui que le serveur sert pour ce relevé (statement.defaults) : la vente garde
+  // la formule du serveur, qui porte son propre coefficient (règle datée, règle propre à une personne, vente signée
+  // un autre mois). Le réglage de la page ne s'applique que s'il a été changé, ou si le canal a été corrigé.
+  const served = statement.defaults?.acquisition || {};
+  const sameNumber = (a, b) => {
+    try {
+      return a != null && b != null && Rational.from(String(a)).sub(Rational.from(String(b))).n === 0n;
+    } catch {
+      return false;
+    }
+  };
+  const planCoefficient = (rule, plan) => (plan === "A" ? rule?.coefficientAnnual ?? rule?.coefficient : rule?.coefficient);
   for (const ref of statement.entryRefs || commissionRefs) {
-    const deal = resolveDeal(data, {amountCell:ref}, settings.deals?.[ref], original);
+    const stored = settings.deals?.[ref];
+    const deal = resolveDeal(data, {amountCell:ref}, stored, original);
     const rule = settings.acquisition?.[deal?.channel];
     if (!rule?.enabled || deal?.exception) continue;
+    if (!deal.overridden && stored?.base == null && deal.baseExpression
+      && sameNumber(planCoefficient(rule, deal.plan), planCoefficient(served[deal.channel], deal.plan))) {
+      appliedAcquisition[ref] = deal.channel;
+      continue;
+    }
     if (deal.base === "" || deal.base == null)
       throw new Error(
         `${ref} : précisez la base de calcul pour appliquer la règle ${deal.channel}.`,
@@ -88,6 +106,11 @@ export function statementModel(data, statement, changes = {}, settings = {}) {
     const entry = teamEntries.get(ref);
     const rule = settings.acquisition?.[entry?.originChannel];
     if (!entry || !rule?.enabled || rule.team == null || settings.deals?.[ref]?.exception) continue;
+    // Part d'équipe du mois inchangée : la cellule garde la part du serveur (elle peut être propre au vendeur).
+    if (sameNumber(rule.team, served[entry.originChannel]?.team)) {
+      appliedAcquisition[ref] = entry.originChannel;
+      continue;
+    }
     if (Rational.from(rule.team).n < 0n)
       throw new Error("La base et le coefficient doivent être positifs ou nuls.");
     const base = splitCoefficient(data.cells?.[ref]?.input)?.baseExpression || `C${ref.slice(1)}/12`;

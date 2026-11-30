@@ -2,7 +2,7 @@ import { ChevronRight, FileDown, History, Layers, Pencil, Plus, SlidersHorizonta
 import { money } from "./calculation.js";
 import { InfoTip } from "./InfoTip.jsx";
 import { entryOffset, GLIDE_STEP } from "./motion.js";
-import { CHANNELS, decimalLabel, monthName, ofMonth } from "./presentation.js";
+import { CHANNELS, decimalLabel, monthName } from "./presentation.js";
 import { StatusIcon } from "./StatusIcon.jsx";
 import { ticketLines, tierNote } from "./ticket.js";
 import { ProfileAvatar } from "./profileAvatar.jsx";
@@ -10,15 +10,20 @@ import { Glide, Roll } from "./transitions.jsx";
 import { IconButton } from "./ui.jsx";
 
 const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
-// Raison du manque à gagner : même mot, même icône et même couleur que les groupes du tableau.
-const MISSED = { pending: { label: "Pas encore payées", tone: "waiting" }, lost: { label: "Clients perdus", tone: "lost" } };
+// Lignes de la Caisse et des clients perdus : même mot, même icône et même couleur que les groupes du tableau.
+const MISSED = {
+  deferred: { label: "Payées plus tard", tone: "later" },
+  pending: { label: "Pas encore payées", tone: "waiting" },
+  lost: { label: "Clients perdus", tone: "lost" },
+};
 
-// Carte de la personne ouverte : trois totaux qui s'additionnent, puis le report.
-// - « Va toucher ce mois » : rémunération du mois (fixe, commissions comptées, part d'équipe, primes) ;
-// - « Manque à gagner » : ce qu'elle aurait pu toucher en plus si les clients des ventes du mois avaient payé
-//   (pas encore payés, perdus) ; pour un head, ses ventes puis celles de son équipe ;
-// - « Aurait dû toucher » = va toucher ce mois + manque à gagner ;
-// - « Reporté » (dans aucun total) : clients payés le mois suivant, versé avec la paie de ce mois-là.
+// Carte de la personne ouverte, comme la feuille de paie « Apports d'affaires » (dev 30/11/2026) :
+// - « Rém. globale » : fixe, primes, commissions de toutes les ventes signées dans le mois (payées ou non) et, pour
+//   un head, sa part sur les ventes de son équipe signées dans le mois ; clients perdus exclus ;
+// - « Caisse » : dans la Rém. globale, ce dont le client n'a pas payé la 1re échéance dans le mois (payé un mois
+//   suivant, ou pas encore payé) ; versé avec la paie du mois où le client paie ;
+// - « Rém. nette » : versée pour le mois = Rém. globale − Caisse + ventes d'avant payées ce mois ;
+// - clients perdus : hors des trois chiffres, listés sous la Caisse.
 // Chaque ligne ouvre sa modification ou les ventes concernées ; les règles ne valent que pour ce mois.
 // Mouvement : tout change dans la même image ; seul le grand total roule, l'identité et les
 // valeurs secondaires glissent de quelques pixels, décalées de 30 ms. Une valeur inchangée ne bouge pas.
@@ -36,8 +41,10 @@ export function PersonCard({
     .filter(([key]) => settings.acquisition?.[key]?.team != null)
     .map(([key, name]) => `${decimalLabel(settings.acquisition[key].team)} ${name.toLowerCase()}`)
     .join(", ");
-  const missedLines = (groups, scope) => ["pending", "lost"].filter((status) => groups[status].count > 0).map((status) => {
-    const group = groups[status], { label, tone } = MISSED[status], amount = money(group.amount);
+  const missedLines = (groups, scope, statuses) => statuses.filter((status) => groups[status].count > 0).map((status) => {
+    const group = groups[status], { tone } = MISSED[status], amount = money(group.amount);
+    const label = status === "deferred" && group.months.length === 1
+      ? `Payées en ${monthName(group.months[0], period)}` : MISSED[status].label;
     return (
       <Glide as="div" key={`${scope}|${status}`} id={`${row.person}|${scope}|${status}|${group.count}|${amount}`} className="vr-missed-item" {...glide(2)}>
         <button type="button" className="vr-pay-line" data-missed={`${scope}-${status}`} onClick={() => onMissed(scope, status)}>
@@ -53,18 +60,18 @@ export function PersonCard({
       </Glide>
     );
   });
-  // Report : clients payés après le mois, la commission est versée avec la paie du mois du paiement (ni ce mois-ci,
-  // ni en plus). Ventes de la personne et, pour un head, de son équipe.
-  const deferred = missed ? [missed.own, missed.team].filter(Boolean).map((g) => g.deferred) : [];
-  const laterCount = deferred.reduce((n, g) => n + g.count, 0);
-  const laterMonths = [...new Set(deferred.flatMap((g) => g.months))].sort();
-  const laterMonth = laterMonths.length === 1 ? monthName(laterMonths[0], period) : null;
-  const ownMissed = missed ? missedLines(missed.own, "own") : [];
-  const teamMissed = missed?.team ? missedLines(missed.team, "team") : [];
-  // Ticket « Brut du mois » : lignes calculées par ticketLines (même source que le relevé PDF), branchées ici sur
-  // les actions de la carte (ventes concernées, paliers, fixe, primes, détail de la rémunération).
-  const ticket = model && gross ? ticketLines({ period, model, gross, teamShare, bonuses, fixedMissing }) : null;
-  const brut = ticket ? ticket.brut : model?.total;
+  // Caisse : clients payés après le mois ou pas encore payés, ventes de la personne puis, pour un head, de son
+  // équipe. Clients perdus : à part, hors des trois chiffres.
+  const CAISSE = ["deferred", "pending"];
+  const ownCaisse = missed ? missedLines(missed.own, "own", CAISSE) : [];
+  const teamCaisse = missed?.team ? missedLines(missed.team, "team", CAISSE) : [];
+  const ownLost = missed ? missedLines(missed.own, "own", ["lost"]) : [];
+  const teamLost = missed?.team ? missedLines(missed.team, "team", ["lost"]) : [];
+  // Ticket du mois : lignes calculées par ticketLines (même source que le relevé PDF), branchées ici sur les actions
+  // de la carte (ventes concernées, paliers, fixe, primes, détail de la rémunération).
+  const ticket = model && gross ? ticketLines({ period, model, gross, teamShare, missed, bonuses, fixedMissing }) : null;
+  const globale = ticket ? ticket.globale : model?.total;
+  const caisse = ticket ? ticket.caisse.amount : null;
   const actions = {
     "sales:ALL": () => onMissed("own", "ALL"), "sales:counted": () => onMissed("own", "counted"),
     "sales:deferred": () => onMissed("own", "deferred"), "sales:pending": () => onMissed("own", "pending"),
@@ -114,14 +121,13 @@ export function PersonCard({
         </Glide>
         <InfoTip label="À propos de ce calcul">
           <ul>
-            <li>Brut du mois : fixe, commissions des ventes signées dans le mois (payées ce mois ou plus tard), commissions des ventes antérieures payées ce mois{teamShare ? ", part d’équipe" : ""} et primes. Les clients perdus n’y sont pas.</li>
-            <li>Va toucher ce mois : le brut moins les clients qui paient plus tard ; versé le 1er du mois suivant.</li>
-            <li>Une vente compte dans la rémunération du mois où le client a payé sa première échéance Owner.</li>
+            <li>Rém. globale : fixe, primes et commissions de toutes les ventes signées dans le mois, payées ou non{teamShare ? ", avec la part d’équipe sur les ventes de l’équipe signées dans le mois" : ""}. Les clients perdus n’y sont pas.</li>
+            <li>Caisse : dans la Rém. globale, les ventes dont le client n’a pas payé sa première échéance Owner dans le mois ; versées avec la paie du mois où il paie.</li>
+            <li>Rém. nette : la Rém. globale moins la Caisse, plus les ventes des mois d’avant payées ce mois ; versée le 1er du mois suivant.</li>
+            <li>Rétractation actée au board : aucune commission, même si le client avait payé.</li>
             <li>Palier (ventes signées dans le mois, rétractations actées retirées) : un minimum sur le total du mois, fixe, commissions de ces ventes et primes. S’il est au-dessus, la personne touche le palier et toutes ces ventes comptent ce mois-ci, payées ou non ; sinon, chaque vente compte au mois où le client paie.</li>
-            <li>Commission : base × coefficient. Base : prix Owner / 12 ; à partir de 6 salariés en cold call, Ads et cold call setter, (total × 80 %) / 12, comme l’Excel.</li>
+            <li>Commission : base × coefficient. Base : prix Owner de la grille / 12 pour 1-2 et 3-5 salariés ; à partir de 6 salariés en cold call, Ads et cold call setter, (total × 80 %) / 12, comme l’Excel. Ventes signées avant septembre 2026 : (total × 80 %) / 12 à toutes les tranches.</li>
             {teamShare && <li>Part d’équipe : chaque vente d’un membre de son équipe CRM, au mois où le client paie sa 1re échéance ; base de la vente × {teamCoefficients}.</li>}
-            <li>Manque à gagner : ce que la personne aurait pu toucher en plus si les clients des ventes du mois avaient payé (pas encore payés, perdus).</li>
-            <li>Dans la paie d’octobre : clients payés le mois suivant ; la commission est dans la rémunération de ce mois-là, pas en plus.</li>
             <li>Barème en vérification.</li>
             {readingDay && <li>Données CRM lues le {readingDay}.</li>}
           </ul>
@@ -144,34 +150,27 @@ export function PersonCard({
         <div className="vr-pay">
           <div className="vr-pay-side" data-side="paid">
             <div className="vr-pay-head">
-              <span className="vr-kicker">Brut du mois</span>
-              <strong className="vr-num vr-total"><Roll id={money(brut)} direction={entry.direction}>{money(brut)}</Roll></strong>
+              <span className="vr-kicker">Rém. globale</span>
+              <strong className="vr-num vr-total"><Roll id={money(globale)} direction={entry.direction}>{money(globale)}</Roll></strong>
             </div>
             <div className="vr-ticket">{ticket?.lines.map(lineView)}</div>
           </div>
           <div className="vr-pay-side missed" data-side="missed">
             <div className="vr-pay-head">
-              <span className="vr-kicker">Manque à gagner du mois</span>
-              <strong className="vr-num vr-total-missed"><Glide id={money(missed?.total ?? null)} {...glide(1)}>{money(missed?.total ?? null)}</Glide></strong>
+              <span className="vr-kicker">Caisse</span>
+              <strong className="vr-num vr-total-missed"><Glide id={money(caisse)} {...glide(1)}>{money(caisse)}</Glide></strong>
             </div>
             <div className="vr-pay-lines">
-              {!ownMissed.length && !teamMissed.length && <div className="vr-pay-none">Aucun : pas de client impayé ni perdu sur les ventes du mois.</div>}
-              {teamMissed.length > 0 && ownMissed.length > 0 && <span className="vr-pay-group">Ses ventes</span>}
-              {ownMissed}
-              {teamMissed.length > 0 && <span className="vr-pay-group">Part d’équipe</span>}
-              {teamMissed}
+              {!ownCaisse.length && !teamCaisse.length && <div className="vr-pay-none">Rien en caisse : tous les clients du mois ont payé.</div>}
+              {teamCaisse.length > 0 && ownCaisse.length > 0 && <span className="vr-pay-group">Ses ventes</span>}
+              {ownCaisse}
+              {teamCaisse.length > 0 && <span className="vr-pay-group">Part d’équipe</span>}
+              {teamCaisse}
+              {(ownLost.length > 0 || teamLost.length > 0) && <span className="vr-pay-group">Hors rémunération</span>}
+              {ownLost}
+              {teamLost}
             </div>
           </div>
-          {laterCount > 0 && (
-            <button type="button" className="vr-later" data-later onClick={() => onMissed("own", "deferred")}
-              title="Clients payés après le mois : la commission est dans la paie de ce mois-là, ni dans ce mois ni dans le manque à gagner.">
-              <StatusIcon tone="later" size={15} />
-              <span className="vr-later-label">{laterMonth ? `Dans la paie ${ofMonth(laterMonth)}` : "Dans une paie suivante"}
-                <small>{plural(laterCount, "vente")} · clients payés {laterMonth ? `en ${laterMonth}` : "plus tard"}</small></span>
-              <b className="vr-num">{money(missed.later)}</b>
-              <ChevronRight size={15} className="vr-pay-go" />
-            </button>
-          )}
         </div>
       )}
     </section>

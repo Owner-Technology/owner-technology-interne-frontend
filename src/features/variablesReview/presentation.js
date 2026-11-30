@@ -45,10 +45,13 @@ export const rangeLabel = (range) => (range ? `${range} salariés` : "Tranche no
 export const euros = (value) => money(value).replace(/,00(?=\u00a0€$)/, "");
 
 // Base d'une vente écrite comme dans l'Excel : « (5 760 € × 80 %) / 12 » (total = prix Owner / 0,7) ou
-// « 2 160 € / 12 » (prix Owner). null pour une base saisie à la main ou une formule libre.
+// « 2 160 € / 12 » (prix Owner, du contrat ou de la grille). null pour une base saisie à la main ou une formule libre.
 export function baseCaption(cells, baseExpression) {
   const expr = String(baseExpression || "").replace(/\s/g, "").replace(/^\((.*)\)$/, "$1");
   const total = /^C(\d+)\/0\.7\*0\.8\/12$/.exec(expr), owner = /^C(\d+)\/12$/.exec(expr);
+  // Prix Owner de la grille (contrat resté à l'ancien prix) : « 2 160 € / 12 ».
+  const grid = /^(\d+(?:\.\d+)?)\/12$/.exec(expr);
+  if (grid) return `${euros(Rational.from(grid[1]))} / 12`;
   const annual = (row) => {
     try {
       return Rational.from(String(cells?.[`C${row}`]?.input ?? ""));
