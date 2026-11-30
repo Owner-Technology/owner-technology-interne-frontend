@@ -91,6 +91,9 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
       };
     }
   }, [initialDraft, source.sha256]);
+  // Choix « valider toutes les ventes du mois » en cours d'enregistrement : {statementId, value}, gardé ici pour que la
+  // carte montre le nouveau choix et le recalcul jusqu'au bout, même si elle se redessine.
+  const [tierPending, setTierPending] = useState(null);
   const [draft, setDraft] = useState(loaded.draft),
     // Bloquant (brouillon illisible ou révision dépassée) : plus aucune écriture avant rechargement.
     [blockingError, setBlockingError] = useState(loaded.error),
@@ -530,9 +533,18 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
                 onMissed={showMissed}
                 onBonusAdd={() => setPanel("bonus")}
                 onBonusRemove={(b) => updateSettings({ ...settings, bonuses: settings.bonuses.filter((x) => x.id !== b.id) }, "Retrait de prime", b.label)}
-                onTierValidate={(next) => updateSettings({ ...settings, tierValidate: next },
-                  next ? "Toutes les ventes du mois versées" : "Ventes payées seulement",
-                  `Palier ${statement.tier?.reached?.sales} ventes dépassé`)}
+                tierPending={tierPending?.statementId === statement.id ? tierPending : null}
+                onTierValidate={async (next) => {
+                  if (tierPending) return;
+                  setTierPending({ statementId: statement.id, value: next });
+                  try {
+                    await updateSettings({ ...settings, tierValidate: next },
+                      next ? "Toutes les ventes du mois versées" : "Ventes payées seulement",
+                      `Palier ${statement.tier?.reached?.sales} ventes dépassé`);
+                  } finally {
+                    setTierPending(null);
+                  }
+                }}
                 onCheckRules={() => setPanel("rules")}
                 onPayslip={downloadPayslip}
                 payslipBusy={payslipBusy}
