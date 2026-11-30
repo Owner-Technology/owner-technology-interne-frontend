@@ -136,7 +136,7 @@ export function PersonCard({
             <li>Caisse : ce que les clients n’ont pas encore payé, en cumul. Les ventes du mois dont la première échéance Owner n’est pas payée dans le mois, plus ce qui reste des mois d’avant ; versé avec la paie du mois où le client paie.</li>
             <li>Rém. nette : la Rém. globale moins la Caisse du mois, plus les ventes des mois d’avant payées ce mois ; versée le 1er du mois suivant.</li>
             <li>Rétractation actée au board : aucune commission, même si le client avait payé.</li>
-            <li>Palier (ventes signées dans le mois, rétractations actées retirées) : un minimum sur le total du mois, fixe, commissions de ces ventes et primes. S’il est au-dessus, la personne touche le palier et toutes ces ventes comptent ce mois-ci, payées ou non ; sinon, chaque vente compte au mois où le client paie.</li>
+            <li>Palier (ventes signées dans le mois, rétractations actées retirées) : un minimum sur le total du mois, fixe et commissions de ces ventes ; les primes s’ajoutent au palier. S’il est au-dessus, la personne touche le palier et toutes ces ventes comptent ce mois-ci, payées ou non ; sinon, chaque vente compte au mois où le client paie.</li>
             <li>Commission : base × coefficient. Base : prix Owner de la grille / 12 pour 1-2 et 3-5 salariés ; à partir de 6 salariés en cold call, Ads et cold call setter, (total × 80 %) / 12, comme l’Excel. Ventes signées avant septembre 2026 : (total × 80 %) / 12 à toutes les tranches.</li>
             {teamShare && <li>Part d’équipe : chaque vente d’un membre de son équipe CRM, au mois où le client paie sa 1re échéance ; base de la vente × {teamCoefficients}.</li>}
             <li>Barème en vérification.</li>
