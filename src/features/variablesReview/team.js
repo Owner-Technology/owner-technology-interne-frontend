@@ -253,6 +253,36 @@ export function missedOf(statement, entries, model, teamEntries, currentMonth) {
   return { own, team, total: sum(["pending", "lost"]), later: sum(["deferred"]) };
 }
 
+// Caisse des mois d'avant (dev 30/11/2026, comme la feuille de paie : la Caisse d'un mois garde ce qui n'est toujours
+// pas payé des mois précédents). Ventes de la personne signées avant le mois du relevé, pas perdues, et pas encore
+// comptées à la fin de ce mois (payées plus tard, ou pas encore payées) ; pour un head, même chose pour les parts sur
+// les ventes de son équipe. Montants des cellules du serveur (coefficient de chaque vente).
+// Le cumul part de septembre 2026, comme la feuille de paie (grilles du 01/09/2026) : une vente plus ancienne jamais
+// payée (client en pause ou impayé depuis des mois) reste visible dans son mois de signature, pas dans la Caisse.
+export const CARRIED_FROM_MONTH = "2026-09";
+export function carriedOf(source, statement, model) {
+  const period = statement.period;
+  const group = () => ({ amount: ZERO, count: 0, refs: [] });
+  const own = group(), team = Array.isArray(statement.teamRefs) ? group() : null;
+  const open = (entry, monthKey) => {
+    const signed = signedMonthOf(entry), counted = monthOf(entry, monthKey);
+    return !!signed && signed >= CARRIED_FROM_MONTH && signed < period && entry.finance?.status !== "lost" && !entry.retracted
+      && (!counted || counted > period);
+  };
+  const add = (to, ref) => {
+    to.count++;
+    to.refs.push(ref);
+    try {
+      to.amount = to.amount.add(model.calculator.value(ref));
+    } catch { /* valeur illisible : comptée dans le nombre seulement */ }
+  };
+  for (const entry of source.entries || []) {
+    if (entry.person === statement.person && open(entry, "countedMonth")) add(own, entry.amountCell);
+    if (team && entry.teamCell && entry.teamHead === statement.person && open(entry, "teamCountedMonth")) add(team, entry.teamCell);
+  }
+  return { own, team, amount: own.amount.add(team ? team.amount : ZERO), count: own.count + (team ? team.count : 0) };
+}
+
 // Règle de paliers en vigueur un mois donné (la dernière commencée au plus tard ce mois), générale (userId null) ou
 // d'une personne ; null sans règle. Le serveur applique les paliers ; l'éditeur part de ces règles.
 export function latestTierRule(rules, userId, month) {

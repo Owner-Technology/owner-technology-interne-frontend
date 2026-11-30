@@ -3,8 +3,10 @@
 // envoyé au sales. Les trois chiffres de la feuille de paie « Apports d'affaires » :
 // - Rém. globale : fixe + primes + commissions de toutes les ventes signées dans le mois, payées ou non, et, pour un
 //   head, sa part sur les ventes de son équipe signées dans le mois ; les clients perdus n'y sont pas (montrés barrés) ;
-// - Caisse : dans la Rém. globale, ce dont le client n'a pas payé la 1re échéance dans le mois (versé quand il paie) ;
-// - Rém. nette : ce qui est versé pour le mois = Rém. globale − Caisse + ventes des mois d'avant payées ce mois.
+// - Caisse du mois : dans la Rém. globale, ce dont le client n'a pas payé la 1re échéance dans le mois (versé quand
+//   il paie) ; la carte y ajoute ce qui reste des mois d'avant (team.js, carriedOf) pour la Caisse en cumul ;
+// - Rém. nette : ce qui est versé pour le mois = Rém. globale − Caisse du mois + ventes des mois d'avant payées ce mois.
+// Le variable (Rém. globale avant fixe et primes) a toujours sa ligne.
 //
 // Ligne : { key, label, kind (sub | note | subtotal | total | net), count, amount (Rational ou texte), struck, pill
 // (« au palier »), attention, sign, action, icon }. action / icon : ce que la carte branche au clic ; le PDF les ignore.
@@ -89,10 +91,9 @@ export function ticketLines({ period, model, gross, teamShare, missed, bonuses =
       label: `client${s(team.lost.count)} perdu${s(team.lost.count)}, non compté${s(team.lost.count)}`,
       count: salesText(team.lost.count), amount: team.lost.amount, action: "team" });
   }
-  // Sous-total du variable dès qu'il additionne plus d'une ligne.
-  if (1 + (tier ? 1 : 0) + (team ? 1 : 0) > 1)
-    add({ key: "variable", kind: "subtotal", label: tier ? `Variable du mois · palier ${tier.reached.sales} ventes` : "Variable du mois",
-      amount: variable });
+  // Variable du mois : la Rém. globale avant fixe et primes, toujours montrée.
+  add({ key: "variable", kind: "subtotal", label: tier ? `Variable du mois · palier ${tier.reached.sales} ventes` : "Variable du mois",
+    detail: "avant fixe et primes", amount: variable });
   add({ key: "fixed", label: "Fixe", amount: model.fixedCell ? model.fixed : "Non identifié", attention: fixedMissing ? "Fixe à saisir" : null,
     disabled: !model.fixedCell, action: "fixed", icon: "pencil" });
   add({ key: "bonuses", label: "Primes", amount: model.bonuses, action: "bonus", icon: "plus" });
@@ -100,7 +101,7 @@ export function ticketLines({ period, model, gross, teamShare, missed, bonuses =
     bonus: b, action: "bonus-remove" });
   if (model.remainder.n !== 0n) add({ key: "remainder", label: "Autres ajustements", amount: model.remainder });
   add({ key: "globale", kind: "total", label: "Rém. globale", amount: globale });
-  if (caisse.count) add({ key: "caisse", label: "Caisse", detail: `clients pas encore payés fin ${month}`, count: salesText(caisse.count),
+  if (caisse.count) add({ key: "caisse", label: "Caisse du mois", detail: `clients pas encore payés fin ${month}`, count: salesText(caisse.count),
     amount: caisse.amount, sign: "−", action: g.pending.count ? "sales:pending" : gross.later.count ? "sales:deferred" : "team", icon: "chevron" });
   if (before.count) {
     add({ key: "before", label: `Ventes d’avant payées en ${month}`, count: salesText(before.count),
