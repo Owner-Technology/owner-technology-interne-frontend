@@ -39,7 +39,7 @@ export function performanceRows(perfData, callsData, canal, keyForName) {
       conv_global: ratio(sig, la), conv_calls_to_answered: ratio(human, ct),
       conv_answered_to_r1p: ratio(c?.r1_from_answered ?? r1p, c?.repondu_lead ?? ca),
       conv_r1p_to_r1r: presence(due.r1_done_due, due.r1_due, r1d, r1p),
-      conv_r2p_to_r2r: presence(due.r2_done_due, due.r2_due, r2d, r2p), conv_sales: ratio(sig, r2d),
+      conv_r2p_to_r2r: presence(due.r2_done_due, due.r2_due, r2d, r2p), conv_sales: ratio(p.nbr_signed || 0, r2d),
     };
   }).sort((a, b) => b.signatures - a.signatures || b.conv_global - a.conv_global || a.salesName.localeCompare(b.salesName, 'fr'));
 }
@@ -85,5 +85,5 @@ export function performanceTotals(rows) {
     conv_global:ratio(t.signatures,t.leads_assigned), conv_calls_to_answered:ratio(callsHuman,callsTotal),
     conv_answered_to_r1p:ratio(t.r1_from_answered,t.unique_answered),
     conv_r1p_to_r1r:presence(t.r1_done_due,t.r1_due,t.r1_done,t.r1_placed),
-    conv_r2p_to_r2r:presence(t.r2_done_due,t.r2_due,t.r2_done,t.r2_placed), conv_sales:ratio(t.signatures,t.r2_done)};
+    conv_r2p_to_r2r:presence(t.r2_done_due,t.r2_due,t.r2_done,t.r2_placed), conv_sales:ratio(t.signed,t.r2_done)};
 }

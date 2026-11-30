@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import {performanceRows,isPerformanceSalesPerson,visibleHeadcount} from './performanceSales.js';
 const person = (name, extra={}) => ({name, leads_assigned:0, nbr_appel:0, r1p:0, r1r:0, r2p:0, r2r:0, nbr_signature:0, total_cash:0, total_revenue:0, ...extra});
 const key = s => s.toLowerCase();
-test('uses the selected channel and its sales as the conversion numerator', () => {
-  const p = {ads_view:{by_person:[person('Alex', {r2p:10,r2r:5,nbr_signature:2})]}};
-  const [r] = performanceRows(p,null,'ads',key);
-  assert.equal(r.conv_sales,40); assert.equal(r.r2_done,5);
+test('Conv.V. = contracts signed (Yousign) / R2 done, not declared sales', async () => {
+  const {performanceTotals} = await import('./performanceSales.js');
+  const p = {ads_view:{by_person:[person('Alex', {r2p:10,r2r:5,nbr_signature:2,nbr_signed:3}),person('Bea', {r2p:4,r2r:4,nbr_signature:4,nbr_signed:1})]}};
+  const rows = performanceRows(p,null,'ads',key), alex = rows.find(r => r.salesName === 'Alex');
+  assert.equal(alex.conv_sales,60); assert.equal(alex.r2_done,5); assert.equal(alex.signatures,2);
+  assert.equal(performanceTotals(rows).conv_sales,(4 / 9) * 100);
 });
 test('sales with only scheduled appointments are retained; empty rows are not', () => {
   const p = {global_view:{by_person:[person('New sales',{r1p:2}),person('Inactive')]}};
