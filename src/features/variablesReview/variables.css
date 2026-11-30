@@ -658,6 +658,8 @@ button.vr-group:hover { background: color-mix(in srgb, var(--vr-sunken) 60%, var
 .vr-line-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 
 
-.vr-ticket-line.choice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-.vr-tier-choice { margin-top: 0; }
-.vr-tier-choice.busy { opacity: 0.7; transition: opacity 0.15s ease; }
+.vr-tier-validate { display: flex; align-items: center; gap: 12px; margin: 4px 0 14px; padding: 12px 14px; border: 1px solid var(--vr-border-strong); border-radius: 12px; background: var(--vr-accent-soft); cursor: pointer; }
+.vr-tier-validate.busy { opacity: 0.75; transition: opacity 0.15s ease; }
+.vr-tier-validate-text { display: flex; flex-direction: column; gap: 2px; }
+.vr-tier-validate-text b { font-size: 14px; font-weight: 600; }
+.vr-tier-validate-text small { color: var(--vr-soft); font-size: 12px; }

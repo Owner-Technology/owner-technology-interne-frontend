@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
-import { motion as Motion } from "framer-motion";
 import { ChevronRight, FileDown, History, Layers, Pencil, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
 import { money } from "./calculation.js";
 import { InfoTip } from "./InfoTip.jsx";
-import { entryOffset, GLIDE_STEP, SPRING_UI } from "./motion.js";
+import { entryOffset, GLIDE_STEP } from "./motion.js";
 import { CHANNELS, decimalLabel, monthName } from "./presentation.js";
 import { StatusIcon } from "./StatusIcon.jsx";
 import { ticketLines, tierNote } from "./ticket.js";
@@ -94,7 +93,6 @@ export function PersonCard({
   const icons = { chevron: <ChevronRight size={15} />, pencil: <Pencil size={13} />, plus: <Plus size={15} /> };
   const tierPill = <span className="vr-pill" title="Comptée ce mois-ci grâce au palier atteint, même si le client n’a pas encore payé">au palier</span>;
   const lineView = (l) => {
-    if (l.kind === "choice") return <TierChoice key={l.key} line={l} onChoose={onTierValidate} />;
     if (l.kind === "note") {
       return (
         <div key={l.key} data-line={l.key} className="vr-ticket-line note static">
@@ -181,6 +179,9 @@ export function PersonCard({
                 <small className="vr-figure-note">versée ce mois</small>
               </div>
             </div>
+            {model?.statementTier?.reached && model.statementTier.above && (
+              <TierValidate tier={model.statementTier} onChoose={onTierValidate} />
+            )}
             <span className="vr-pay-group">Détail de la Rém. globale</span>
             <div className="vr-ticket">
               {ticket?.lines.flatMap((l, i, all) => (all[i - 1]?.key === "globale"
@@ -215,33 +216,31 @@ export function PersonCard({
   );
 }
 
-// Au-dessus du palier : Paul choisit ce qui est versé ce mois-ci. Le choix s'affiche tout de suite ; le serveur recalcule
-// ensuite la Rém. nette et la Caisse.
-const TIER_CHOICES = [["all", "Toutes les ventes du mois"], ["paid", "Ventes payées seulement"]];
-function TierChoice({ line, onChoose }) {
-  const [shown, setShown] = useState(line.choice);
+// Palier dépassé : toutes les ventes du mois sont validées par défaut ; Paul peut le désactiver pour cette personne
+// (dev 30/11/2026). Le choix s'affiche tout de suite ; le serveur recalcule ensuite la Rém. nette et la Caisse.
+function TierValidate({ tier, onChoose }) {
+  const [on, setOn] = useState(!!tier.validate);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { setShown(line.choice); setBusy(false); }, [line.choice]);
-  const choose = async (key) => {
-    if (key === shown || busy) return;
-    setShown(key);
+  useEffect(() => { setOn(!!tier.validate); setBusy(false); }, [tier.validate]);
+  const toggle = async (next) => {
+    if (busy) return;
+    setOn(next);
     setBusy(true);
-    const ok = await onChoose?.(key === "all");
-    if (ok === false) setShown(line.choice);
+    const ok = await onChoose?.(next);
+    if (ok === false) setOn(!!tier.validate);
     setBusy(false);
   };
   return (
-    <div data-line={line.key} className="vr-ticket-line choice static">
-      <span className="vr-ticket-label">{line.label}</span>
-      <div className={`vr-segments vr-tier-choice${busy ? " busy" : ""}`} role="radiogroup" aria-label={line.label}>
-        {TIER_CHOICES.map(([key, name]) => (
-          <button type="button" role="radio" aria-checked={shown === key} key={key} disabled={busy}
-            className={`vr-segment ${shown === key ? "active" : ""}`} onClick={() => choose(key)}>
-            {shown === key && <Motion.span layoutId={`vr-tier-choice-${line.key}`} className="vr-segment-active" transition={SPRING_UI} />}
-            <span>{name}</span>
-          </button>
-        ))}
-      </div>
-    </div>
+    <label className={`vr-tier-validate${busy ? " busy" : ""}`}>
+      <span className="vr-switch">
+        <input type="checkbox" checked={on} disabled={busy} onChange={(e) => toggle(e.target.checked)}
+          aria-label="Valider toutes les ventes du mois" />
+        <span aria-hidden="true" />
+      </span>
+      <span className="vr-tier-validate-text">
+        <b>Valider toutes les ventes du mois</b>
+        <small>Palier {tier.reached.sales} ventes dépassé</small>
+      </span>
+    </label>
   );
 }
