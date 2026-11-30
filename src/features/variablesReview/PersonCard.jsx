@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { ChevronRight, FileDown, History, Layers, Pencil, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
 import { money } from "./calculation.js";
 import { InfoTip } from "./InfoTip.jsx";
@@ -87,7 +88,7 @@ export function PersonCard({
     "sales:ALL": () => onMissed("own", "ALL"), "sales:counted": () => onMissed("own", "counted"),
     "sales:deferred": () => onMissed("own", "deferred"), "sales:pending": () => onMissed("own", "pending"),
     "sales:lost": () => onMissed("own", "lost"), tiers: onTiers, team: onTeam || onBreakdown, fixed: onFixed,
-    bonus: onBonusAdd, breakdown: onBreakdown, "tier-validate": onTierValidate,
+    bonus: onBonusAdd, breakdown: onBreakdown,
   };
   const icons = { chevron: <ChevronRight size={15} />, pencil: <Pencil size={13} />, plus: <Plus size={15} /> };
   const tierPill = <span className="vr-pill" title="Comptée ce mois-ci grâce au palier atteint, même si le client n’a pas encore payé">au palier</span>;
@@ -178,6 +179,9 @@ export function PersonCard({
                 <small className="vr-figure-note">versée ce mois</small>
               </div>
             </div>
+            {model?.statementTier?.reached && model.statementTier.above && (
+              <TierValidate tier={model.statementTier} onChoose={onTierValidate} />
+            )}
             <span className="vr-pay-group">Détail de la Rém. globale</span>
             <div className="vr-ticket">
               {ticket?.lines.flatMap((l, i, all) => (all[i - 1]?.key === "globale"
@@ -209,5 +213,34 @@ export function PersonCard({
         </div>
       )}
     </section>
+  );
+}
+
+// Palier dépassé : toutes les ventes du mois sont validées par défaut ; Paul peut le désactiver pour cette personne
+// (dev 30/11/2026). Le choix s'affiche tout de suite ; le serveur recalcule ensuite la Rém. nette et la Caisse.
+function TierValidate({ tier, onChoose }) {
+  const [on, setOn] = useState(!!tier.validate);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { setOn(!!tier.validate); setBusy(false); }, [tier.validate]);
+  const toggle = async (next) => {
+    if (busy) return;
+    setOn(next);
+    setBusy(true);
+    const ok = await onChoose?.(next);
+    if (ok === false) setOn(!!tier.validate);
+    setBusy(false);
+  };
+  return (
+    <label className={`vr-tier-validate${busy ? " busy" : ""}`}>
+      <span className="vr-switch">
+        <input type="checkbox" checked={on} disabled={busy} onChange={(e) => toggle(e.target.checked)}
+          aria-label="Valider toutes les ventes du mois" />
+        <span aria-hidden="true" />
+      </span>
+      <span className="vr-tier-validate-text">
+        <b>Valider toutes les ventes du mois</b>
+        <small>Palier {tier.reached.sales} ventes dépassé</small>
+      </span>
+    </label>
   );
 }

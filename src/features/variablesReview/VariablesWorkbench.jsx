@@ -530,11 +530,9 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
                 onMissed={showMissed}
                 onBonusAdd={() => setPanel("bonus")}
                 onBonusRemove={(b) => updateSettings({ ...settings, bonuses: settings.bonuses.filter((x) => x.id !== b.id) }, "Retrait de prime", b.label)}
-                onTierValidate={() => {
-                  const next = !statement.tier?.validate;
-                  updateSettings({ ...settings, tierValidate: next }, next ? "Ventes du mois validées" : "Ventes du mois au paiement du client",
-                    `Palier ${statement.tier?.reached?.sales} ventes dépassé`);
-                }}
+                onTierValidate={(next) => updateSettings({ ...settings, tierValidate: next },
+                  next ? "Toutes les ventes du mois versées" : "Ventes payées seulement",
+                  `Palier ${statement.tier?.reached?.sales} ventes dépassé`)}
                 onCheckRules={() => setPanel("rules")}
                 onPayslip={downloadPayslip}
                 payslipBusy={payslipBusy}
