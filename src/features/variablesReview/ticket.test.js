@@ -49,7 +49,7 @@ test("Rém. globale − Caisse + ventes d'avant = Rém. nette, comme la feuille 
   assert.equal(byKey.team.amount.toFixed(2), "951.00");
   assert.equal(byKey["team-later"].count, "8 ventes");
   assert.equal(byKey["team-lost"].struck, true);
-  assert.deepEqual([byKey.caisse.sign, byKey.before.sign], ["−", "+"]);
+  assert.deepEqual([byKey.caisse.sign, byKey.before.sign, byKey.caisse.label], ["−", "+", "Caisse du mois"]);
   assert.equal(byKey.variable.amount.toFixed(2), "6861.00");
   assert.equal(byKey.pay.amount.toFixed(2), "3844.80");
 });
@@ -60,5 +60,7 @@ test("un sales sans rien en caisse ni vente d'avant : la Rém. globale est la R�
   const ticket = ticketLines({ period: "2026-10", model, gross, teamShare: null, missed: { own: {}, team: null } });
   assert.equal(ticket.globale.toFixed(2), "1016.00");
   assert.equal(ticket.caisse.count + ticket.before.count, 0);
-  assert.deepEqual(ticket.lines.map((l) => l.key), ["month", "month-paid", "fixed", "bonuses", "globale", "pay"]);
+  // Le variable (Rém. globale avant fixe et primes) a toujours sa ligne, même seul.
+  assert.deepEqual(ticket.lines.map((l) => l.key), ["month", "month-paid", "variable", "fixed", "bonuses", "globale", "pay"]);
+  assert.equal(ticket.lines.find((l) => l.key === "variable").amount.toFixed(2), "516.00");
 });

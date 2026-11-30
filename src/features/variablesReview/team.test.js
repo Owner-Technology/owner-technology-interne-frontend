@@ -11,6 +11,7 @@ import {
   periodsOf,
   entryIndex,
   saleCounts,
+  carriedOf,
   grossOf,
   latestTierRule,
   missedOf,
@@ -424,4 +425,33 @@ test("a statement without team refs has no team share", () => {
   assert.deepEqual(model.teamRefs, []);
   assert.equal(model.teamShare.toFixed(2), "0.00");
   assert.equal(model.total.toFixed(2), "1010.00");
+});
+
+// Caisse en cumul (feuille de paie) : ce qui reste des mois d'avant, pour la personne et pour la part d'un head.
+test("carried cash box: earlier sales still unpaid at the end of the month, lost ones and paid ones left out", () => {
+  const cells = {
+    E1: { input: "300" }, E2: { input: "200" }, E3: { input: "150" }, E4: { input: "90" }, E5: { input: "70" },
+    T6: { input: "75" }, T7: { input: "40" }, T8: { input: "33" },
+  };
+  const entries = [
+    { person: "Sales", amountCell: "E1", signedMonth: "2026-09", countedMonth: null, finance: { status: "no_schedule" } },      // en pause, jamais payée
+    { person: "Sales", amountCell: "E2", signedMonth: "2026-09", countedMonth: "2026-11", finance: { status: "paid" } },        // payée après octobre
+    { person: "Sales", amountCell: "E3", signedMonth: "2026-09", countedMonth: "2026-10", finance: { status: "paid" } },        // payée en octobre
+    { person: "Sales", amountCell: "E4", signedMonth: "2026-08", countedMonth: null, finance: { status: "lost" } },             // perdue
+    { person: "Sales", amountCell: "E5", signedMonth: "2026-10", countedMonth: null, finance: { status: "first_due_unpaid" } }, // du mois
+    { person: "Mate", amountCell: "E6", teamCell: "T6", teamHead: "Head", signedMonth: "2026-09", countedMonth: null, teamCountedMonth: null, finance: { status: "no_schedule" } },
+    { person: "Mate", amountCell: "E7", teamCell: "T7", teamHead: "Head", signedMonth: "2026-09", countedMonth: null, teamCountedMonth: null, retracted: true, finance: { status: "lost" } },
+    { person: "Other", amountCell: "E8", teamCell: "T8", teamHead: "Head", signedMonth: "2026-10", countedMonth: null, teamCountedMonth: null, finance: { status: "first_due_unpaid" } },
+  ];
+  const model = { calculator: createCalculator(cells) };
+  const sales = carriedOf({ entries }, { person: "Sales", period: "2026-10" }, model);
+  assert.deepEqual([sales.own.count, sales.own.amount.toFixed(2), sales.own.refs], [2, "500.00", ["E1", "E2"]]);
+  assert.equal(sales.team, null);
+  assert.deepEqual([sales.count, sales.amount.toFixed(2)], [2, "500.00"]);
+  const head = carriedOf({ entries }, { person: "Head", period: "2026-10", teamRefs: [] }, model);
+  assert.deepEqual([head.own.count, head.team.count, head.team.amount.toFixed(2), head.team.refs], [0, 1, "75.00", ["T6"]]);
+  const september = carriedOf({ entries }, { person: "Sales", period: "2026-09" }, model);
+  assert.equal(september.count, 0);   // le cumul part de septembre 2026 : la vente d'août, même en attente, n'y est pas
+  const old = [{ person: "Sales", amountCell: "E1", signedMonth: "2026-06", countedMonth: null, finance: { status: "first_due_unpaid" } }];
+  assert.equal(carriedOf({ entries: old }, { person: "Sales", period: "2026-10" }, model).count, 0);
 });

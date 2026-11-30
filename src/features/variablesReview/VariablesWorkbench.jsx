@@ -26,6 +26,7 @@ import {
 import {
   entryIndex,
   filterSales,
+  carriedOf,
   grossOf,
   groupTotals,
   latestTierRule,
@@ -150,6 +151,8 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
     [statement, entries, model, teamEntries, currentMonth]);
   // Brut du mois : toutes les ventes de la personne signées dans le mois, payées ou non.
   const gross = useMemo(() => (model ? grossOf(statement, entries, model) : null), [statement, entries, model]);
+  // Caisse des mois d'avant : ventes signées avant ce mois et toujours pas payées à la fin de ce mois.
+  const carried = useMemo(() => (model ? carriedOf(source, statement, model) : null), [source, statement, model]);
   // Changements après la paie (versée le 1er du mois suivant) : alertes du serveur et modifications faites ici.
   const alerts = useMemo(() => payrollAlerts(source, draft.audit), [source, draft.audit]);
 
@@ -514,6 +517,7 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
                 teamShare={teamShare}
                 missed={missed}
                 gross={gross}
+                carried={carried}
                 onCoefficients={() => setPanel("coefficients")}
                 onTiers={() => setPanel("rules")}
                 onHistory={() => setPanel("history")}
