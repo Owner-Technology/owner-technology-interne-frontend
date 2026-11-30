@@ -30,7 +30,7 @@ const MISSED = {
 // valeurs secondaires glissent de quelques pixels, décalées de 30 ms. Une valeur inchangée ne bouge pas.
 export function PersonCard({
   source, row, model, error, settings, monthText, readingDay, entry, teamShare, missed, gross, carried,
-  onCoefficients, onTiers, onHistory, onFixed, onBreakdown, onTeam, onMissed, onBonusAdd, onBonusRemove, onCheckRules,
+  onCoefficients, onTiers, onHistory, onFixed, onBreakdown, onTeam, onMissed, onBonusAdd, onBonusRemove, onCheckRules, onTierValidate,
   onPayslip, payslipBusy = false,
 }) {
   const from = entryOffset(entry, 6);
@@ -87,7 +87,7 @@ export function PersonCard({
     "sales:ALL": () => onMissed("own", "ALL"), "sales:counted": () => onMissed("own", "counted"),
     "sales:deferred": () => onMissed("own", "deferred"), "sales:pending": () => onMissed("own", "pending"),
     "sales:lost": () => onMissed("own", "lost"), tiers: onTiers, team: onTeam || onBreakdown, fixed: onFixed,
-    bonus: onBonusAdd, breakdown: onBreakdown,
+    bonus: onBonusAdd, breakdown: onBreakdown, "tier-validate": onTierValidate,
   };
   const icons = { chevron: <ChevronRight size={15} />, pencil: <Pencil size={13} />, plus: <Plus size={15} /> };
   const tierPill = <span className="vr-pill" title="Comptée ce mois-ci grâce au palier atteint, même si le client n’a pas encore payé">au palier</span>;

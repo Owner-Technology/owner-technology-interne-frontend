@@ -291,7 +291,8 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
   // Ce qui, dans le brouillon, entre dans le total du mois comparé au palier : le fixe corrigé, et les primes seulement
   // avant novembre 2026 (tier.bonusesInTier).
   const tierInputs = (d) => JSON.stringify([d.changes?.[statement.fixedCell] ?? null,
-    statement.tier?.bonusesInTier ? d.settings?.[statement.id]?.bonuses ?? null : null]);
+    statement.tier?.bonusesInTier ? d.settings?.[statement.id]?.bonuses ?? null : null,
+    d.settings?.[statement.id]?.tierValidate ?? null]);
   // Envoie l'état complet suivant + l'entrée d'audit ; le brouillon affiché
   // devient celui renvoyé par le serveur. Une seule écriture à la fois.
   async function commit(next, action, detail, before, after) {
@@ -529,6 +530,11 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
                 onMissed={showMissed}
                 onBonusAdd={() => setPanel("bonus")}
                 onBonusRemove={(b) => updateSettings({ ...settings, bonuses: settings.bonuses.filter((x) => x.id !== b.id) }, "Retrait de prime", b.label)}
+                onTierValidate={() => {
+                  const next = !statement.tier?.validate;
+                  updateSettings({ ...settings, tierValidate: next }, next ? "Ventes du mois validées" : "Ventes du mois au paiement du client",
+                    `Palier ${statement.tier?.reached?.sales} ventes dépassé`);
+                }}
                 onCheckRules={() => setPanel("rules")}
                 onPayslip={downloadPayslip}
                 payslipBusy={payslipBusy}

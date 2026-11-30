@@ -153,6 +153,7 @@ export function statementModel(data, statement, changes = {}, settings = {}) {
     fixedCell,
     fixed,
     tier,
+    statementTier: statement.tier || null,
     sourceTotal,
     baseTotal,
     effectiveTotal,
