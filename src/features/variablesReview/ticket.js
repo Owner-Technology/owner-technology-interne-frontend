@@ -1,13 +1,15 @@
-// Lignes du ticket « Brut du mois » (dev 28/10/2026 : « clair comme un ticket de caisse ») : une seule source pour la
-// carte de la personne et le relevé PDF envoyé au sales. D'abord le variable, ligne par ligne (commissions des ventes
-// du mois et leur détail, complément du palier avec son calcul, ventes antérieures, part d'équipe) et son sous-total,
-// puis le fixe et les primes ; brut − clients qui paient plus tard = va toucher ce mois. Les clients perdus sont
-// montrés barrés, hors brut (ils restent dans le manque à gagner).
+// Lignes du ticket du mois (dev 28/10/2026 : « clair comme un ticket de caisse » ; dev 30/11/2026 : présenter la
+// Rém. globale, la Rém. nette et la Caisse comme la feuille de paie) : une seule source pour la carte et le relevé PDF
+// envoyé au sales. Les trois chiffres de la feuille de paie « Apports d'affaires » :
+// - Rém. globale : fixe + primes + commissions de toutes les ventes signées dans le mois, payées ou non, et, pour un
+//   head, sa part sur les ventes de son équipe signées dans le mois ; les clients perdus n'y sont pas (montrés barrés) ;
+// - Caisse : dans la Rém. globale, ce dont le client n'a pas payé la 1re échéance dans le mois (versé quand il paie) ;
+// - Rém. nette : ce qui est versé pour le mois = Rém. globale − Caisse + ventes des mois d'avant payées ce mois.
 //
 // Ligne : { key, label, kind (sub | note | subtotal | total | net), count, amount (Rational ou texte), struck, pill
 // (« au palier »), attention, sign, action, icon }. action / icon : ce que la carte branche au clic ; le PDF les ignore.
-import { Rational } from "./calculation.js";
-import { monthName } from "./presentation.js";
+import { Rational, ZERO } from "./calculation.js";
+import { monthName, signedMonthOf } from "./presentation.js";
 
 const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
 const s = (n) => (n > 1 ? "s" : "");
@@ -18,19 +20,43 @@ export const tierNote = ({ guaranteed, total, over }, format) => (over
   ? `fixe, commissions et primes au-dessus des ${format(guaranteed)} garantis`
   : `${format(guaranteed)} garantis − ${format(total)} de fixe, commissions et primes`);
 
-export function ticketLines({ period, model, gross, teamShare, bonuses = [], fixedMissing = false }) {
+// Part d'équipe d'un head, découpée comme ses ventes : signée dans le mois et payée dans le mois (paid), signée dans le
+// mois et pas payée dans le mois (later : la Caisse), signée avant et payée ce mois (before).
+export function teamTicket(period, teamShare, missed) {
+  const zero = () => ({ amount: ZERO, count: 0 });
+  const paid = zero(), before = zero(), later = zero();
+  for (const { entry, value } of teamShare?.counted || []) {
+    const group = signedMonthOf(entry) && signedMonthOf(entry) < period ? before : paid;
+    group.count++;
+    if (value) group.amount = group.amount.add(value);
+  }
+  for (const key of ["deferred", "pending"]) {
+    const g = missed?.team?.[key];
+    if (!g) continue;
+    later.count += g.count;
+    later.amount = later.amount.add(g.amount);
+  }
+  return { paid, before, later, lost: missed?.team?.lost || zero() };
+}
+
+export function ticketLines({ period, model, gross, teamShare, missed, bonuses = [], fixedMissing = false }) {
   const month = monthName(period);
   const g = gross.groups;
-  const brut = model.total.add(gross.later.amount);
-  const variable = brut.sub(model.fixed).sub(model.bonuses).sub(model.remainder);
+  const team = teamShare ? teamTicket(period, teamShare, missed) : null;
   const tier = model.tier;
+  const ownMonth = g.counted.amount.add(g.tiered.amount).add(g.tieredUnpaid.amount).add(gross.later.amount);
+  const teamMonth = team ? team.paid.amount.add(team.later.amount) : ZERO;
+  const caisse = { amount: gross.later.amount.add(team ? team.later.amount : ZERO), count: gross.later.count + (team ? team.later.count : 0) };
+  const before = { amount: gross.before.amount.add(team ? team.before.amount : ZERO), count: gross.before.count + (team ? team.before.count : 0) };
+  // Rém. globale = Rém. nette − ventes antérieures payées ce mois + Caisse (mêmes cellules, mêmes coefficients).
+  const globale = model.total.sub(before.amount).add(caisse.amount);
+  const variable = globale.sub(model.fixed).sub(model.bonuses).sub(model.remainder);
   const tieredMonths = g.tiered.months, deferredMonths = g.deferred.months;
   const lines = [];
   const add = (line) => lines.push(line);
 
   add({ key: "month", label: "Commissions des ventes du mois", count: salesText(gross.count - g.lost.count) || "0 vente",
-    amount: g.counted.amount.add(g.tiered.amount).add(g.tieredUnpaid.amount).add(gross.later.amount),
-    action: "sales:ALL", icon: "chevron" });
+    amount: ownMonth, action: "sales:ALL", icon: "chevron" });
   if (g.counted.count) add({ key: "month-paid", kind: "sub", label: `dont payée${s(g.counted.count)} en ${month}`,
     count: salesText(g.counted.count), amount: g.counted.amount, action: "sales:counted" });
   if (g.tiered.count) add({ key: "month-tiered", kind: "sub", pill: true,
@@ -52,17 +78,19 @@ export function ticketLines({ period, model, gross, teamShare, bonuses = [], fix
     add({ key: "tier", label: `Complément palier ${tier.reached.sales} ventes`, amount: tier.complement, action: "tiers", icon: "pencil" });
     add({ key: "tier-math", kind: "note", tier: { guaranteed, total: tier.monthTotal, over: tier.complement.n === 0n } });
   }
-  if (gross.before.count) {
-    add({ key: "before", label: "Commissions ventes antérieures", count: salesText(gross.before.count),
-      amount: gross.before.amount, action: "sales:counted", icon: "chevron" });
-    for (const [signed, b] of Object.entries(gross.before.bySigned).sort(([a], [c]) => a.localeCompare(c)))
-      add({ key: `before-${signed}`, kind: "sub", label: `dont signée${s(b.count)} en ${monthName(signed, period)}`,
-        count: salesText(b.count), amount: b.amount, action: "sales:counted" });
+  if (team) {
+    add({ key: "team", label: "Part d’équipe du mois", count: salesText(team.paid.count + team.later.count) || "0 vente",
+      amount: teamMonth, action: "team", icon: "chevron" });
+    if (team.paid.count) add({ key: "team-paid", kind: "sub", label: `dont payée${s(team.paid.count)} en ${month}`,
+      count: salesText(team.paid.count), amount: team.paid.amount, action: "team" });
+    if (team.later.count) add({ key: "team-later", kind: "sub", label: `dont pas encore payée${s(team.later.count)} fin ${month}`,
+      count: salesText(team.later.count), amount: team.later.amount, action: "team" });
+    if (team.lost.count) add({ key: "team-lost", kind: "sub", struck: true,
+      label: `client${s(team.lost.count)} perdu${s(team.lost.count)}, non compté${s(team.lost.count)}`,
+      count: salesText(team.lost.count), amount: team.lost.amount, action: "team" });
   }
-  if (teamShare) add({ key: "team", label: "Part d’équipe", count: salesText(teamShare.counted.length),
-    amount: teamShare.amount, action: "team", icon: "chevron" });
   // Sous-total du variable dès qu'il additionne plus d'une ligne.
-  if (1 + (tier ? 1 : 0) + (gross.before.count ? 1 : 0) + (teamShare ? 1 : 0) > 1)
+  if (1 + (tier ? 1 : 0) + (team ? 1 : 0) > 1)
     add({ key: "variable", kind: "subtotal", label: tier ? `Variable du mois · palier ${tier.reached.sales} ventes` : "Variable du mois",
       amount: variable });
   add({ key: "fixed", label: "Fixe", amount: model.fixedCell ? model.fixed : "Non identifié", attention: fixedMissing ? "Fixe à saisir" : null,
@@ -71,12 +99,18 @@ export function ticketLines({ period, model, gross, teamShare, bonuses = [], fix
   for (const b of bonuses) add({ key: `bonus-${b.id}`, kind: "sub", label: b.label, detail: b.reason, amount: Rational.from(b.amount),
     bonus: b, action: "bonus-remove" });
   if (model.remainder.n !== 0n) add({ key: "remainder", label: "Autres ajustements", amount: model.remainder });
-  // Rien à payer plus tard (tout est payé ou soldé par le palier) : le brut est la paie, une seule ligne.
-  if (gross.later.count) {
-    add({ key: "brut", kind: "total", label: "Brut du mois", amount: brut });
-    add({ key: "later", label: "Clients qui paient plus tard", count: salesText(gross.later.count), amount: gross.later.amount,
-      sign: "−", action: g.pending.count ? "sales:pending" : "sales:deferred", icon: "chevron" });
+  add({ key: "globale", kind: "total", label: "Rém. globale", amount: globale });
+  if (caisse.count) add({ key: "caisse", label: "Caisse", detail: `clients pas encore payés fin ${month}`, count: salesText(caisse.count),
+    amount: caisse.amount, sign: "−", action: g.pending.count ? "sales:pending" : gross.later.count ? "sales:deferred" : "team", icon: "chevron" });
+  if (before.count) {
+    add({ key: "before", label: `Ventes d’avant payées en ${month}`, count: salesText(before.count),
+      amount: before.amount, sign: "+", action: gross.before.count ? "sales:counted" : "team", icon: "chevron" });
+    for (const [signed, b] of Object.entries(gross.before.bySigned).sort(([a], [c]) => a.localeCompare(c)))
+      add({ key: `before-${signed}`, kind: "sub", label: `dont signée${s(b.count)} en ${monthName(signed, period)}`,
+        count: salesText(b.count), amount: b.amount, action: "sales:counted" });
+    if (team?.before.count) add({ key: "before-team", kind: "sub", label: "dont part d’équipe",
+      count: salesText(team.before.count), amount: team.before.amount, action: "team" });
   }
-  add({ key: "pay", kind: "net", label: "Va toucher ce mois", amount: model.total, action: "breakdown", icon: "chevron" });
-  return { brut, variable, lines };
+  add({ key: "pay", kind: "net", label: "Rém. nette", detail: "versée ce mois", amount: model.total, action: "breakdown", icon: "chevron" });
+  return { globale, caisse, before, variable, lines, brut: globale };
 }

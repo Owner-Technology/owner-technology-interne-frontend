@@ -370,7 +370,7 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
     if (payslipBusy || !model || !gross) return;
     setPayslipBusy(true);
     try {
-      const data = payslipOf({ statement, row, model, gross, teamShare, bonuses: settings.bonuses || [], saleRows,
+      const data = payslipOf({ statement, row, model, gross, teamShare, missed, bonuses: settings.bonuses || [], saleRows,
         teamRows: teamTable?.counted || [], readingDay, today: new Date().toLocaleDateString("fr-FR") });
       const { generatePayslip } = await import("./PayslipPdf.jsx");
       saveFile(data.fileName, await generatePayslip(data));

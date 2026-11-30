@@ -23,9 +23,9 @@ const amount = (value) => pdfText(money(value));
 const slug = (text) => String(text).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 // saleRows / teamRows : lignes des tableaux de la page (statut, dates, canal, montant), déjà calculées pour l'écran.
-export function payslipOf({ statement, row, model, gross, teamShare, bonuses = [], saleRows = [], teamRows = [], readingDay, today }) {
+export function payslipOf({ statement, row, model, gross, teamShare, missed, bonuses = [], saleRows = [], teamRows = [], readingDay, today }) {
   const period = statement.period;
-  const { lines } = ticketLines({ period, model, gross, teamShare, bonuses });
+  const { lines } = ticketLines({ period, model, gross, teamShare, missed, bonuses });
   const month = monthLabel(period).toLowerCase();
   const sale = (r) => ({
     client: r.client,
