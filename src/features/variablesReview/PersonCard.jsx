@@ -1,7 +1,9 @@
+import { useEffect, useState } from "react";
+import { motion as Motion } from "framer-motion";
 import { ChevronRight, FileDown, History, Layers, Pencil, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
 import { money } from "./calculation.js";
 import { InfoTip } from "./InfoTip.jsx";
-import { entryOffset, GLIDE_STEP } from "./motion.js";
+import { entryOffset, GLIDE_STEP, SPRING_UI } from "./motion.js";
 import { CHANNELS, decimalLabel, monthName } from "./presentation.js";
 import { StatusIcon } from "./StatusIcon.jsx";
 import { ticketLines, tierNote } from "./ticket.js";
@@ -87,11 +89,12 @@ export function PersonCard({
     "sales:ALL": () => onMissed("own", "ALL"), "sales:counted": () => onMissed("own", "counted"),
     "sales:deferred": () => onMissed("own", "deferred"), "sales:pending": () => onMissed("own", "pending"),
     "sales:lost": () => onMissed("own", "lost"), tiers: onTiers, team: onTeam || onBreakdown, fixed: onFixed,
-    bonus: onBonusAdd, breakdown: onBreakdown, "tier-validate": onTierValidate,
+    bonus: onBonusAdd, breakdown: onBreakdown,
   };
   const icons = { chevron: <ChevronRight size={15} />, pencil: <Pencil size={13} />, plus: <Plus size={15} /> };
   const tierPill = <span className="vr-pill" title="Comptée ce mois-ci grâce au palier atteint, même si le client n’a pas encore payé">au palier</span>;
   const lineView = (l) => {
+    if (l.kind === "choice") return <TierChoice key={l.key} line={l} onChoose={onTierValidate} />;
     if (l.kind === "note") {
       return (
         <div key={l.key} data-line={l.key} className="vr-ticket-line note static">
@@ -209,5 +212,36 @@ export function PersonCard({
         </div>
       )}
     </section>
+  );
+}
+
+// Au-dessus du palier : Paul choisit ce qui est versé ce mois-ci. Le choix s'affiche tout de suite ; le serveur recalcule
+// ensuite la Rém. nette et la Caisse.
+const TIER_CHOICES = [["all", "Toutes les ventes du mois"], ["paid", "Ventes payées seulement"]];
+function TierChoice({ line, onChoose }) {
+  const [shown, setShown] = useState(line.choice);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { setShown(line.choice); setBusy(false); }, [line.choice]);
+  const choose = async (key) => {
+    if (key === shown || busy) return;
+    setShown(key);
+    setBusy(true);
+    const ok = await onChoose?.(key === "all");
+    if (ok === false) setShown(line.choice);
+    setBusy(false);
+  };
+  return (
+    <div data-line={line.key} className="vr-ticket-line choice static">
+      <span className="vr-ticket-label">{line.label}</span>
+      <div className={`vr-segments vr-tier-choice${busy ? " busy" : ""}`} role="radiogroup" aria-label={line.label}>
+        {TIER_CHOICES.map(([key, name]) => (
+          <button type="button" role="radio" aria-checked={shown === key} key={key} disabled={busy}
+            className={`vr-segment ${shown === key ? "active" : ""}`} onClick={() => choose(key)}>
+            {shown === key && <Motion.span layoutId={`vr-tier-choice-${line.key}`} className="vr-segment-active" transition={SPRING_UI} />}
+            <span>{name}</span>
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }

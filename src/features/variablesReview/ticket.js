@@ -80,8 +80,8 @@ export function ticketLines({ period, model, gross, teamShare, missed, bonuses =
   // valide ou pas ») ; le serveur décide avec ce choix (statement.tier.validate).
   const serverTier = model.statementTier;
   if (serverTier?.reached && serverTier.above)
-    add({ key: "tier-validate", label: `Palier ${serverTier.reached.sales} ventes dépassé · ventes du mois validées`,
-      amount: serverTier.validate ? "Oui" : "Non", action: "tier-validate", icon: "pencil" });
+    add({ key: "tier-validate", kind: "choice", label: `Palier ${serverTier.reached.sales} ventes dépassé`,
+      choice: serverTier.validate ? "all" : "paid", action: "tier-validate" });
   if (tier) {
     const guaranteed = Rational.from(tier.reached.amount);
     add({ key: "tier", label: `Complément palier ${tier.reached.sales} ventes`, amount: tier.complement, action: "tiers", icon: "pencil" });

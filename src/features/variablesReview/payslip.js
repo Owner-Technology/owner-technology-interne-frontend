@@ -49,6 +49,9 @@ export function payslipOf({ statement, row, model, gross, teamShare, missed, bon
     tier: model.tier ? `Palier ${model.tier.reached.sales} ventes atteint` : null,
     lines: lines.map((l) => (l.kind === "note"
       ? { key: l.key, kind: "note", label: tierNote(l.tier, amount) }
+      : l.kind === "choice"
+      ? { key: l.key, kind: "line", label: l.label, pill: false, count: "", struck: false,
+        amount: l.choice === "all" ? "Toutes les ventes du mois" : "Ventes payées seulement" }
       : { key: l.key, kind: l.kind || "line", label: l.detail ? `${l.label} · ${l.detail}` : l.label, pill: !!l.pill,
         count: l.count || "", struck: !!l.struck,
         amount: typeof l.amount === "string" ? l.amount : `${l.sign ? `${l.sign}\u00A0` : ""}${amount(l.amount)}` })),
