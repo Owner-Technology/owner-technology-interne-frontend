@@ -216,46 +216,114 @@ function PresenceCard({ rdv }) {
 const times = (n) => (n == null ? '–' : `× ${String(n).replace('.', ',')}`);
 const KV = ({ label, value }) => <div className="cp-kv"><span>{label}</span><b className="fst-num">{value}</b></div>;
 
-function WebinarCard({ audit }) {
-  const t = audit.total || {};
+// Un segment d'inscrits (secteur, effectif, CA) : combien, combien ont pris un RDV, combien ont signé.
+function Segments({ title, rows, note, limit = 8 }) {
+  const known = rows.filter((r) => r.label !== 'Non précisé');
+  const unknown = rows.find((r) => r.label === 'Non précisé');
+  const shown = known.slice(0, limit);
+  const rest = known.slice(limit);
+  const others = rest.length ? rest.reduce((a, r) => ({ label: `${rest.length} autres`, registrants: a.registrants + r.registrants, r1: a.r1 + r.r1, sales: a.sales + r.sales }),
+    { registrants: 0, r1: 0, sales: 0 }) : null;
+  const max = Math.max(1, ...known.map((r) => r.registrants));
+  const line = (r, muted) => (
+    <div key={r.label} className={`cp-seg-row${muted ? ' is-muted' : ''}`}>
+      <span className="cp-seg-name">{r.label}</span>
+      <span className="cp-seg-track"><i style={{ width: `${Math.min(100, (r.registrants / max) * 100)}%` }} /></span>
+      <b className="fst-num">{r.registrants}</b>
+      <span className="fst-num">{r.r1 || '–'}<small>{r.r1 ? ` ${Math.round((r.r1 / r.registrants) * 100)} %` : ''}</small></span>
+      <span className={`fst-num${r.sales ? ' is-sold' : ''}`}>{r.sales || '–'}</span>
+    </div>
+  );
   return (
-    <Box title="Webinaire" Icon={Presentation} className="cp-webcard">
-      <div className="cp-total-tiles is-top">
-        <Mini label="Ventes webinaire" value={t.net ?? 0} />
-        <Mini label="CA" value={euros(t.arr_eur)} />
-        <Mini label="Coût par vente" value={t.cac_eur ? euros(t.cac_eur) : '–'} sub="ads + commissions" />
-      </div>
-      {audit.current.map((c) => (
-        <div key={c.key} className="cp-web">
-          <div className="cp-web-title">{c.label}</div>
-          <div className="cp-web-group"><span className="cp-web-head">Coût</span>
-            <KV label="Budget ads" value={euros(c.spend_eur)} />
-            <KV label="Coût par inscrit" value={c.cost_per_registrant_eur ? eur(c.cost_per_registrant_eur, 2) : '–'} />
+    <div className="cp-seg">
+      <div className="cp-seg-row is-head"><span>{title}</span><span /><span>Inscrits</span><span>RDV pris</span><span>Ventes</span></div>
+      {shown.map((r) => line(r))}
+      {others && line(others, true)}
+      {unknown && line(unknown, true)}
+      {note && <p className="cp-seg-note">{note}</p>}
+    </div>
+  );
+}
+
+function FunnelStep({ label, value, rate, strong }) {
+  return (
+    <div className={`cp-step${strong ? ' is-strong' : ''}`}>
+      <span className="cp-step-label">{label}</span>
+      <span className="cp-step-value fst-num">{value ?? '–'}</span>
+      {rate && <span className="cp-step-rate fst-num">{rate}</span>}
+    </div>
+  );
+}
+
+const ratio = (a, b) => (a != null && b ? `${String(Math.round((a / b) * 1000) / 10).replace('.', ',')} %` : null);
+
+function WebinarCard({ audit, month }) {
+  const t = audit.total || {};
+  const c = audit.current[0];
+  const p = c?.profile;
+  const fromCohort = c?.sales || 0;
+  return (
+    <Box title="Webinaire" Icon={Presentation} className="cp-webcard"
+      aside={c?.targeting?.broad ? <span className="cp-pill is-broad">Ciblage broad · {c.targeting.campaign}</span> : null}>
+      <div className="cp-web-top">
+        <div className="cp-web-total">
+          <span className="cp-closing-label">Ventes webinaire de {monthName(month)}</span>
+          <span className="cp-closing-big fst-num">{t.net ?? 0}<small>{euros(t.arr_eur)}</small></span>
+          <div className="cp-web-total-facts">
+            <Mini label="Coût par vente" value={t.cac_eur ? euros(t.cac_eur) : '–'} sub="ads + commissions" />
+            <Mini label="Marge" value={pct1(t.margin_pct)} />
           </div>
-          <div className="cp-web-group"><span className="cp-web-head">Audience</span>
-            <KV label="Inscrits" value={c.registrants != null ? `${count(c.registrants)} · ${pct1(c.landing_conversion_pct)} des visiteurs` : '–'} />
-            <KV label="Lien du live cliqué" value={c.live_link_clicks != null ? `${count(c.live_link_clicks)} · ${pct1(c.live_link_pct)}` : '–'} />
-            <KV label="E-mails ouverts" value={pct1(c.email_open_pct)} />
-          </div>
-          <div className="cp-web-group"><span className="cp-web-head">Résultat du mois</span>
-            <KV label="R1 · R2 posés" value={`${c.r1 ?? 0} · ${c.r2 ?? 0}`} />
-            <KV label="Ventes · CA" value={`${c.sales ?? 0} · ${euros(c.arr_eur)}`} />
-            <KV label="Coût par vente (ads + commissions)" value={c.cac_eur ? euros(c.cac_eur) : '–'} />
-            <KV label="Rentabilité" value={`${times(c.roi)} · marge ${pct1(c.margin_pct)}`} />
-          </div>
-          <div className="cp-web-group"><span className="cp-web-head">Depuis l'ouverture</span>
-            <KV label="Ventes · CA" value={`${c.lifetime.sales ?? 0} · ${euros(c.lifetime.arr_eur)}`} />
-            <KV label="Rentabilité" value={`${times(c.lifetime.roi)} · marge ${pct1(c.lifetime.margin_pct)}`} />
-          </div>
+          <span className="cp-web-total-split fst-num">
+            {c ? `${fromCohort} du ${dayMonth(c.key.slice(-10))}` : ''}
+            {audit.older.map((o) => ` · ${o.net} du ${o.label.replace('Webinaire du ', '')}`).join('')}
+          </span>
         </div>
-      ))}
-      <div className="cp-web-group"><span className="cp-web-head">Ventes du mois par phase</span>
-        {audit.phases.map((p) => <KV key={p.phase} label={p.phase} value={p.sales} />)}
-        <KV label="RDV posé par un setter · lien du webinaire" value={`${audit.via.setter} · ${audit.via.link}`} />
+        {c && (
+          <div className="cp-web-cohort">
+            <div className="cp-web-cohort-head">
+              <span className="cp-web-title">{c.label}</span>
+              <span className="cp-web-roi fst-num">Rentabilité <b>{times(c.roi)}</b> · coût par vente <b>{c.cac_eur ? euros(c.cac_eur) : '–'}</b></span>
+            </div>
+            <div className="cp-steps">
+              <FunnelStep label="Visiteurs" value={c.visitors != null ? count(c.visitors) : null} />
+              <FunnelStep label="Inscrits" value={c.registrants != null ? count(c.registrants) : null} rate={ratio(c.registrants, c.visitors)} />
+              <FunnelStep label="Lien du live cliqué" value={c.live_link_clicks} rate={ratio(c.live_link_clicks, c.registrants)} />
+              <FunnelStep label="R1 posés" value={c.r1} rate={ratio(c.r1, c.registrants)} strong />
+              <FunnelStep label="R2 posés" value={c.r2} rate={ratio(c.r2, c.r1)} strong />
+              <FunnelStep label="Ventes" value={c.sales} rate={ratio(c.sales, c.r2)} strong />
+            </div>
+            <div className="cp-web-money">
+              <KV label="Budget ads" value={euros(c.spend_eur)} />
+              <KV label="Coût par inscrit" value={c.cost_per_registrant_eur ? eur(c.cost_per_registrant_eur, 2) : '–'} />
+              <KV label="CA de la cohorte" value={euros(c.arr_eur)} />
+              <KV label="Marge" value={pct1(c.margin_pct)} />
+              <KV label="Depuis l'ouverture" value={`${plural(c.lifetime.sales ?? 0, 'vente')} · ${times(c.lifetime.roi)}`} />
+              <KV label="E-mails ouverts" value={pct1(c.email_open_pct)} />
+            </div>
+          </div>
+        )}
       </div>
-      {audit.older.length > 0 && (
-        <div className="cp-web-group"><span className="cp-web-head">Anciennes cohortes, ventes du mois</span>
-          {audit.older.map((o) => <KV key={o.key} label={o.label} value={`${plural(o.net, 'vente')} · ${euros(o.arr_eur)}`} />)}
+      {p && (
+        <div className="cp-web-who">
+          <Segments title="Secteur" rows={p.sectors}
+            note={`Secteur trouvé au registre des entreprises pour ${p.sector_known} inscrits sur ${p.registrants}.`} />
+          <div className="cp-web-col">
+            <Segments title="Salariés" rows={p.sizes} />
+            <Segments title="CA déclaré" rows={p.revenues} />
+          </div>
+          <div className="cp-web-col is-spread">
+            <div className="cp-web-group"><span className="cp-web-head">Ventes du mois par phase</span>
+              {audit.phases.map((x) => <KV key={x.phase} label={x.phase} value={x.sales} />)}
+            </div>
+            <div className="cp-web-group"><span className="cp-web-head">Qui a posé le RDV</span>
+              <KV label="Un setter" value={audit.via.setter} />
+              <KV label="Le lien du webinaire" value={audit.via.link} />
+            </div>
+            <div className="cp-web-group"><span className="cp-web-head">Suivi des inscrits</span>
+              <KV label="RDV pris" value={`${p.r1} sur ${p.registrants}`} />
+              <KV label="Ventes" value={`${p.sales} sur ${fromCohort}`} />
+            </div>
+          </div>
         </div>
       )}
     </Box>
@@ -315,11 +383,11 @@ function SellersCard({ people }) {
   const max = Math.max(1, ...people.map((p) => p.sales));
   return (
     <Box title="Classement du mois" Icon={Trophy}>
-      <div className="cp-sellers" style={{ gridTemplateRows: `repeat(${Math.ceil(Math.min(10, people.length) / 2)}, auto)` }}>
+      <div className="cp-sellers">
         {people.slice(0, 10).map((p, i) => (
           <div key={p.name} className="cp-seller">
             <span className="cp-rank fst-num">{i + 1}</span>
-            <span className="cp-who"><Avatar name={p.name} size={24} />{p.name}</span>
+            <span className="cp-who"><Avatar name={p.name} size={24} />{first(p.name)}</span>
             <span className="cp-seller-track"><i style={{ width: `${(p.sales / max) * 100}%` }} /></span>
             <b className="fst-num">{p.sales}</b>
             <small className="fst-num">{euros(p.revenue_eur)}</small>
@@ -353,9 +421,9 @@ export default function CeoCockpit() {
           <SalesHero d={d} month={month} />
           <AdsCard ads={d.ads} month={month} />
           <PresenceCard rdv={d.rdv} />
-          <WebinarCard audit={d.webinar_audit} />
-          <WeeksCard weeks={d.weeks} />
           <SettersCard s={d.setters} />
+          <WebinarCard audit={d.webinar_audit} month={month} />
+          <WeeksCard weeks={d.weeks} />
           <SellersCard people={d.sales.people} />
         </div>
       )}
