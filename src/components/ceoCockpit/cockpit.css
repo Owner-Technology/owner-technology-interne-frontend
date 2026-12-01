@@ -179,3 +179,13 @@
 /* Webinaire : le total d'abord, puis chaque cohorte, réparties sur la hauteur de la carte. */
 .cp-total-tiles.is-top { margin-top: 0; }
 .cp-list.is-spread { flex: 1; justify-content: space-around; }
+/* Closing des R2 honorés : le chiffre clé de la carte, au-dessus des blocs R1 / R2. */
+.cp-closing { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 18px; border-radius: 18px;
+  background: var(--charcoal); color: #fff; }
+.cp-closing-main { display: flex; flex-direction: column; gap: 4px; }
+.cp-closing-label { font-size: 12.5px; color: rgba(255, 255, 255, .7); }
+.cp-closing-big { font-size: 40px; font-weight: 450; letter-spacing: -.03em; line-height: 1; }
+.cp-closing-facts { display: flex; gap: 10px; }
+.cp-closing-facts .cp-mini { background: rgba(255, 255, 255, .1); border-radius: 14px; padding: 10px 14px; min-width: 110px; }
+.cp-closing-facts .cp-mini-label { color: rgba(255, 255, 255, .7); }
+.cp-closing-facts .cp-mini-value { color: #fff; font-size: 20px; }

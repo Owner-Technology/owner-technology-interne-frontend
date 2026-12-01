@@ -193,14 +193,19 @@ function PresenceCard({ rdv }) {
           </button>
         ))}
       </div>
+      <div className="cp-closing">
+        <div className="cp-closing-main">
+          <span className="cp-closing-label">Closing des R2 honorés</span>
+          <span className="cp-closing-big fst-num">{pct1(closing)}</span>
+        </div>
+        <div className="cp-closing-facts">
+          <Mini label="Ventes" value={row.sales ?? '–'} />
+          <Mini label="R2 honorés" value={row.r2.held} />
+        </div>
+      </div>
       <div className="cp-rdv-pair">
         <RdvBlock title={`R1 · ${count(row.r1.total)} RDV`} b={row.r1} />
         <RdvBlock title={`R2 · ${count(row.r2.total)} RDV`} b={row.r2} />
-      </div>
-      <div className="cp-total-tiles">
-        <Mini label="Ventes" value={row.sales ?? '–'} />
-        <Mini label="R2 honorés" value={row.r2.held} />
-        <Mini label="Closing des R2 honorés" value={pct1(closing)} />
       </div>
     </Box>
   );
