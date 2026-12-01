@@ -1,6 +1,6 @@
 // Tableau de bord du CEO (premier jet, 01/12/2026) : une page, sans onglets, avec ce qu'on demande chaque mois. Les
-// ventes, les ads Meta et leur closing (leads du mois et des mois d'avant), la présence aux RDV, la paie des setters
-// et le webinaire. Le serveur compte (/api/v1/lead-statistics/cockpit), la page montre.
+// ventes, les ads Meta et leur closing (leads du mois et des mois d'avant), la présence aux RDV et la paie des
+// setters. Le serveur compte (/api/v1/lead-statistics/cockpit), la page montre.
 // Style Owner (kit Finance) ; les canaux en étiquettes « ticket » aux couleurs des canaux d'acquisition.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -251,117 +251,6 @@ function PresenceCard({ rdv }) {
   );
 }
 
-// Webinaire (01/12) : peu de chiffres à l'écran, les bons. Le mois en un bloc, la cohorte en un entonnoir, qui
-// s'inscrit en trois secteurs ; le reste dans « Détail », un tableau à la fois.
-const times = (n) => (n == null ? '–' : `× ${String(n).replace('.', ',')}`);
-const KV = ({ label, value }) => <div className="cp-kv"><span>{label}</span><b className="fst-num">{value}</b></div>;
-const share = (a, b) => (a != null && b ? `${Math.round((a / b) * 100)} %` : null);
-
-function SegmentTable({ rows }) {
-  const known = rows.filter((r) => r.label !== 'Non précisé');
-  const unknown = rows.find((r) => r.label === 'Non précisé');
-  const max = Math.max(1, ...known.map((r) => r.registrants));
-  return (
-    <div className="cp-seg">
-      <div className="cp-seg-row is-head"><span /><span /><span>Inscrits</span><span>RDV pris</span><span>Ventes</span></div>
-      {[...known, ...(unknown ? [unknown] : [])].map((r) => (
-        <div key={r.label} className={`cp-seg-row${r === unknown ? ' is-muted' : ''}`}>
-          <span className="cp-seg-name">{r.label}</span>
-          <span className="cp-seg-track"><i style={{ width: `${Math.min(100, (r.registrants / max) * 100)}%` }} /></span>
-          <b className="fst-num">{r.registrants}</b>
-          <span className="fst-num">{r.r1 || '–'}<small>{r.r1 ? ` · ${share(r.r1, r.registrants)}` : ''}</small></span>
-          <span className={`fst-num${r.sales ? ' is-sold' : ''}`}>{r.sales || '–'}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-const DETAIL_TABS = [['sectors', 'Secteurs'], ['sizes', 'Salariés'], ['revenues', 'CA déclaré'], ['money', 'Coûts'], ['phases', 'Phases']];
-
-function WebinarCard({ audit, month }) {
-  const [tab, setTab] = useState(null);
-  const t = audit.total || {};
-  const c = audit.current[0];
-  const p = c?.profile;
-  const top = (p?.sectors || []).filter((r) => r.label !== 'Non précisé').slice(0, 3);
-  const topMax = Math.max(1, ...top.map((r) => r.registrants));
-  const mainSize = (p?.sizes || []).filter((r) => r.label !== 'Non précisé').sort((x, y) => y.registrants - x.registrants)[0];
-  const mainRevenue = (p?.revenues || []).filter((r) => r.label !== 'Non précisé').sort((x, y) => y.registrants - x.registrants)[0];
-  return (
-    <Box title="Webinaire" Icon={Presentation} className="cp-webcard"
-      aside={c?.targeting?.broad ? <span className="cp-pill is-broad">Broad</span> : null}>
-      <div className="cp-web-main">
-        <div className="cp-web-total">
-          <span className="cp-closing-label">Ventes webinaire de {monthName(month)}</span>
-          <span className="cp-closing-big fst-num">{t.net ?? 0}</span>
-          <span className="cp-web-total-sub fst-num">{euros(t.arr_eur)} · {t.cac_eur ? euros(t.cac_eur) : '–'} par vente</span>
-        </div>
-        {c && (
-          <div className="cp-web-cohort">
-            <div className="cp-web-cohort-head">
-              <span className="cp-web-title">{c.label}</span>
-              <span className="cp-web-roi fst-num">Rentabilité <b>{times(c.roi)}</b></span>
-            </div>
-            <div className="cp-steps">
-              {[['Inscrits', c.registrants, null], ['R1 posés', c.r1, share(c.r1, c.registrants)],
-                ['R2 posés', c.r2, share(c.r2, c.r1)], ['Ventes', c.sales, share(c.sales, c.r2)]].map(([label, v, rate], i) => (
-                <div key={label} className={`cp-step${i === 3 ? ' is-last' : ''}`}>
-                  <span className="cp-step-label">{label}</span>
-                  <span className="cp-step-value fst-num">{v ?? '–'}</span>
-                  <span className="cp-step-rate fst-num">{rate || '\u00a0'}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-        {p && (
-          <div className="cp-web-who">
-            <span className="cp-web-head">Qui s'inscrit</span>
-            {top.map((r) => (
-              <div key={r.label} className="cp-who-row">
-                <span className="cp-seg-name">{r.label}</span>
-                <span className="cp-seg-track"><i style={{ width: `${(r.registrants / topMax) * 100}%` }} /></span>
-                <b className="fst-num">{r.registrants}</b>
-              </div>
-            ))}
-            <span className="cp-who-foot">Surtout {mainSize?.label} salariés · CA {mainRevenue?.label}</span>
-          </div>
-        )}
-      </div>
-      <div className="cp-detail">
-        <div className="cp-filter" role="tablist" aria-label="Détail du webinaire">
-          <span className="cp-detail-label">Détail</span>
-          {DETAIL_TABS.filter(([k]) => p || ['money', 'phases'].includes(k)).map(([k, label]) => (
-            <button key={k} type="button" className="cp-chip" aria-pressed={tab === k} onClick={() => setTab(tab === k ? null : k)}>{label}</button>
-          ))}
-        </div>
-        {tab && p && ['sectors', 'sizes', 'revenues'].includes(tab) && <SegmentTable rows={p[tab]} />}
-        {tab === 'sectors' && p && <p className="cp-seg-note">Secteur trouvé au registre des entreprises pour {p.sector_known} inscrits sur {p.registrants}.</p>}
-        {tab === 'money' && c && (
-          <div className="cp-detail-kv">
-            <KV label="Budget ads" value={euros(c.spend_eur)} />
-            <KV label="Coût par inscrit" value={c.cost_per_registrant_eur ? eur(c.cost_per_registrant_eur, 2) : '–'} />
-            <KV label="Coût par vente (ads + commissions)" value={c.cac_eur ? euros(c.cac_eur) : '–'} />
-            <KV label="CA de la cohorte · marge" value={`${euros(c.arr_eur)} · ${pct1(c.margin_pct)}`} />
-            <KV label="Depuis l'ouverture" value={`${plural(c.lifetime.sales ?? 0, 'vente')} · ${times(c.lifetime.roi)}`} />
-            <KV label="Visiteurs · inscrits" value={`${count(c.visitors || 0)} · ${pct1(c.landing_conversion_pct)}`} />
-            <KV label="Lien du live cliqué" value={c.live_link_clicks != null ? `${count(c.live_link_clicks)} · ${pct1(c.live_link_pct)}` : '–'} />
-            <KV label="E-mails ouverts" value={pct1(c.email_open_pct)} />
-          </div>
-        )}
-        {tab === 'phases' && (
-          <div className="cp-detail-kv">
-            {audit.phases.map((x) => <KV key={x.phase} label={x.phase} value={x.sales} />)}
-            <KV label="RDV posé par un setter · par le lien" value={`${audit.via.setter} · ${audit.via.link}`} />
-            {audit.older.map((o) => <KV key={o.key} label={`${o.label}, ventes du mois`} value={`${o.net} · ${euros(o.arr_eur)}`} />)}
-          </div>
-        )}
-      </div>
-    </Box>
-  );
-}
-
 function SettersCard({ s }) {
   const people = s.people.filter((p) => p.held || p.sales);
   const total = people.reduce((a, p) => a + p.prize_eur, 0);
@@ -411,7 +300,6 @@ export default function CeoCockpit() {
           <AdsCard ads={d.ads} month={month} />
           <PresenceCard rdv={d.rdv} />
           <SettersCard s={d.setters} />
-          <WebinarCard audit={d.webinar_audit} month={month} />
         </div>
       )}
     </Page>
