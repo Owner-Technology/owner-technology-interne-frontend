@@ -118,18 +118,31 @@ function SalesHero({ d, month }) {
 function AdsCard({ ads, month }) {
   const months = ads.by_month || [];
   const max = Math.max(1, ...months.map((m) => m.sales));
+  const intake = ads.intake || {};
+  const reasons = [
+    intake.small_revenue ? `${intake.small_revenue} CA sous 100 000 €` : null,
+    intake.duplicate ? plural(intake.duplicate, 'doublon') : null,
+    intake.other ? `${intake.other} autres` : null,
+  ].filter(Boolean).join(' · ');
+  const last = ads.window?.months?.[ads.window.months.length - 1];
   return (
     <Box title="Ads Meta" Icon={Megaphone} tone="ads" aside={<span className="cp-pill">hors webinaire</span>}>
-      <div className="cp-big is-ink fst-num">{pct1(ads.closing_pct)}<span className="cp-big-unit">de closing</span></div>
-      <p className="cp-line fst-num">{ads.window?.sales} ventes sur {count(ads.leads || 0)} leads, sur 3 mois</p>
+      <div className="cp-big is-ink fst-num"><Num value={ads.leads} format={whole} duration={900} /><span className="cp-big-unit">leads reçus en {monthName(month)}</span></div>
+      <div className="cp-split" aria-hidden="true">
+        <i style={{ flexGrow: intake.assigned || 0 }} />
+        <i className="is-off" style={{ flexGrow: intake.not_assigned || 0 }} />
+      </div>
       <div className="cp-tiles">
-        <Mini label={`Leads de ${monthName(month)} vendus`} value={ads.this_month} />
-        <Mini label={`Leads de ${monthName(ads.window.months[1])} et ${monthName(ads.window.months[2])}`} value={ads.window.sales - ads.this_month}
-          sub={ads.total > ads.window.sales ? `+ ${ads.total - ads.window.sales} plus anciens` : null} />
+        <Mini label="Affectés à un sales" value={count(intake.assigned || 0)} />
+        <Mini label="Non affectés" value={count(intake.not_assigned || 0)} sub={reasons} />
         <Mini label="Coût par lead" value={ads.cpl_eur == null ? '–' : eur(ads.cpl_eur, 2)} />
         <Mini label="Budget" value={euros(ads.spend_eur)} />
       </div>
-      <div className="cp-months">
+      <div className="cp-ads-return">
+        <div className="cp-ads-return-head">
+          <span>Rentabilité, leads de {monthName(last)} à {monthName(month)}</span>
+          <b className="fst-num">{plural(ads.window?.sales || 0, 'vente')} · {pct1(ads.closing_pct)}</b>
+        </div>
         {months.map((m) => (
           <div key={m.month} className="cp-month-row">
             <span className="cp-month-name">{monthName(m.month)}</span>
@@ -138,7 +151,6 @@ function AdsCard({ ads, month }) {
           </div>
         ))}
       </div>
-      <p className="cp-foot fst-num">Affectation {ads.by_origin?.affectation || 0} · Pool {ads.by_origin?.pool || 0}{ads.by_origin?.other ? ` · Autre ${ads.by_origin.other}` : ''}</p>
     </Box>
   );
 }

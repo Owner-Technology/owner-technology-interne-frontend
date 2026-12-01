@@ -146,3 +146,10 @@
 .cp-week { flex: 1; }
 .cp-prize.is-total { padding: 4px 14px; background: var(--charcoal); color: #fff; }
 .cp-prize.is-total b { color: #fff; }
+/* Leads Meta reçus : affectés (vert) et non affectés (gris). */
+.cp-split { display: flex; height: 10px; gap: 3px; border-radius: 999px; overflow: hidden; }
+.cp-split i { display: block; min-width: 4px; border-radius: 999px; background: #4f9a3f; }
+.cp-split i.is-off { background: #cfe3c8; }
+.cp-ads-return { display: flex; flex-direction: column; gap: 7px; margin-top: auto; padding-top: 12px; border-top: 1px solid #d6ecce; }
+.cp-ads-return-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 13px; color: #3f5a38; margin-bottom: 2px; }
+.cp-ads-return-head b { font-weight: 500; color: #1f4a17; font-size: 14px; }
