@@ -5,7 +5,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpRight, CalendarCheck, ChevronLeft, ChevronRight, Briefcase, Crown, Gift, Globe, Handshake, Medal, Megaphone, Phone, PhoneOutgoing,
-  Presentation, Trophy, Users,
+  Presentation, Trophy, Users, UtensilsCrossed, HardHat, Ambulance, Baby, Pill, Truck, HandHeart, Laptop, Building2, KeyRound, Store,
+  Shapes,
 } from 'lucide-react';
 import apiClient from '../../services/apiClient';
 import { Avatar, Num, Page, Reveal } from '../../pages/TrackingSheetFinance/components/PageKit.jsx';
@@ -117,6 +118,43 @@ function SalesHero({ d, month }) {
   );
 }
 
+// Un picto par secteur (taxonomie Owner, la même que les préférences des sales).
+const SECTOR_ICON = {
+  restauration: UtensilsCrossed, btp: HardHat, ambulance: Ambulance, micro_creche: Baby, pharmacie: Pill, transport: Truck,
+  service_personne: HandHeart, esn: Laptop, immobilier: Building2, marchand_biens: KeyRound, commerce_artisanat: Store,
+};
+
+const SECTOR_SHORT = { commerce_artisanat: 'Commerce', service_personne: 'Aide à domicile', esn: 'ESN', marchand_biens: 'Marchands' };
+
+// Les secteurs des leads du mois : les trois qui arrivent le plus, et celui qui vend le mieux (pas toujours le même).
+function AdsSectors({ s }) {
+  if (!s || !s.top.length) return null;
+  const BestIcon = SECTOR_ICON[s.best?.key] || Shapes;
+  return (
+    <div className="cp-sectors">
+      <div className="cp-sector-top">
+        {s.top.map((x) => {
+          const Icon = SECTOR_ICON[x.key] || Shapes;
+          return (
+            <span key={x.key} className="cp-sector" title={`${x.leads} leads, ${pct1(x.share_pct)} des leads du mois`}>
+              <span className="cp-sector-icon"><Icon size={15} strokeWidth={1.9} /></span>
+              <span className="cp-sector-name">{SECTOR_SHORT[x.key] || x.label}</span>
+              <b className="fst-num">{x.leads}</b>
+            </span>
+          );
+        })}
+      </div>
+      {s.best && (
+        <div className="cp-sector-best" title={`${s.best.sales} ventes sur ${s.best.leads} leads reçus sur la période de rentabilité ; broad sans secteur : ${pct1(s.broad?.closing_pct)}`}>
+          <span className="cp-sector-icon is-best"><BestIcon size={15} strokeWidth={1.9} /></span>
+          <span className="cp-sector-best-text">Le plus performant <b>{SECTOR_SHORT[s.best.key] || s.best.label}</b></span>
+          <span className="cp-sector-best-n fst-num"><b>{pct1(s.best.closing_pct)}</b> · {plural(s.best.sales, 'vente')}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function AdsCard({ ads, month }) {
   const months = ads.by_month || [];
   const max = Math.max(1, ...months.map((m) => m.sales));
@@ -140,6 +178,7 @@ function AdsCard({ ads, month }) {
         <Mini label="Coût par lead" value={ads.cpl_eur == null ? '–' : eur(ads.cpl_eur, 2)} />
         <Mini label="Budget" value={euros(ads.spend_eur)} />
       </div>
+      <AdsSectors s={ads.sectors} />
       <div className="cp-ads-return">
         <div className="cp-ads-return-head">
           <span>Rentabilité, leads de {monthName(last)} à {monthName(month)}</span>

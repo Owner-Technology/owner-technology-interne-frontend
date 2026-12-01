@@ -243,3 +243,24 @@
   .cp-box:has(.cp-sellers) { grid-column: span 12; }
 }
 .cp-detail-label { font-size: 12.5px; color: var(--muted); align-self: center; margin-right: 4px; }
+/* Secteurs des leads Meta : le top 3 du mois et le plus performant, dans la place libre sous les tuiles. */
+.cp-sectors { display: flex; flex-direction: column; gap: 8px; }
+.cp-sector-top { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.cp-sector { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 8px; padding: 6px 10px 6px 6px; border-radius: 12px;
+  background: rgba(255, 255, 255, .72); border: 1px solid #d6ecce; min-width: 0; font-size: 13px; color: #1f4a17; }
+.cp-sector b { font-weight: 500; }
+.cp-sector-icon { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: #e3f2dc; color: #3f7a32; }
+.cp-sector-icon.is-best { background: rgba(255, 255, 255, .16); color: #fff; }
+.cp-sector-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cp-sector-best { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 10px; padding: 6px 12px 6px 6px; border-radius: 12px;
+  background: #2f6a25; color: #fff; font-size: 13px; }
+.cp-sector-best-text { color: rgba(255, 255, 255, .75); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cp-sector-best-text b { font-weight: 500; color: #fff; margin-left: 4px; }
+.cp-sector-best-n { color: rgba(255, 255, 255, .8); white-space: nowrap; }
+.cp-sector-best-n b { font-weight: 500; color: #fff; }
+.cp-sectors { gap: 6px; }
+.cp-sector, .cp-sector-best { padding-top: 3px; padding-bottom: 3px; grid-template-columns: 24px 1fr auto; }
+.cp-sector-icon { width: 24px; height: 24px; }
+.is-ads .cp-ads-return { padding-top: 10px; gap: 5px; }
+.is-ads .cp-tiles .cp-mini { padding: 9px 13px; }
+.cp-sector { gap: 6px; font-size: 12.5px; padding-right: 9px; }
