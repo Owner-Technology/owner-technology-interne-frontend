@@ -255,7 +255,7 @@ function PerDay({ who, v, people }) {
   return (
     <div className="cp-perday">
       <span className="cp-rdv-title">Un {who} appelle</span>
-      <span className="cp-act-big fst-num">{v?.per_day ?? '–'}<small>par jour</small></span>
+      <span className="cp-act-big fst-num">{v?.per_day ?? '–'}<small>fois par jour</small></span>
       <span className="cp-act-sub fst-num">{people}</span>
     </div>
   );
