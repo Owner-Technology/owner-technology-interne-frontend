@@ -29,6 +29,8 @@ const CHANNEL_ICON = {
   referral: Gift, linkedin: Briefcase,
 };
 const CHANNEL_KEY = { setters: 'ccs', organic: 'web' };   // clés du board → palette commune
+// Les setters vendent aussi dans le webinaire : leur canal à eux, c'est le cold call des setters.
+const CHANNEL_LABEL = { setters: 'Cold call setter' };
 
 function shiftMonth(m, by) {
   const d = new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1 + by, 1);
@@ -63,7 +65,7 @@ function Ticket({ channel, label, small = false }) {
   return (
     <span className={`cp-ticket${small ? ' is-small' : ''}`} style={style}>
       <span className="cp-ticket-icon"><Icon size={small ? 13 : 15} strokeWidth={2.2} /></span>
-      <span className="cp-ticket-label">{label}</span>
+      <span className="cp-ticket-label">{CHANNEL_LABEL[channel] || label}</span>
     </span>
   );
 }
