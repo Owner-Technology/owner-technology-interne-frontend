@@ -4,7 +4,7 @@
 // Style Owner (kit Finance) ; les canaux en étiquettes « ticket » aux couleurs des canaux d'acquisition.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowUpRight, ChevronLeft, ChevronRight, Briefcase, Crown, Gift, Globe, Handshake, Medal, Megaphone, Phone, PhoneOutgoing,
+  ArrowUpRight, CalendarCheck, ChevronLeft, ChevronRight, Briefcase, Crown, Gift, Globe, Handshake, Medal, Megaphone, Phone, PhoneOutgoing,
   Presentation, Trophy, Users,
 } from 'lucide-react';
 import apiClient from '../../services/apiClient';
@@ -155,28 +155,52 @@ function AdsCard({ ads, month }) {
   );
 }
 
-function FunnelCard({ f }) {
-  const steps = [['Leads', f.leads], ['R1', f.r1], ['R2', f.r2], ['Ventes', f.sales]];
-  const top = Math.max(1, f.leads || 1);
+// Présence aux RDV du mois (R1 et R2 dont la date tombe dans le mois), tous canaux ou un canal choisi.
+const RDV_PARTS = [
+  ['held', 'Honorés', '#4cc96f'], ['no_show', 'Absents', '#f0a3a0'], ['cancelled', 'Annulés', '#d8d3cb'],
+  ['to_reschedule', 'À reprogrammer', '#e8e2d8'], ['to_qualify', 'À qualifier', '#f3dc8c'], ['upcoming', 'À venir', '#c7bce4'],
+];
+
+function RdvBlock({ title, b }) {
+  const parts = RDV_PARTS.filter(([k]) => b[k]);
   return (
-    <Box title="Entonnoir" Icon={ArrowUpRight}>
-      <div className="cp-funnel">
-        {steps.map(([label, n], i) => {
-          const before = i ? steps[i - 1][1] : null;
-          return (
-            <div key={label} className="cp-funnel-step">
-              {before ? <span className="cp-funnel-rate fst-num">{pct1(Math.round(((n || 0) / before) * 1000) / 10)} passent</span> : null}
-              <div className="cp-funnel-row">
-                <span className="cp-funnel-label">{label}</span>
-                <span className="cp-funnel-track"><i style={{ width: `${Math.max(2, ((n || 0) / top) * 100)}%` }} data-last={i === steps.length - 1 || undefined} /></span>
-                <b className="fst-num">{count(n || 0)}</b>
-              </div>
-            </div>
-          );
-        })}
+    <div className="cp-rdv">
+      <span className="cp-rdv-title">{title}</span>
+      <div className="cp-rdv-big fst-num">{pct1(b.presence_pct)}<span className="cp-big-unit">de présence</span></div>
+      <div className="cp-rdv-bar" aria-hidden="true">
+        {parts.map(([k, , color]) => <i key={k} style={{ flexGrow: b[k], background: color }} />)}
       </div>
-      <div className="cp-ring-line">
-        <Mini label="Closing des R2" value={pct1(f.r2_closing)} sub={`${f.sales} ventes pour ${f.r2} R2`} />
+      <div className="cp-rdv-legend">
+        {parts.map(([k, label, color]) => (
+          <span key={k}><span className="cp-dot" style={{ background: color }} />{label}<b className="fst-num">{b[k]}</b></span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function PresenceCard({ rdv }) {
+  const [pick, setPick] = useState('all');
+  const row = pick === 'all' ? { ...rdv.total, label: 'Tous les canaux' } : rdv.channels.find((c) => c.key === pick) || rdv.total;
+  const closing = row.r2?.held ? Math.round(((row.sales || 0) / row.r2.held) * 1000) / 10 : null;
+  return (
+    <Box title="Présence aux RDV" Icon={CalendarCheck} className="cp-presence">
+      <div className="cp-filter" role="group" aria-label="Canal">
+        <button type="button" className="cp-chip" aria-pressed={pick === 'all'} onClick={() => setPick('all')}>Tous</button>
+        {rdv.channels.map((c) => (
+          <button key={c.key} type="button" className="cp-chip is-ticket" aria-pressed={pick === c.key} onClick={() => setPick(c.key)}>
+            <Ticket channel={c.key} label={c.label} small />
+          </button>
+        ))}
+      </div>
+      <div className="cp-rdv-pair">
+        <RdvBlock title={`R1 · ${count(row.r1.total)} RDV`} b={row.r1} />
+        <RdvBlock title={`R2 · ${count(row.r2.total)} RDV`} b={row.r2} />
+      </div>
+      <div className="cp-total-tiles">
+        <Mini label="Ventes" value={row.sales ?? '–'} />
+        <Mini label="R2 honorés" value={row.r2.held} />
+        <Mini label="Closing des R2 honorés" value={pct1(closing)} />
       </div>
     </Box>
   );
@@ -188,7 +212,12 @@ function WebinarCard({ rows }) {
   const spend = sum('ads_spend_eur');
   return (
     <Box title="Webinaire" Icon={Presentation}>
-      <div className="cp-list">
+      <div className="cp-total-tiles is-top">
+        <Mini label="Ventes webinaire" value={sum('net')} />
+        <Mini label="CA" value={euros(sum('arr_eur'))} />
+        <Mini label="Coût par vente" value={sum('net') ? euros(spend / sum('net')) : '–'} />
+      </div>
+      <div className="cp-list is-spread">
         {shown.map((w) => (
           <div key={w.key} className="cp-list-row">
             <div className="cp-list-main">
@@ -201,11 +230,6 @@ function WebinarCard({ rows }) {
             </div>
           </div>
         ))}
-      </div>
-      <div className="cp-total-tiles">
-        <Mini label="Ventes webinaire" value={sum('net')} />
-        <Mini label="CA" value={euros(sum('arr_eur'))} />
-        <Mini label="Coût par vente" value={sum('net') ? euros(spend / sum('net')) : '–'} />
       </div>
     </Box>
   );
@@ -301,7 +325,7 @@ export default function CeoCockpit() {
         <div className={`cp-grid${loading ? ' is-stale' : ''}`}>
           <SalesHero d={d} month={month} />
           <AdsCard ads={d.ads} month={month} />
-          <FunnelCard f={d.funnel} />
+          <PresenceCard rdv={d.rdv} />
           <WebinarCard rows={d.webinar} />
           <WeeksCard weeks={d.weeks} />
           <SettersCard s={d.setters} />
