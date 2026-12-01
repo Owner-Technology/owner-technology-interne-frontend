@@ -850,9 +850,11 @@ function SettingSalesCard({ state }) {
       {s && (
         <>
           <div className="fst-hero">
-            <div><Num className="fst-big" value={s.setting} format={whole} duration={1100} /><span className="fst-big-unit">ventes sur {count(s.total)}</span></div>
+            <div><Num className="fst-big" value={s.setting} format={whole} duration={1100} /><span className="fst-big-unit">ventes sur {count(s.total)}, tous canaux</span></div>
           </div>
           <div className="fst-facts">
+            <Fact label="Sur des leads créés par les setters" value={(s.by_provenance.find((p) => p.key === 'ccs') || {}).sales || 0} />
+            <Fact label="Sur des leads webinaire ou ads" value={s.setting - ((s.by_provenance.find((p) => p.key === 'ccs') || {}).sales || 0)} />
             <Fact label="CA des ventes setters" value={s.setting_revenue_eur} format={euros} />
             <Fact label="Part des ventes" value={s.total ? s.setting / s.total : null} format={(n) => pct(n, 0)} />
             <Fact label="CA de toutes les ventes" value={s.revenue_eur} format={euros} />
@@ -1659,7 +1661,7 @@ export default function LeadsDashboard() {
       )}
       {focus && (
         <>
-          <Reveal><BoardKpisCard state={board} when={when} onSeeLeads={seeLeads} row={focusRow || { label: TABS.find((x) => x.key === tab).label, leads: 0, r1: 0, r2: 0, sales: 0, retracted: 0, net: 0, arr_eur: 0, cost_eur: 0, commissions_eur: 0, margin_eur: 0, margin_pct: null, cac_eur: null }} /></Reveal>
+          <Reveal><BoardKpisCard state={board} when={when} onSeeLeads={seeLeads} row={tab === 'setters' && focusRow ? { ...focusRow, label: 'Leads créés par les setters' } : focusRow || { label: TABS.find((x) => x.key === tab).label, leads: 0, r1: 0, r2: 0, sales: 0, retracted: 0, net: 0, arr_eur: 0, cost_eur: 0, commissions_eur: 0, margin_eur: 0, margin_pct: null, cac_eur: null }} /></Reveal>
           {focusRow && (focusRow.parts.length > 0 || focusRow.origins.length > 0) && <Reveal className="ld-gap"><BoardCard state={board} only={focus.rows} /></Reveal>}
           <Reveal className="fst-grid ld-gap">
             <LeadsCard state={focusState} prev={focusPrev} cmp={cmp} when={when} onSeeLeads={(c) => seeLeads(c || focus.leads[0])} only />
