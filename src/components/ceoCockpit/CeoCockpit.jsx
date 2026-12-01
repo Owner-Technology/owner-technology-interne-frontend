@@ -86,6 +86,23 @@ const Mini = ({ label, value, sub }) => (
   </div>
 );
 
+// Ventes de chaque semaine du mois (lundi au dimanche) : la carte se remplit d'un graphique, pas de vide.
+function WeekBars({ weeks }) {
+  const max = Math.max(1, ...weeks.map((w) => w.sales || 0));
+  return (
+    <div className="cp-weekbars">
+      {weeks.map((w) => (
+        <div key={w.from} className="cp-weekbar">
+          <b className="fst-num">{w.sales || 0}</b>
+          <span className="cp-weekbar-col"><i style={{ height: `${Math.max(4, ((w.sales || 0) / max) * 100)}%` }} /></span>
+          <small className="fst-num">{dayMonth(w.from)} – {dayMonth(w.to)}</small>
+          <small className="fst-num is-muted">{euros(w.revenue_eur)}</small>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function SalesHero({ d, month }) {
   const s = d.sales;
   const total = d.channels.reduce((a, c) => a + (c.net || 0), 0) || 1;
@@ -110,6 +127,8 @@ function SalesHero({ d, month }) {
           </span>
         ))}
       </div>
+      <div className="cp-sub-title">Ventes par semaine</div>
+      <WeekBars weeks={d.weeks.weeks} />
     </Box>
   );
 }
@@ -148,13 +167,19 @@ function FunnelCard({ f }) {
   return (
     <Box title="Entonnoir" Icon={ArrowUpRight}>
       <div className="cp-funnel">
-        {steps.map(([label, n], i) => (
-          <div key={label} className="cp-funnel-row">
-            <span className="cp-funnel-label">{label}</span>
-            <span className="cp-funnel-track"><i style={{ width: `${Math.max(2, ((n || 0) / top) * 100)}%` }} data-last={i === steps.length - 1 || undefined} /></span>
-            <b className="fst-num">{count(n || 0)}</b>
-          </div>
-        ))}
+        {steps.map(([label, n], i) => {
+          const before = i ? steps[i - 1][1] : null;
+          return (
+            <div key={label} className="cp-funnel-step">
+              {before ? <span className="cp-funnel-rate fst-num">{pct1(Math.round(((n || 0) / before) * 1000) / 10)} passent</span> : null}
+              <div className="cp-funnel-row">
+                <span className="cp-funnel-label">{label}</span>
+                <span className="cp-funnel-track"><i style={{ width: `${Math.max(2, ((n || 0) / top) * 100)}%` }} data-last={i === steps.length - 1 || undefined} /></span>
+                <b className="fst-num">{count(n || 0)}</b>
+              </div>
+            </div>
+          );
+        })}
       </div>
       <div className="cp-ring-line">
         <Mini label="Closing des R2" value={pct1(f.r2_closing)} sub={`${f.sales} ventes pour ${f.r2} R2`} />
@@ -182,6 +207,8 @@ function ChannelsCard({ rows }) {
 
 function WebinarCard({ rows }) {
   const shown = rows.filter((w) => w.net || w.leads);
+  const sum = (k) => shown.reduce((a, w) => a + (w[k] || 0), 0);
+  const spend = sum('ads_spend_eur');
   return (
     <Box title="Webinaire" Icon={Presentation}>
       <div className="cp-list">
@@ -198,6 +225,11 @@ function WebinarCard({ rows }) {
           </div>
         ))}
       </div>
+      <div className="cp-total-tiles">
+        <Mini label="Ventes webinaire" value={sum('net')} />
+        <Mini label="CA" value={euros(sum('arr_eur'))} />
+        <Mini label="Coût par vente" value={sum('net') ? euros(spend / sum('net')) : '–'} />
+      </div>
     </Box>
   );
 }
@@ -208,7 +240,7 @@ function WeeksCard({ weeks }) {
       <div className="cp-weeks">
         {weeks.weeks.map((w) => (
           <div key={w.from} className="cp-week">
-            <span className="cp-week-dates fst-num">{dayMonth(w.from)} – {dayMonth(w.to)}</span>
+            <span className="cp-week-dates fst-num">{dayMonth(w.from)} – {dayMonth(w.to)}<small>{plural(w.sales || 0, 'vente')}</small></span>
             <div className="cp-week-seats">
               {w.first.map((p) => <span key={p.name} className="cp-seat is-first"><Medal size={13} />{first(p.name)}<b className="fst-num">{p.sales}</b><em className="fst-num">{euros(w.prizes[p.name])}</em></span>)}
               {w.first.length === 1 && w.second.map((p) => <span key={p.name} className="cp-seat"><span className="cp-seat-two">2</span>{first(p.name)}<b className="fst-num">{p.sales}</b>{w.prizes[p.name] ? <em className="fst-num">{euros(w.prizes[p.name])}</em> : null}</span>)}
@@ -217,6 +249,7 @@ function WeeksCard({ weeks }) {
         ))}
       </div>
       <div className="cp-prizes">
+        <span className="cp-prize is-total">Primes du mois<b className="fst-num">{euros(weeks.prizes.reduce((a, p) => a + p.amount, 0))}</b></span>
         {weeks.prizes.map((p) => (
           <span key={p.name} className="cp-prize"><Avatar name={p.name} size={22} />{first(p.name)}<b className="fst-num">{euros(p.amount)}</b></span>
         ))}
@@ -240,6 +273,11 @@ function SettersCard({ s }) {
             <span className="fst-num">{p.sales || '–'}</span>
           </div>
         ))}
+      </div>
+      <div className="cp-total-tiles">
+        <Mini label="RDV honorés" value={people.reduce((a, p) => a + p.held, 0)} />
+        <Mini label="Primes RDV" value={euros(total)} />
+        <Mini label="Ventes passées" value={s.setting_sales ?? '–'} />
       </div>
     </Box>
   );

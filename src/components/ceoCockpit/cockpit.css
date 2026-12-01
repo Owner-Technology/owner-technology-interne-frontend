@@ -126,3 +126,28 @@
 .cp-round:disabled { opacity: .35; cursor: default; }
 .cp-loading, .cp-error { padding: 40px; text-align: center; color: var(--muted); background: #fff; border-radius: 24px; border: 1px solid #ece9e4; }
 .cp-error { color: var(--red); }
+
+/* Ventes de chaque semaine : la carte des ventes se remplit d'un graphique qui prend la place restante. */
+.cp-sub-title { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+.cp-weekbars { flex: 1; min-height: 150px; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 14px; align-items: end; }
+.cp-weekbar { height: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.cp-weekbar b { font-size: 15px; font-weight: 500; }
+.cp-weekbar-col { flex: 1; width: 100%; max-width: 72px; display: flex; align-items: flex-end; background: #f6f4f0; border-radius: 14px; overflow: hidden; }
+.cp-weekbar-col i { display: block; width: 100%; border-radius: 14px; background: var(--charcoal); opacity: .85; transition: height .7s var(--ease); }
+.cp-weekbar small { font-size: 12px; color: var(--ink-2); white-space: nowrap; }
+.cp-weekbar small.is-muted { color: var(--muted); margin-top: -4px; }
+/* Taux de passage entre deux étapes de l'entonnoir. */
+.cp-funnel-step { display: flex; flex-direction: column; gap: 4px; }
+.cp-funnel-rate { font-size: 11.5px; color: var(--muted); padding-left: 68px; }
+/* Totaux en bas d'une carte, poussés en bas pour ne jamais laisser de vide. */
+.cp-total-tiles { margin-top: auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.cp-total-tiles .cp-mini { background: #f6f4f0; border-radius: 14px; padding: 10px 12px; }
+.cp-total-tiles .cp-mini-value { font-size: 16px; }
+.cp-ring-line { margin-top: auto; }
+.cp-week-dates { display: flex; flex-direction: column; gap: 2px; }
+.cp-week-dates small { font-size: 11.5px; color: var(--ink-2); }
+.cp-weeks { flex: 1; justify-content: space-between; }
+.cp-week { flex: 1; }
+.cp-prize.is-total { padding: 4px 14px; background: var(--charcoal); color: #fff; }
+.cp-prize.is-total b { color: #fff; }
+.cp-weekbar-col { max-width: 56px; }
