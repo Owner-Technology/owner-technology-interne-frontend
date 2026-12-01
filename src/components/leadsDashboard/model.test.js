@@ -37,7 +37,7 @@ test('canaux par famille et limite des appels', () => {
   );
   assert.deepEqual(groups.map((g) => [g.key, g.total, g.channels.length]), [['ads', 5, 2], ['webinar', 0, 0], ['prospection', 2, 1]]);
   assert.equal(groups[0].channels[0].share, 4 / 7);
-  assert.equal(groups[0].channels[0].color, '#8fbdf3');
+  assert.equal(groups[0].channels[0].color, '#a8d99a');
   assert.equal(canReadCalls({ from: '2026-10-19', to: TODAY }), true);
   assert.equal(canReadCalls({ from: '2026-10-01', to: TODAY }), false);
 });

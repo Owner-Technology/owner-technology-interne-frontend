@@ -57,6 +57,7 @@ import ChartDataLabels from "chartjs-plugin-datalabels";
 import { Doughnut } from "react-chartjs-2";
 
 import "../index.css";
+import { acquisitionColor } from '../utils/acquisitionColors.js';
 
 Chart.register(ChartDataLabels);
 
@@ -71,10 +72,9 @@ const CORE_CHANNELS = ["ads", "linkedin", "cold_call", "cold_call_setter", "refe
 const SETTERS_SINCE = "2026-10";
 const CCS_KIND_SHORT = { cold_call: "cold call", ads_setter: "ads traités", second_chance: "seconde chance" };
 const CCS_KIND_LABEL = { cold_call: "Cold call", ads_setter: "Lead ads traité", second_chance: "Seconde chance" };
-const CHANNEL_COLORS = {
-  ads: "#6366f1", linkedin: "#0a66c2", cold_call: "#fb923c", cold_call_setter: "#e11d48",
-  referral: "#10b981", webinar: "#8b5cf6", other: "#94a3b8",
-};
+// Code couleur commun au CRM et à la feuille de paie (utils/acquisitionColors.js).
+const CHANNEL_COLORS = Object.fromEntries(["ads", "linkedin", "cold_call", "cold_call_setter", "referral", "webinar", "other"]
+  .map((key) => [key, acquisitionColor(key)]));
 
 const COLORS = {
 

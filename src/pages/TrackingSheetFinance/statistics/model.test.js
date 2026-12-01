@@ -29,7 +29,7 @@ test('les origines se rangent en trois familles, sans les canaux vides', () => {
   assert.deepEqual(groups.map((g) => [g.key, g.sales, g.share]), [['ads', 50, 0.5], ['setters', 50, 0.5]]);
   assert.deepEqual(groups[1].items.map((o) => o.key), ['second_chance', 'setter_rdv']);
   assert.equal(groups[0].received_eur, 10000);
-  assert.equal(groups[0].items[0].color, '#8fbdf3');
+  assert.equal(groups[0].items[0].color, '#a8d99a');
   assert.deepEqual(originGroups([]), []);
 });
 
