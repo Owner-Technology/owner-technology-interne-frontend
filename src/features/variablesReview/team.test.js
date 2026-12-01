@@ -455,3 +455,13 @@ test("carried cash box: earlier sales still unpaid at the end of the month, lost
   const old = [{ person: "Sales", amountCell: "E1", signedMonth: "2026-06", countedMonth: null, finance: { status: "first_due_unpaid" } }];
   assert.equal(carriedOf({ entries: old }, { person: "Sales", period: "2026-10" }, model).count, 0);
 });
+
+test("un client en pause au board n'est pas dans la Caisse des mois d'avant (calcul de Paul, 01/12/2026)", () => {
+  const model = { calculator: { value: () => Rational.from("75") } };
+  const entries = [
+    { person: "Sales", amountCell: "E1", signedMonth: "2026-09", countedMonth: null, finance: { status: "no_schedule", boardState: "Pause" } },
+    { person: "Sales", amountCell: "E2", signedMonth: "2026-09", countedMonth: null, finance: { status: "first_due_unpaid", boardState: "Signé" } },
+  ];
+  const carried = carriedOf({ entries }, { person: "Sales", period: "2026-11" }, model);
+  assert.deepEqual([carried.count, carried.own.refs, carried.amount.toFixed(2)], [1, ["E2"], "75.00"]);
+});

@@ -29,7 +29,7 @@ export function payslipOf({ statement, row, model, gross, teamShare, missed, bon
   const month = monthLabel(period).toLowerCase();
   const sale = (r) => ({
     client: r.client,
-    meta: [r.signedDay && `Signée le ${r.signedDay}`, CHANNELS[r.channel], r.range && `${r.range} salariés`].filter(Boolean).join(" · "),
+    meta: [r.signedDay && `Signée le ${r.signedDay}`, CHANNELS[r.channel], r.setting, r.range && `${r.range} salariés`].filter(Boolean).join(" · "),
     status: rowStatus(r).label,
     tone: rowStatus(r).tone,
     amount: pdfText(r.value),
