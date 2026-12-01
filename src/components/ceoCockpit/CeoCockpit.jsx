@@ -21,8 +21,6 @@ const monthLabel = (m) => `${monthName(m)} ${m.slice(0, 4)}`;
 const euros = (n) => (n == null ? '–' : eur(Math.round(n)));
 const pct1 = (n) => (n == null ? '–' : `${String(n).replace('.', ',')} %`);
 const whole = (n) => count(Math.round(n || 0));
-// Prénom et initiale du nom (« Alexandre B. ») : deux Alexandre restent distincts.
-const first = (name) => { const [a, ...rest] = (name || '').split(' '); return rest.length ? `${a} ${rest[rest.length - 1][0].toUpperCase()}.` : a; };
 
 const CHANNEL_ICON = {
   meta_ads: Megaphone, cold_call: Phone, webinar: Presentation, setters: PhoneOutgoing, organic: Globe, partners: Handshake,
@@ -251,54 +249,51 @@ function PresenceCard({ rdv }) {
   );
 }
 
-// Appels et réactivité (01/12) : le volume d'appels du mois et par jour, les leads ads traités dans les 6 minutes, les
-// fiches cold call créées par les setters et ce qu'elles donnent.
-const weekend = (iso) => [0, 6].includes(new Date(`${iso}T12:00:00`).getDay());
+// Appels (01/12) : deux colonnes. Un sales : ses appels par jour et sa réactivité sur les leads chauds. Un setter : ses
+// appels par jour et ce qu'il crée en cold call (fiches, listes). Seuls les comptes Allo reliés sont suivis.
+function PerDay({ who, v, people }) {
+  return (
+    <div className="cp-perday">
+      <span className="cp-rdv-title">Un {who} appelle</span>
+      <span className="cp-act-big fst-num">{v?.per_day ?? '–'}<small>par jour</small></span>
+      <span className="cp-act-sub fst-num">{people}</span>
+    </div>
+  );
+}
 
-function ActivityCard({ a, month }) {
+function ActivityCard({ a }) {
   const c = a.calls;
   const r = a.reactivity;
   const k = a.ccs;
-  const max = Math.max(1, ...c.by_day.map((d) => d.sales + d.setters));
+  const l = k.lists || {};
   return (
-    <Box title="Appels" Icon={PhoneOutgoing} className="cp-activity"
-      aside={c.per_day ? <span className="cp-pill fst-num">{count(c.per_day)} par jour ouvré</span> : null}>
-      <div className="cp-big fst-num">
-        {c.total == null ? '–' : <Num value={c.total} format={whole} duration={900} />}
-        <span className="cp-big-unit">appels en {monthName(month)}</span>
-      </div>
-      <div className="cp-days" aria-hidden="true">
-        {c.by_day.map((d) => (
-          <span key={d.day} className={`cp-day${weekend(d.day) ? ' is-weekend' : ''}`}
-            title={`${d.day.slice(8, 10)}/${d.day.slice(5, 7)} · ${count(d.sales + d.setters)} appels`}>
-            <i className="is-setters" style={{ height: `${(d.setters / max) * 100}%` }} />
-            <i style={{ height: `${(d.sales / max) * 100}%` }} />
-          </span>
-        ))}
-      </div>
-      <div className="cp-day-legend fst-num">
-        <span><span className="cp-dot" style={{ background: 'var(--charcoal)' }} />Sales <b>{c.sales ? count(c.sales.calls) : '–'}</b>
-          {c.sales?.calls ? <small> · {Math.round((c.sales.answered / c.sales.calls) * 100)} % décrochés</small> : null}</span>
-        <span><span className="cp-dot" style={{ background: '#e8a44f' }} />Setters <b>{c.setters ? count(c.setters.calls) : '–'}</b></span>
-      </div>
-      <div className="cp-act-pair">
-        <div className="cp-act">
-          <span className="cp-rdv-title">Leads ads traités en 6 min</span>
-          <span className="cp-act-big fst-num">{pct1(r.rate)}</span>
-          <div className="cp-split is-react" aria-hidden="true"><i style={{ flexGrow: r.on_time }} /><i className="is-off" style={{ flexGrow: r.missed }} /></div>
-          <span className="cp-act-sub fst-num">{r.missed} ratés sur {count(r.on_time + r.missed)}</span>
-        </div>
-        <div className="cp-act">
-          <span className="cp-rdv-title"><Ticket channel="setters" label="Cold call setter" small /></span>
-          <div className="cp-ccs fst-num">
-            {[['Créés', k.created], ['R1', k.r1], ['R2', k.r2], ['Ventes', k.sales]].map(([label, v]) => (
-              <span key={label}><b>{v}</b>{label}</span>
-            ))}
+    <Box title="Appels" Icon={PhoneOutgoing} className="cp-activity">
+      <div className="cp-act-cols">
+        <div className="cp-act-col">
+          <span className="cp-act-head">Sales</span>
+          <PerDay who="sales" v={c.sales} people={c.sales ? `moyenne de ${c.sales.people} sales suivis sur Allo` : 'Allo indisponible'} />
+          <div className="cp-act">
+            <span className="cp-rdv-title">Leads chauds traités en 6 min</span>
+            <span className="cp-act-big fst-num">{pct1(r.rate)}</span>
+            <div className="cp-split is-react" aria-hidden="true"><i style={{ flexGrow: r.on_time }} /><i className="is-off" style={{ flexGrow: r.missed }} /></div>
+            <span className="cp-act-sub fst-num">{r.missed} ratés sur {count(r.on_time + r.missed)}</span>
           </div>
-          <span className="cp-act-sub">{k.by_setter.slice(0, 3).map((x) => `${first(x.name)} ${x.created}`).join(' · ')}</span>
+        </div>
+        <div className="cp-act-col">
+          <span className="cp-act-head">Setters</span>
+          <PerDay who="setter" v={c.setters} people={c.setters ? `moyenne de ${c.setters.people} setters suivis sur Allo` : 'Allo indisponible'} />
+          <div className="cp-act">
+            <span className="cp-rdv-title"><Ticket channel="setters" label="Cold call setter" small /></span>
+            <div className="cp-ccs fst-num">
+              {[['Fiches créées', k.created], ['R1', k.r1], ['Ventes', k.sales]].map(([label, v]) => (
+                <span key={label}><b>{v}</b>{label}</span>
+              ))}
+            </div>
+            <span className="cp-act-sub fst-num">{plural(l.lists || 0, 'liste')} · {count(l.companies || 0)} sociétés · {l.worked || 0} traitées</span>
+          </div>
         </div>
       </div>
-      {c.unread?.length > 0 && <span className="cp-act-foot is-warn">Allo n'a pas répondu pour {c.unread.map((n) => n.split(' ')[0]).join(', ')} : total incomplet</span>}
+      {c.unread?.length > 0 && <span className="cp-act-foot is-warn">Allo n'a pas répondu pour {c.unread.map((n) => n.split(' ')[0]).join(', ')} : moyenne incomplète</span>}
       {c.missing.length > 0 && <span className="cp-act-foot">Sans compte Allo relié : {c.missing.map((n) => n.split(' ')[0]).join(', ')}</span>}
     </Box>
   );
@@ -327,7 +322,7 @@ export default function CeoCockpit() {
           <SalesHero d={d} month={month} />
           <AdsCard ads={d.ads} month={month} />
           <PresenceCard rdv={d.rdv} />
-          <ActivityCard a={d.activity} month={month} />
+          <ActivityCard a={d.activity} />
         </div>
       )}
     </Page>
