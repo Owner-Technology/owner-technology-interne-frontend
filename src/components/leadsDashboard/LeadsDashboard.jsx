@@ -831,6 +831,173 @@ function SecondChanceCard({ state, prev, cmp }) {
   );
 }
 
+// ── Ventes et RDV des setters du mois (dev 01/12/2026, réunions avec Paul) ───────────────────────────────
+// Le serveur (/lead-statistics/setters-month) : les ventes du mois passées par un setter, avec le setter et la
+// provenance du RDV (règle de la page Variables Sales, variable du head of setter), et les RDV dont la date tombe dans le
+// mois, posés avant compris, avec leur résultat (règle de la paie des setters).
+const RDV_COLUMNS = ['held', 'no_show', 'cancelled', 'to_reschedule', 'to_qualify', 'upcoming'];
+const RDV_TONE = { held: 'green', no_show: 'red', cancelled: 'peach', to_reschedule: 'yellow', to_qualify: 'blue', upcoming: 'lilac' };
+
+function SettingSalesCard({ state }) {
+  const drawn = useDrawn();
+  const [open, setOpen] = useState(false);
+  const s = state.data?.sales;
+  const labels = state.data?.labels || {};
+  const label = (k) => labels[k] || k;
+  return (
+    <Card title="Ventes passées par les setters" Icon={Handshake} state={state} skeleton={420}
+      actions={s?.lines?.length ? <button type="button" className="fst-btn is-small" onClick={() => setOpen(!open)}>{open ? 'Masquer les ventes' : 'Voir les ventes'}</button> : null}>
+      {s && (
+        <>
+          <div className="fst-hero">
+            <div><Num className="fst-big" value={s.setting} format={whole} duration={1100} /><span className="fst-big-unit">ventes sur {count(s.total)}</span></div>
+          </div>
+          <div className="fst-facts">
+            <Fact label="CA des ventes setters" value={s.setting_revenue_eur} format={euros} />
+            <Fact label="Part des ventes" value={s.total ? s.setting / s.total : null} format={(n) => pct(n, 0)} />
+            <Fact label="CA de toutes les ventes" value={s.revenue_eur} format={euros} />
+          </div>
+          {s.by_provenance.length > 0 && (
+            <>
+              <div className="fst-split" aria-hidden="true">
+                {s.by_provenance.map((p) => <i key={p.key} style={{ flexGrow: drawn ? p.sales : 0, flexBasis: 0, background: provenanceColor(p.key) }} />)}
+              </div>
+              <div className="fst-legend">
+                {s.by_provenance.map((p) => (
+                  <div key={p.key} className="fst-legend-row">
+                    <span className="fst-dot" style={{ background: provenanceColor(p.key) }} />{label(p.key)}
+                    <b className="fst-num">{count(p.sales)}</b>
+                    <small className="fst-num">{euros(p.revenue_eur)}</small>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+          <div className="fst-chart">
+            <PeopleBars rows={s.by_setter.map((r) => ({ ...r, total: r.sales }))} colorOf={provenanceColor} labelOf={label}
+              parts={(r) => Object.entries(r.by_provenance).map(([key, n]) => ({ key, n }))}
+              tip={(r) => (
+                <>
+                  <b>{r.name}</b><br />{plural(r.sales, 'vente')} · {euros(r.revenue_eur)}
+                  {Object.entries(r.by_provenance).map(([k, n]) => <span key={k}><br />{label(k)} · {n}</span>)}
+                </>
+              )} />
+          </div>
+          <Collapse open={open}>
+            <div className="ld-pay">
+              <TableBox minWidth={900} free={false}>
+                <thead>
+                  <tr>
+                    <Th Icon={CalendarCheck}>Signée le</Th><Th Icon={Briefcase}>Client</Th><Th Icon={Users}>Sales</Th>
+                    <Th Icon={PhoneOutgoing}>Setter</Th><Th Icon={Target}>Provenance</Th><Th Icon={CircleDot}>Effectif</Th>
+                    <Th Icon={BadgeEuro} num>CA</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {s.lines.map((x) => (
+                    <tr key={`${x.signed_at}${x.client}`}>
+                      <td className="is-nowrap fst-cell-muted">{saleDay(x.signed_at)}</td>
+                      <td className="is-wrap is-heavy">{x.client}</td>
+                      <td className="is-nowrap"><Who name={x.sales_person} /></td>
+                      <td className="is-nowrap"><Who name={x.setter} /></td>
+                      <td className="is-nowrap"><span className="ld-dot" style={{ background: provenanceColor(x.provenance) }} />{label(x.provenance)}</td>
+                      <td className="is-nowrap">{x.headcount || <span className="fst-cell-muted">–</span>}</td>
+                      <td className="is-num is-heavy">{euros(x.amount_eur || 0)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </TableBox>
+            </div>
+          </Collapse>
+        </>
+      )}
+    </Card>
+  );
+}
+
+function SetterRdvCard({ state }) {
+  const [opened, setOpened] = useState(() => new Set());
+  const [list, setList] = useState(false);
+  const r = state.data?.rdv;
+  const labels = state.data?.labels || {};
+  const label = (k) => labels[k] || k;
+  const names = Object.fromEntries((r?.statuses || []).map((x) => [x.key, x.label]));
+  const toggle = (name) => setOpened((o) => { const n = new Set(o); if (n.has(name)) n.delete(name); else n.add(name); return n; });
+  const cells = (b) => RDV_COLUMNS.map((k) => <td key={k} className="is-num">{b[k] ? count(b[k]) : <span className="fst-cell-muted">–</span>}</td>);
+  return (
+    <Card title="RDV du mois, à la date du RDV" Icon={CalendarClock} state={state} skeleton={420}
+      actions={r?.lines?.length ? <button type="button" className="fst-btn is-small" onClick={() => setList(!list)}>{list ? 'Masquer les RDV' : 'Voir les RDV'}</button> : null}>
+      {r && (
+        <>
+          <div className="fst-hero">
+            <div><Num className="fst-big" value={r.totals.held} format={whole} duration={1100} /><span className="fst-big-unit">RDV honorés sur {count(r.totals.total)}</span></div>
+          </div>
+          <div className="fst-facts">
+            {RDV_COLUMNS.slice(1).map((k) => <Fact key={k} label={names[k]} value={r.totals[k] || 0} />)}
+          </div>
+          <p className="ld-note">Chaque RDV compte au mois de sa date, même posé un mois d’avant. Honoré = qualifié : le RDV a eu lieu.</p>
+          <div className="ld-pay">
+            <TableBox minWidth={820} free={false}>
+              <thead>
+                <tr>
+                  <Th Icon={PhoneOutgoing}>Setter</Th><Th Icon={CalendarDays} num>RDV</Th>
+                  {RDV_COLUMNS.map((k) => <Th key={k} num>{names[k]}</Th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {r.by_setter.map((p, index) => {
+                  const isOpen = opened.has(p.name);
+                  return (
+                    <Fragment key={p.name}>
+                      <tr className="ld-seller" data-alt={index % 2 === 1 || undefined} data-can data-open={isOpen || undefined} onClick={() => toggle(p.name)}>
+                        <td className="is-heavy is-nowrap"><ChevronRight size={14} className="fst-chev" /> <Who name={p.name} /></td>
+                        <td className="is-num is-heavy">{count(p.total)}</td>
+                        {cells(p)}
+                      </tr>
+                      {isOpen && Object.entries(p.by_provenance).sort((a, b) => b[1].total - a[1].total).map(([k, b]) => (
+                        <tr key={`${p.name}${k}`} className="ld-sub">
+                          <td className="is-nowrap fst-cell-muted"><span className="ld-dot" style={{ background: provenanceColor(k) }} />{label(k)}</td>
+                          <td className="is-num">{count(b.total)}</td>
+                          {cells(b)}
+                        </tr>
+                      ))}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </TableBox>
+          </div>
+          <Collapse open={list}>
+            <div className="ld-pay">
+              <TableBox minWidth={900} free={false}>
+                <thead>
+                  <tr>
+                    <Th Icon={CalendarClock}>Date du RDV</Th><Th Icon={Briefcase}>Fiche</Th><Th>RDV</Th><Th Icon={PhoneOutgoing}>Setter</Th>
+                    <Th Icon={Target}>Provenance</Th><Th Icon={History}>Posé le</Th><Th>Résultat</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {r.lines.map((x) => (
+                    <tr key={`${x.lead_id}${x.kind}`}>
+                      <td className="is-nowrap fst-cell-muted">{saleDay(x.rdv_date)}</td>
+                      <td className="is-wrap is-heavy">{x.company || `Fiche n° ${x.lead_id}`}</td>
+                      <td className="is-nowrap">{x.kind}</td>
+                      <td className="is-nowrap"><Who name={x.setter} /></td>
+                      <td className="is-nowrap"><span className="ld-dot" style={{ background: provenanceColor(x.provenance) }} />{label(x.provenance)}</td>
+                      <td className="is-nowrap fst-cell-muted">{saleDay(x.placed_at)}</td>
+                      <td className="is-nowrap"><Tag tone={RDV_TONE[x.status]}>{names[x.status] || x.status}</Tag></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </TableBox>
+            </div>
+          </Collapse>
+        </>
+      )}
+    </Card>
+  );
+}
+
 // ── Appels ────────────────────────────────────────────────────────────────────────────────────────
 
 function CallsCard({ state, tooLong }) {
@@ -1447,6 +1614,8 @@ export default function LeadsDashboard() {
   const previous = useLeadStat('overview', compare && tab !== 'board' ? prevRange : null, until);
   const tooLong = !canReadCalls(range);
   const calls = useLeadStat('calls', tab === 'setters' && !tooLong && current.fresh ? range : null);
+  // Ventes et RDV des setters : lus dès l'ouverture de la page, pour que l'onglet Setters s'affiche sans attendre.
+  const settersMonth = useLeadStat('setters-month', range);
   const campaigns = useLeadStat('campaigns', tab === 'meta' && campaignsOpen ? range : null);
   const board = useLeadStat('board', range);
 
@@ -1511,6 +1680,8 @@ export default function LeadsDashboard() {
           )}
           {tab === 'setters' && (
             <>
+              <Reveal className="ld-gap"><SettingSalesCard state={settersMonth} /></Reveal>
+              <Reveal className="ld-gap"><SetterRdvCard state={settersMonth} /></Reveal>
               <Reveal className="fst-grid is-even ld-gap">
                 <SetterPeopleCard state={current} />
                 <RelaunchCard state={current} prev={p} cmp={cmp} />
