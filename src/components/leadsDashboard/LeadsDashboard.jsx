@@ -1158,17 +1158,22 @@ function BoardKpisCard({ state, when, onSeeLeads, row = null }) {
   const t = row || b?.totals;
   const fixed = !row && t?.fixed_eur != null ? t.fixed_eur + (t.bonuses_eur || 0) : null;
   const spend = (key) => b?.channels.find((c) => c.key === key)?.ads_spend_eur || 0;
-  const leads = t?.leads || 0;
+  // `row.leadsRow` : la ligne qui donne les leads et les RDV (onglet Setters : les leads créés par les setters, quand la
+  // carte montre toutes les ventes passées par un setter) ; la part des leads reçus n'a alors pas de sens.
+  const from = row?.leadsRow || t;
+  const leads = from?.leads || 0;
   return (
     <Card title={row ? `${row.label}, ${when}` : `Rentabilité de l'acquisition, ${when}`} Icon={Target} state={state} skeleton={200}
       className="ld-glow" data-glow="blue"
       actions={b && !row && <button type="button" className="fst-btn is-small" onClick={() => onSeeLeads(null)}><List size={14} />Voir les leads</button>}>
       {b && t && (
         <div className="ld-kpis">
-          <Kpi label="Leads reçus" value={leads}
-            sub={t.r1 != null ? <>{plural(t.r1, 'R1 posé', 'R1 posés')} · {plural(t.r2, 'R2 posé', 'R2 posés')}</> : 'Tous canaux d\'acquisition'} />
+          <Kpi label={row?.leadsLabel || 'Leads reçus'} value={leads}
+            sub={from.r1 != null ? <>{plural(from.r1, 'R1 posé', 'R1 posés')} · {plural(from.r2, 'R2 posé', 'R2 posés')}</> : 'Tous canaux d\'acquisition'} />
           <Kpi label="Clients signés" value={t.net}
-            sub={<>{plural(t.sales, 'vente')}, {plural(t.retracted, 'rétractation')}{leads > 0 && <><br />{pct(t.net / leads, 1)} des leads reçus</>}</>} />
+            sub={<>{plural(t.sales, 'vente')}, {plural(t.retracted, 'rétractation')}{row?.leadsRow
+              ? <><br />dont {count(row.leadsRow.net || 0)} sur des leads créés par les setters</>
+              : leads > 0 && <><br />{pct(t.net / leads, 1)} des leads reçus</>}</>} />
           <Kpi label="ARR Owner généré" value={t.arr_eur} format={euros} sub={t.net ? `${euros(t.arr_eur / t.net)} par client` : ''} />
           <Kpi label="Coût d'acquisition" value={t.cost_eur} format={euros}
             sub={(
@@ -1661,7 +1666,7 @@ export default function LeadsDashboard() {
       )}
       {focus && (
         <>
-          <Reveal><BoardKpisCard state={board} when={when} onSeeLeads={seeLeads} row={tab === 'setters' && focusRow ? { ...focusRow, label: 'Leads créés par les setters' } : focusRow || { label: TABS.find((x) => x.key === tab).label, leads: 0, r1: 0, r2: 0, sales: 0, retracted: 0, net: 0, arr_eur: 0, cost_eur: 0, commissions_eur: 0, margin_eur: 0, margin_pct: null, cac_eur: null }} /></Reveal>
+          <Reveal><BoardKpisCard state={board} when={when} onSeeLeads={seeLeads} row={tab === 'setters' && board.data?.setting ? { ...board.data.setting, label: 'Ventes passées par les setters', leadsRow: focusRow || { leads: 0, r1: 0, r2: 0, net: 0 }, leadsLabel: 'Leads créés par les setters' } : focusRow || { label: TABS.find((x) => x.key === tab).label, leads: 0, r1: 0, r2: 0, sales: 0, retracted: 0, net: 0, arr_eur: 0, cost_eur: 0, commissions_eur: 0, margin_eur: 0, margin_pct: null, cac_eur: null }} /></Reveal>
           {focusRow && (focusRow.parts.length > 0 || focusRow.origins.length > 0) && <Reveal className="ld-gap"><BoardCard state={board} only={focus.rows} /></Reveal>}
           <Reveal className="fst-grid ld-gap">
             <LeadsCard state={focusState} prev={focusPrev} cmp={cmp} when={when} onSeeLeads={(c) => seeLeads(c || focus.leads[0])} only />
