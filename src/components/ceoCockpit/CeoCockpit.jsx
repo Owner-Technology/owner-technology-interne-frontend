@@ -211,31 +211,53 @@ function PresenceCard({ rdv }) {
   );
 }
 
-function WebinarCard({ rows }) {
-  const shown = rows.filter((w) => w.net || w.leads);
-  const sum = (k) => shown.reduce((a, w) => a + (w[k] || 0), 0);
-  const spend = sum('ads_spend_eur');
+// Audit webinaire (premier jet, données d'abord) : ce que la cohorte du mois a coûté, attiré et rapporté ; les ventes
+// du mois par phase et par prise de RDV ; ce que les anciennes cohortes vendent encore.
+const times = (n) => (n == null ? '–' : `× ${String(n).replace('.', ',')}`);
+const KV = ({ label, value }) => <div className="cp-kv"><span>{label}</span><b className="fst-num">{value}</b></div>;
+
+function WebinarCard({ audit }) {
+  const t = audit.total || {};
   return (
-    <Box title="Webinaire" Icon={Presentation}>
+    <Box title="Webinaire" Icon={Presentation} className="cp-webcard">
       <div className="cp-total-tiles is-top">
-        <Mini label="Ventes webinaire" value={sum('net')} />
-        <Mini label="CA" value={euros(sum('arr_eur'))} />
-        <Mini label="Coût par vente" value={sum('net') ? euros(spend / sum('net')) : '–'} />
+        <Mini label="Ventes webinaire" value={t.net ?? 0} />
+        <Mini label="CA" value={euros(t.arr_eur)} />
+        <Mini label="Coût par vente" value={t.cac_eur ? euros(t.cac_eur) : '–'} sub="ads + commissions" />
       </div>
-      <div className="cp-list is-spread">
-        {shown.map((w) => (
-          <div key={w.key} className="cp-list-row">
-            <div className="cp-list-main">
-              <b>{w.label}</b>
-              <small className="fst-num">{w.leads ? `${count(w.leads)} inscrits · ` : ''}{w.r1 || 0} R1</small>
-            </div>
-            <div className="cp-list-side fst-num">
-              <b>{plural(w.net || 0, 'vente')}</b>
-              <small>{euros(w.arr_eur)}{w.cac_eur ? ` · ${euros(w.cac_eur)} / vente` : ''}</small>
-            </div>
+      {audit.current.map((c) => (
+        <div key={c.key} className="cp-web">
+          <div className="cp-web-title">{c.label}</div>
+          <div className="cp-web-group"><span className="cp-web-head">Coût</span>
+            <KV label="Budget ads" value={euros(c.spend_eur)} />
+            <KV label="Coût par inscrit" value={c.cost_per_registrant_eur ? eur(c.cost_per_registrant_eur, 2) : '–'} />
           </div>
-        ))}
+          <div className="cp-web-group"><span className="cp-web-head">Audience</span>
+            <KV label="Inscrits" value={c.registrants != null ? `${count(c.registrants)} · ${pct1(c.landing_conversion_pct)} des visiteurs` : '–'} />
+            <KV label="Lien du live cliqué" value={c.live_link_clicks != null ? `${count(c.live_link_clicks)} · ${pct1(c.live_link_pct)}` : '–'} />
+            <KV label="E-mails ouverts" value={pct1(c.email_open_pct)} />
+          </div>
+          <div className="cp-web-group"><span className="cp-web-head">Résultat du mois</span>
+            <KV label="R1 · R2 posés" value={`${c.r1 ?? 0} · ${c.r2 ?? 0}`} />
+            <KV label="Ventes · CA" value={`${c.sales ?? 0} · ${euros(c.arr_eur)}`} />
+            <KV label="Coût par vente (ads + commissions)" value={c.cac_eur ? euros(c.cac_eur) : '–'} />
+            <KV label="Rentabilité" value={`${times(c.roi)} · marge ${pct1(c.margin_pct)}`} />
+          </div>
+          <div className="cp-web-group"><span className="cp-web-head">Depuis l'ouverture</span>
+            <KV label="Ventes · CA" value={`${c.lifetime.sales ?? 0} · ${euros(c.lifetime.arr_eur)}`} />
+            <KV label="Rentabilité" value={`${times(c.lifetime.roi)} · marge ${pct1(c.lifetime.margin_pct)}`} />
+          </div>
+        </div>
+      ))}
+      <div className="cp-web-group"><span className="cp-web-head">Ventes du mois par phase</span>
+        {audit.phases.map((p) => <KV key={p.phase} label={p.phase} value={p.sales} />)}
+        <KV label="RDV posé par un setter · lien du webinaire" value={`${audit.via.setter} · ${audit.via.link}`} />
       </div>
+      {audit.older.length > 0 && (
+        <div className="cp-web-group"><span className="cp-web-head">Anciennes cohortes, ventes du mois</span>
+          {audit.older.map((o) => <KV key={o.key} label={o.label} value={`${plural(o.net, 'vente')} · ${euros(o.arr_eur)}`} />)}
+        </div>
+      )}
     </Box>
   );
 }
@@ -331,7 +353,7 @@ export default function CeoCockpit() {
           <SalesHero d={d} month={month} />
           <AdsCard ads={d.ads} month={month} />
           <PresenceCard rdv={d.rdv} />
-          <WebinarCard rows={d.webinar} />
+          <WebinarCard audit={d.webinar_audit} />
           <WeeksCard weeks={d.weeks} />
           <SettersCard s={d.setters} />
           <SellersCard people={d.sales.people} />
