@@ -382,6 +382,7 @@ button.vr-ticket-line:hover:not(:disabled) .vr-ticket-go { color: var(--vr-accen
 .vr-meta-signed.earlier { color: var(--vr-accent); font-weight: 650; }
 .vr-meta-seller { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
 .vr-meta-flag { color: var(--vr-accent); font-weight: 600; }
+.vr-meta-setting { color: var(--vr-text); font-weight: 600; }
 .vr-meta-board { color: var(--st-lost); font-weight: 650; }
 .vr-origin { position: relative; display: inline-grid; place-items: center; flex-shrink: 0; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: transparent; }
 button.vr-origin:hover { background: var(--vr-sunken); }

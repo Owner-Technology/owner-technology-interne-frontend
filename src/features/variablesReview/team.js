@@ -259,6 +259,7 @@ export function missedOf(statement, entries, model, teamEntries, currentMonth) {
 // les ventes de son équipe. Montants des cellules du serveur (coefficient de chaque vente).
 // Le cumul part de septembre 2026, comme la feuille de paie (grilles du 01/09/2026) : une vente plus ancienne jamais
 // payée (client en pause ou impayé depuis des mois) reste visible dans son mois de signature, pas dans la Caisse.
+// Un client en pause au board n'est pas en Caisse (dev 01/12/2026, calcul de Paul : « moi je compte pas aller en pause »).
 export const CARRIED_FROM_MONTH = "2026-09";
 export function carriedOf(source, statement, model) {
   const period = statement.period;
@@ -267,7 +268,7 @@ export function carriedOf(source, statement, model) {
   const open = (entry, monthKey) => {
     const signed = signedMonthOf(entry), counted = monthOf(entry, monthKey);
     return !!signed && signed >= CARRIED_FROM_MONTH && signed < period && entry.finance?.status !== "lost" && !entry.retracted
-      && (!counted || counted > period);
+      && entry.finance?.boardState !== "Pause" && (!counted || counted > period);
   };
   const add = (to, ref) => {
     to.count++;

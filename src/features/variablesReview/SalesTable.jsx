@@ -252,6 +252,7 @@ export function SaleMeta({ row, plan = false, prefix = null }) {
       {plan && <span title={row.planDeclared && row.planDeclared !== row.plan ? "Rythme facturé par la Finance, différent de la déclaration" : undefined}>
         {planLabel(row.plan)}{row.planDeclared && row.planDeclared !== row.plan && ` (déclaré ${planLabel(row.planDeclared)})`}
       </span>}
+      {row.setting && <span className="vr-meta-setting" title="Vente passée par un setter : provenance du RDV et setter">{row.setting}</span>}
       {row.exception && <span className="vr-meta-flag">calcul individuel</span>}
       {row.boardLost && row.status !== "lost" && (
         <span className="vr-meta-board" title="Client fini au board après le paiement de sa 1re échéance : la commission reste due (règle du 25/10).">
