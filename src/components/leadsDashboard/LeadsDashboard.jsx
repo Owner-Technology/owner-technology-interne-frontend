@@ -1667,7 +1667,11 @@ export default function LeadsDashboard() {
       {focus && (
         <>
           <Reveal><BoardKpisCard state={board} when={when} onSeeLeads={seeLeads} row={tab === 'setters' && board.data?.setting ? { ...board.data.setting, label: 'Ventes passées par les setters', leadsRow: focusRow || { leads: 0, r1: 0, r2: 0, net: 0 }, leadsLabel: 'Leads créés par les setters' } : focusRow || { label: TABS.find((x) => x.key === tab).label, leads: 0, r1: 0, r2: 0, sales: 0, retracted: 0, net: 0, arr_eur: 0, cost_eur: 0, commissions_eur: 0, margin_eur: 0, margin_pct: null, cac_eur: null }} /></Reveal>
-          {focusRow && (focusRow.parts.length > 0 || focusRow.origins.length > 0) && <Reveal className="ld-gap"><BoardCard state={board} only={focus.rows} /></Reveal>}
+          {/* Onglet Setters (dev 01/12/2026) : à la place du tableau du canal « Setters » (leads créés par les setters
+              seulement), les ventes passées par les setters, tous canaux, avec leur tunnel. */}
+          {tab === 'setters'
+            ? <Reveal className="ld-gap"><SettingSalesCard state={settersMonth} /></Reveal>
+            : focusRow && (focusRow.parts.length > 0 || focusRow.origins.length > 0) && <Reveal className="ld-gap"><BoardCard state={board} only={focus.rows} /></Reveal>}
           <Reveal className="fst-grid ld-gap">
             <LeadsCard state={focusState} prev={focusPrev} cmp={cmp} when={when} onSeeLeads={(c) => seeLeads(c || focus.leads[0])} only />
             {tab === 'meta' && <AdsCard state={current} prev={p} cmp={cmp} campaignsOpen={campaignsOpen} onCampaigns={() => setCampaignsOpen(!campaignsOpen)} />}
@@ -1687,7 +1691,6 @@ export default function LeadsDashboard() {
           )}
           {tab === 'setters' && (
             <>
-              <Reveal className="ld-gap"><SettingSalesCard state={settersMonth} /></Reveal>
               <Reveal className="ld-gap"><SetterRdvCard state={settersMonth} /></Reveal>
               <Reveal className="fst-grid is-even ld-gap">
                 <SetterPeopleCard state={current} />
@@ -1700,7 +1703,7 @@ export default function LeadsDashboard() {
               <Reveal className="ld-gap"><CallsCard state={calls} tooLong={tooLong} /></Reveal>
             </>
           )}
-          <Reveal className="ld-gap"><BoardSalesCard state={board} only={focus.rows} /></Reveal>
+          {tab !== 'setters' && <Reveal className="ld-gap"><BoardSalesCard state={board} only={focus.rows} /></Reveal>}
         </>
       )}
       <LeadsDrawer open={list.open} range={range} channel={list.channel} onChannel={(channel) => setList((l) => ({ ...l, channel }))}
