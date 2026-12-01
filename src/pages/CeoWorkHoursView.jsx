@@ -40,6 +40,13 @@ export default function CeoWorkHoursView() {
     };
   }, []);
 
+  // Le mode sombre se pose sur <body> (comme Perf Sales et Leads) : sans cela, la page ne suivait pas le bouton du menu.
+  useEffect(() => {
+    localStorage.setItem("darkMode", darkMode);
+    document.body.classList.toggle("dark-mode", darkMode);
+    document.documentElement.classList.toggle("dark-mode", darkMode);
+  }, [darkMode]);
+
   const [sideCollapsed, setSideCollapsed] = useState(() => {
     const stored = localStorage.getItem("ceoSideCollapsed_v2");
     return stored === null ? true : stored === "true";
@@ -106,7 +113,8 @@ export default function CeoWorkHoursView() {
       style={{
         display: "flex",
         minHeight: "100vh",
-        background: darkMode ? "#13141b" : "#f7f8fa",
+        // Fond bleuté d'avant en clair (retour du 2026-12-01) ; en sombre, le noir neutre de la page.
+        background: darkMode ? "#141414" : "#f7f8fa",
         fontFamily: "Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif",
         WebkitFontSmoothing: "antialiased",
         MozOsxFontSmoothing: "grayscale",
