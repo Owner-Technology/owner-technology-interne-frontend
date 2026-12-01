@@ -280,7 +280,7 @@ export default function LeaveManagement({ dark = false }) {
             <small className="hr-review-explanation">
               {row.kind === "request"
                 ? "Ne prendra effet qu’après approbation."
-                : "Absence déjà prise en compte · visa RH attendu."}
+                : "Absence déjà prise en compte."}
             </small>
           )}
           {rejecting === placement && (
