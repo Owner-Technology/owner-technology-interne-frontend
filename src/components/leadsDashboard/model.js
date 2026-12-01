@@ -1,6 +1,7 @@
 // Dashboard Leads du CEO (dev 18/11/2026) : périodes, comparaison et écarts. Le serveur compte
 // (/api/v1/lead-statistics), la page présente ; rien n'est recalculé ici.
 import { addDays, daysInMonth, monthStart, presetDays, weekStart } from '../../pages/TrackingSheetFinance/statistics/period.js';
+import { acquisitionColor, acquisitionTone } from '../../utils/acquisitionColors.js';
 
 export const PRESETS = [
   { key: 'today', label: "Aujourd'hui" },
@@ -52,20 +53,11 @@ export function delta(current, previous) {
 
 export const signed = (n) => (n > 0 ? `+${n.toLocaleString('fr-FR')}` : n.toLocaleString('fr-FR').replace('-', '−'));
 
-// Teinte de chaque canal, reprise des Statistiques Finance pour les mêmes familles (ads en bleu, cold call setter en
-// jaune, parrainage en pêche, LinkedIn en rouge, webinaire en vert tendre).
-export const CHANNEL_COLOR = {
-  meta_ads: '#8fbdf3', google_ads: '#7fd3df', chatgpt_ads: '#aaa5ee', youtube_ads: '#f0a3b8', partners: '#f1b76a', webinar: '#b9dc8a', old_webinar: '#d9c7a3', setters: '#ecd36a', organic: '#86d3a6',
-  ccs: '#ecd36a', cold_call: '#cfc8bd', referral: '#f4b183', linkedin: '#f2a0a0', web: '#86d3a6', simulator: '#c4e9d3', other: '#dedad3',
-};
-export const channelColor = (key) => CHANNEL_COLOR[key] || CHANNEL_COLOR.other;
+// Teinte de chaque canal : le code couleur commun au CRM et à la feuille de paie (utils/acquisitionColors.js).
+export const channelColor = (key) => acquisitionColor(key);
 
 // Ton de l'étiquette pastel (charte Owner) d'un canal et d'une catégorie Meta, et l'encre de chaque ton.
-const CHANNEL_TONE = {
-  meta_ads: 'blue', google_ads: 'cyan', chatgpt_ads: 'lilac', partners: 'peach', webinar: 'lime', old_webinar: 'beige', ccs: 'yellow', setters: 'yellow', organic: 'green',
-  cold_call: 'beige', referral: 'peach', linkedin: 'red', web: 'green', simulator: 'green', other: 'beige',
-};
-export const channelTone = (key) => CHANNEL_TONE[key] || 'beige';
+export const channelTone = (key) => acquisitionTone(key);
 const CATEGORY_TONE = { BROAD: 'blue', BTP: 'peach', RESTAURANTS: 'red', WEBINAIRE: 'lime' };
 export const categoryTone = (name) => CATEGORY_TONE[name] || 'beige';
 export const TONE_INK = {
@@ -73,12 +65,8 @@ export const TONE_INK = {
   lime: '#3f6b12', beige: '#4a4540',
 };
 
-// Provenance d'un RDV posé par un setter (règle du classement des setters).
-const PROVENANCE_COLOR = {
-  second_chance: '#aaa5ee', ccs: '#ecd36a', webinar_pre: '#d4ebb5', webinar_live: '#b9dc8a', webinar_post: '#93c46a',
-  webinar_recall: '#7fd3df', ads: '#8fbdf3', cold_call: '#cfc8bd', linkedin: '#f2a0a0',
-};
-export const provenanceColor = (key) => PROVENANCE_COLOR[key] || '#dedad3';
+// Provenance d'un RDV posé par un setter (règle du classement des setters) : même code couleur que les canaux.
+export const provenanceColor = (key) => acquisitionColor(key);
 
 // Catégorie d'une campagne Meta.
 const CATEGORY_COLOR = { BROAD: '#8fbdf3', BTP: '#f1b76a', RESTAURANTS: '#f2a0a0' };

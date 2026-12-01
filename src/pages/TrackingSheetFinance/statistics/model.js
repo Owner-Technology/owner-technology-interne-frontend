@@ -1,5 +1,6 @@
 // Lecture des Statistiques Finance (dev 10/11/2026) : libellés, couleurs et regroupements calculés à partir des
 // réponses du serveur. Aucun chiffre n'est recalculé ici : le serveur compte, la page présente.
+import { acquisitionColor, acquisitionTone } from '../../../utils/acquisitionColors.js';
 const NBSP = ' ';
 export const eur = (value, digits = 0) => (value == null || Number.isNaN(Number(value)) ? '–'
   : `${Number(value).toLocaleString('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits })}${NBSP}€`);
@@ -23,15 +24,9 @@ export const ORIGIN_GROUPS = [
   { key: 'setters', label: 'Initiative d’un setter', hint: 'Le rendez-vous vient du travail d’un setter', sources: ['setter_rdv', 'second_chance', 'ccs'], detail: 'Setter à l’initiative' },
   { key: 'others', label: 'Autres canaux', hint: 'Parrainage, LinkedIn, webinaire, cold call du sales', sources: ['referral', 'linkedin', 'webinar', 'cold_call', 'other'], detail: null },
 ];
-// Teinte de chaque origine : `color` pour les barres, `tone` pour l'étiquette pastel de la même famille.
-const ORIGIN_TONE = {
-  affectation: { color: '#8fbdf3', tone: 'blue' }, pool: { color: '#7fd3df', tone: 'cyan' },
-  setter_rdv: { color: '#86d3a6', tone: 'green' }, second_chance: { color: '#aaa5ee', tone: 'lilac' }, ccs: { color: '#ecd36a', tone: 'yellow' },
-  referral: { color: '#f4b183', tone: 'peach' }, linkedin: { color: '#f2a0a0', tone: 'red' }, webinar: { color: '#b9dc8a', tone: 'lime' },
-  cold_call: { color: '#cfc8bd', tone: 'beige' }, other: { color: '#dedad3', tone: 'beige' },
-};
-export const originColor = (key) => (ORIGIN_TONE[key] || ORIGIN_TONE.other).color;
-export const originTone = (key) => (ORIGIN_TONE[key] || ORIGIN_TONE.other).tone;
+// Teinte de chaque origine : le code couleur commun au CRM et à la feuille de paie (utils/acquisitionColors.js).
+export const originColor = (key) => acquisitionColor(key);
+export const originTone = (key) => acquisitionTone(key);
 
 export function originGroups(byOrigin = []) {
   const total = byOrigin.reduce((sum, o) => sum + (o.sales || 0), 0);
