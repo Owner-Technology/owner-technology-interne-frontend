@@ -9,7 +9,7 @@ import {
   Shapes,
 } from 'lucide-react';
 import apiClient from '../../services/apiClient';
-import { Avatar, Num, Page, Reveal } from '../../pages/TrackingSheetFinance/components/PageKit.jsx';
+import { Num, Page, Reveal } from '../../pages/TrackingSheetFinance/components/PageKit.jsx';
 import { count, eur, plural } from '../../pages/TrackingSheetFinance/statistics/model.js';
 import { acquisitionColor, acquisitionFamily } from '../../utils/acquisitionColors.js';
 import { parisToday } from '../../utils/parisDates.js';
@@ -251,27 +251,55 @@ function PresenceCard({ rdv }) {
   );
 }
 
-function SettersCard({ s }) {
-  const people = s.people.filter((p) => p.held || p.sales);
-  const total = people.reduce((a, p) => a + p.prize_eur, 0);
+// Appels et réactivité (01/12) : le volume d'appels du mois et par jour, les leads ads traités dans les 6 minutes, les
+// fiches cold call créées par les setters et ce qu'elles donnent.
+const weekend = (iso) => [0, 6].includes(new Date(`${iso}T12:00:00`).getDay());
+
+function ActivityCard({ a, month }) {
+  const c = a.calls;
+  const r = a.reactivity;
+  const k = a.ccs;
+  const max = Math.max(1, ...c.by_day.map((d) => d.sales + d.setters));
   return (
-    <Box title="Paie des setters" Icon={PhoneOutgoing} aside={<span className="cp-pill fst-num">{euros(total)}</span>}>
-      <div className="cp-table">
-        <div className="cp-tr is-head"><span>Setter</span><span>RDV honorés</span><span>Prime RDV</span><span>Ventes</span></div>
-        {people.map((p) => (
-          <div key={p.name} className="cp-tr">
-            <span className="cp-who"><Avatar name={p.name} size={24} />{first(p.name)}</span>
-            <span className="fst-num">{p.held}</span>
-            <b className="fst-num">{euros(p.prize_eur)}</b>
-            <span className="fst-num">{p.sales || '–'}</span>
-          </div>
+    <Box title="Appels" Icon={PhoneOutgoing} className="cp-activity"
+      aside={c.per_day ? <span className="cp-pill fst-num">{count(c.per_day)} par jour ouvré</span> : null}>
+      <div className="cp-big fst-num">
+        {c.total == null ? '–' : <Num value={c.total} format={whole} duration={900} />}
+        <span className="cp-big-unit">appels en {monthName(month)}</span>
+      </div>
+      <div className="cp-days" aria-hidden="true">
+        {c.by_day.map((d) => (
+          <span key={d.day} className={`cp-day${weekend(d.day) ? ' is-weekend' : ''}`}
+            title={`${d.day.slice(8, 10)}/${d.day.slice(5, 7)} · ${count(d.sales + d.setters)} appels`}>
+            <i className="is-setters" style={{ height: `${(d.setters / max) * 100}%` }} />
+            <i style={{ height: `${(d.sales / max) * 100}%` }} />
+          </span>
         ))}
       </div>
-      <div className="cp-total-tiles">
-        <Mini label="RDV honorés" value={people.reduce((a, p) => a + p.held, 0)} />
-        <Mini label="Primes RDV" value={euros(total)} />
-        <Mini label="Ventes passées" value={s.setting_sales ?? '–'} />
+      <div className="cp-day-legend fst-num">
+        <span><span className="cp-dot" style={{ background: 'var(--charcoal)' }} />Sales <b>{c.sales ? count(c.sales.calls) : '–'}</b>
+          {c.sales?.calls ? <small> · {Math.round((c.sales.answered / c.sales.calls) * 100)} % décrochés</small> : null}</span>
+        <span><span className="cp-dot" style={{ background: '#e8a44f' }} />Setters <b>{c.setters ? count(c.setters.calls) : '–'}</b></span>
       </div>
+      <div className="cp-act-pair">
+        <div className="cp-act">
+          <span className="cp-rdv-title">Leads ads traités en 6 min</span>
+          <span className="cp-act-big fst-num">{pct1(r.rate)}</span>
+          <div className="cp-split is-react" aria-hidden="true"><i style={{ flexGrow: r.on_time }} /><i className="is-off" style={{ flexGrow: r.missed }} /></div>
+          <span className="cp-act-sub fst-num">{r.missed} ratés sur {count(r.on_time + r.missed)}</span>
+        </div>
+        <div className="cp-act">
+          <span className="cp-rdv-title"><Ticket channel="setters" label="Cold call setter" small /></span>
+          <div className="cp-ccs fst-num">
+            {[['Créés', k.created], ['R1', k.r1], ['R2', k.r2], ['Ventes', k.sales]].map(([label, v]) => (
+              <span key={label}><b>{v}</b>{label}</span>
+            ))}
+          </div>
+          <span className="cp-act-sub">{k.by_setter.slice(0, 3).map((x) => `${first(x.name)} ${x.created}`).join(' · ')}</span>
+        </div>
+      </div>
+      {c.unread?.length > 0 && <span className="cp-act-foot is-warn">Allo n'a pas répondu pour {c.unread.map((n) => n.split(' ')[0]).join(', ')} : total incomplet</span>}
+      {c.missing.length > 0 && <span className="cp-act-foot">Sans compte Allo relié : {c.missing.map((n) => n.split(' ')[0]).join(', ')}</span>}
     </Box>
   );
 }
@@ -299,7 +327,7 @@ export default function CeoCockpit() {
           <SalesHero d={d} month={month} />
           <AdsCard ads={d.ads} month={month} />
           <PresenceCard rdv={d.rdv} />
-          <SettersCard s={d.setters} />
+          <ActivityCard a={d.activity} month={month} />
         </div>
       )}
     </Page>
