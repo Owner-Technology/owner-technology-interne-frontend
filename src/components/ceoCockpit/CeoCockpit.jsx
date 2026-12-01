@@ -211,121 +211,113 @@ function PresenceCard({ rdv }) {
   );
 }
 
-// Audit webinaire (premier jet, données d'abord) : ce que la cohorte du mois a coûté, attiré et rapporté ; les ventes
-// du mois par phase et par prise de RDV ; ce que les anciennes cohortes vendent encore.
+// Webinaire (01/12) : peu de chiffres à l'écran, les bons. Le mois en un bloc, la cohorte en un entonnoir, qui
+// s'inscrit en trois secteurs ; le reste dans « Détail », un tableau à la fois.
 const times = (n) => (n == null ? '–' : `× ${String(n).replace('.', ',')}`);
 const KV = ({ label, value }) => <div className="cp-kv"><span>{label}</span><b className="fst-num">{value}</b></div>;
+const share = (a, b) => (a != null && b ? `${Math.round((a / b) * 100)} %` : null);
 
-// Un segment d'inscrits (secteur, effectif, CA) : combien, combien ont pris un RDV, combien ont signé.
-function Segments({ title, rows, note, limit = 8 }) {
+function SegmentTable({ rows }) {
   const known = rows.filter((r) => r.label !== 'Non précisé');
   const unknown = rows.find((r) => r.label === 'Non précisé');
-  const shown = known.slice(0, limit);
-  const rest = known.slice(limit);
-  const others = rest.length ? rest.reduce((a, r) => ({ label: `${rest.length} autres`, registrants: a.registrants + r.registrants, r1: a.r1 + r.r1, sales: a.sales + r.sales }),
-    { registrants: 0, r1: 0, sales: 0 }) : null;
   const max = Math.max(1, ...known.map((r) => r.registrants));
-  const line = (r, muted) => (
-    <div key={r.label} className={`cp-seg-row${muted ? ' is-muted' : ''}`}>
-      <span className="cp-seg-name">{r.label}</span>
-      <span className="cp-seg-track"><i style={{ width: `${Math.min(100, (r.registrants / max) * 100)}%` }} /></span>
-      <b className="fst-num">{r.registrants}</b>
-      <span className="fst-num">{r.r1 || '–'}<small>{r.r1 ? ` ${Math.round((r.r1 / r.registrants) * 100)} %` : ''}</small></span>
-      <span className={`fst-num${r.sales ? ' is-sold' : ''}`}>{r.sales || '–'}</span>
-    </div>
-  );
   return (
     <div className="cp-seg">
-      <div className="cp-seg-row is-head"><span>{title}</span><span /><span>Inscrits</span><span>RDV pris</span><span>Ventes</span></div>
-      {shown.map((r) => line(r))}
-      {others && line(others, true)}
-      {unknown && line(unknown, true)}
-      {note && <p className="cp-seg-note">{note}</p>}
+      <div className="cp-seg-row is-head"><span /><span /><span>Inscrits</span><span>RDV pris</span><span>Ventes</span></div>
+      {[...known, ...(unknown ? [unknown] : [])].map((r) => (
+        <div key={r.label} className={`cp-seg-row${r === unknown ? ' is-muted' : ''}`}>
+          <span className="cp-seg-name">{r.label}</span>
+          <span className="cp-seg-track"><i style={{ width: `${Math.min(100, (r.registrants / max) * 100)}%` }} /></span>
+          <b className="fst-num">{r.registrants}</b>
+          <span className="fst-num">{r.r1 || '–'}<small>{r.r1 ? ` · ${share(r.r1, r.registrants)}` : ''}</small></span>
+          <span className={`fst-num${r.sales ? ' is-sold' : ''}`}>{r.sales || '–'}</span>
+        </div>
+      ))}
     </div>
   );
 }
 
-function FunnelStep({ label, value, rate, strong }) {
-  return (
-    <div className={`cp-step${strong ? ' is-strong' : ''}`}>
-      <span className="cp-step-label">{label}</span>
-      <span className="cp-step-value fst-num">{value ?? '–'}</span>
-      {rate && <span className="cp-step-rate fst-num">{rate}</span>}
-    </div>
-  );
-}
-
-const ratio = (a, b) => (a != null && b ? `${String(Math.round((a / b) * 1000) / 10).replace('.', ',')} %` : null);
+const DETAIL_TABS = [['sectors', 'Secteurs'], ['sizes', 'Salariés'], ['revenues', 'CA déclaré'], ['money', 'Coûts'], ['phases', 'Phases']];
 
 function WebinarCard({ audit, month }) {
+  const [tab, setTab] = useState(null);
   const t = audit.total || {};
   const c = audit.current[0];
   const p = c?.profile;
-  const fromCohort = c?.sales || 0;
+  const top = (p?.sectors || []).filter((r) => r.label !== 'Non précisé').slice(0, 3);
+  const topMax = Math.max(1, ...top.map((r) => r.registrants));
+  const mainSize = (p?.sizes || []).filter((r) => r.label !== 'Non précisé').sort((x, y) => y.registrants - x.registrants)[0];
+  const mainRevenue = (p?.revenues || []).filter((r) => r.label !== 'Non précisé').sort((x, y) => y.registrants - x.registrants)[0];
   return (
     <Box title="Webinaire" Icon={Presentation} className="cp-webcard"
-      aside={c?.targeting?.broad ? <span className="cp-pill is-broad">Ciblage broad · {c.targeting.campaign}</span> : null}>
-      <div className="cp-web-top">
+      aside={c?.targeting?.broad ? <span className="cp-pill is-broad">Broad</span> : null}>
+      <div className="cp-web-main">
         <div className="cp-web-total">
           <span className="cp-closing-label">Ventes webinaire de {monthName(month)}</span>
-          <span className="cp-closing-big fst-num">{t.net ?? 0}<small>{euros(t.arr_eur)}</small></span>
-          <div className="cp-web-total-facts">
-            <Mini label="Coût par vente" value={t.cac_eur ? euros(t.cac_eur) : '–'} sub="ads + commissions" />
-            <Mini label="Marge" value={pct1(t.margin_pct)} />
-          </div>
-          <span className="cp-web-total-split fst-num">
-            {c ? `${fromCohort} du ${dayMonth(c.key.slice(-10))}` : ''}
-            {audit.older.map((o) => ` · ${o.net} du ${o.label.replace('Webinaire du ', '')}`).join('')}
-          </span>
+          <span className="cp-closing-big fst-num">{t.net ?? 0}</span>
+          <span className="cp-web-total-sub fst-num">{euros(t.arr_eur)} · {t.cac_eur ? euros(t.cac_eur) : '–'} par vente</span>
         </div>
         {c && (
           <div className="cp-web-cohort">
             <div className="cp-web-cohort-head">
               <span className="cp-web-title">{c.label}</span>
-              <span className="cp-web-roi fst-num">Rentabilité <b>{times(c.roi)}</b> · coût par vente <b>{c.cac_eur ? euros(c.cac_eur) : '–'}</b></span>
+              <span className="cp-web-roi fst-num">Rentabilité <b>{times(c.roi)}</b></span>
             </div>
             <div className="cp-steps">
-              <FunnelStep label="Visiteurs" value={c.visitors != null ? count(c.visitors) : null} />
-              <FunnelStep label="Inscrits" value={c.registrants != null ? count(c.registrants) : null} rate={ratio(c.registrants, c.visitors)} />
-              <FunnelStep label="Lien du live cliqué" value={c.live_link_clicks} rate={ratio(c.live_link_clicks, c.registrants)} />
-              <FunnelStep label="R1 posés" value={c.r1} rate={ratio(c.r1, c.registrants)} strong />
-              <FunnelStep label="R2 posés" value={c.r2} rate={ratio(c.r2, c.r1)} strong />
-              <FunnelStep label="Ventes" value={c.sales} rate={ratio(c.sales, c.r2)} strong />
-            </div>
-            <div className="cp-web-money">
-              <KV label="Budget ads" value={euros(c.spend_eur)} />
-              <KV label="Coût par inscrit" value={c.cost_per_registrant_eur ? eur(c.cost_per_registrant_eur, 2) : '–'} />
-              <KV label="CA de la cohorte" value={euros(c.arr_eur)} />
-              <KV label="Marge" value={pct1(c.margin_pct)} />
-              <KV label="Depuis l'ouverture" value={`${plural(c.lifetime.sales ?? 0, 'vente')} · ${times(c.lifetime.roi)}`} />
-              <KV label="E-mails ouverts" value={pct1(c.email_open_pct)} />
+              {[['Inscrits', c.registrants, null], ['R1 posés', c.r1, share(c.r1, c.registrants)],
+                ['R2 posés', c.r2, share(c.r2, c.r1)], ['Ventes', c.sales, share(c.sales, c.r2)]].map(([label, v, rate], i) => (
+                <div key={label} className={`cp-step${i === 3 ? ' is-last' : ''}`}>
+                  <span className="cp-step-label">{label}</span>
+                  <span className="cp-step-value fst-num">{v ?? '–'}</span>
+                  <span className="cp-step-rate fst-num">{rate || '\u00a0'}</span>
+                </div>
+              ))}
             </div>
           </div>
         )}
+        {p && (
+          <div className="cp-web-who">
+            <span className="cp-web-head">Qui s'inscrit</span>
+            {top.map((r) => (
+              <div key={r.label} className="cp-who-row">
+                <span className="cp-seg-name">{r.label}</span>
+                <span className="cp-seg-track"><i style={{ width: `${(r.registrants / topMax) * 100}%` }} /></span>
+                <b className="fst-num">{r.registrants}</b>
+              </div>
+            ))}
+            <span className="cp-who-foot">Surtout {mainSize?.label} salariés · CA {mainRevenue?.label}</span>
+          </div>
+        )}
       </div>
-      {p && (
-        <div className="cp-web-who">
-          <Segments title="Secteur" rows={p.sectors}
-            note={`Secteur trouvé au registre des entreprises pour ${p.sector_known} inscrits sur ${p.registrants}.`} />
-          <div className="cp-web-col">
-            <Segments title="Salariés" rows={p.sizes} />
-            <Segments title="CA déclaré" rows={p.revenues} />
-          </div>
-          <div className="cp-web-col is-spread">
-            <div className="cp-web-group"><span className="cp-web-head">Ventes du mois par phase</span>
-              {audit.phases.map((x) => <KV key={x.phase} label={x.phase} value={x.sales} />)}
-            </div>
-            <div className="cp-web-group"><span className="cp-web-head">Qui a posé le RDV</span>
-              <KV label="Un setter" value={audit.via.setter} />
-              <KV label="Le lien du webinaire" value={audit.via.link} />
-            </div>
-            <div className="cp-web-group"><span className="cp-web-head">Suivi des inscrits</span>
-              <KV label="RDV pris" value={`${p.r1} sur ${p.registrants}`} />
-              <KV label="Ventes" value={`${p.sales} sur ${fromCohort}`} />
-            </div>
-          </div>
+      <div className="cp-detail">
+        <div className="cp-filter" role="tablist" aria-label="Détail du webinaire">
+          <span className="cp-detail-label">Détail</span>
+          {DETAIL_TABS.filter(([k]) => p || ['money', 'phases'].includes(k)).map(([k, label]) => (
+            <button key={k} type="button" className="cp-chip" aria-pressed={tab === k} onClick={() => setTab(tab === k ? null : k)}>{label}</button>
+          ))}
         </div>
-      )}
+        {tab && p && ['sectors', 'sizes', 'revenues'].includes(tab) && <SegmentTable rows={p[tab]} />}
+        {tab === 'sectors' && p && <p className="cp-seg-note">Secteur trouvé au registre des entreprises pour {p.sector_known} inscrits sur {p.registrants}.</p>}
+        {tab === 'money' && c && (
+          <div className="cp-detail-kv">
+            <KV label="Budget ads" value={euros(c.spend_eur)} />
+            <KV label="Coût par inscrit" value={c.cost_per_registrant_eur ? eur(c.cost_per_registrant_eur, 2) : '–'} />
+            <KV label="Coût par vente (ads + commissions)" value={c.cac_eur ? euros(c.cac_eur) : '–'} />
+            <KV label="CA de la cohorte · marge" value={`${euros(c.arr_eur)} · ${pct1(c.margin_pct)}`} />
+            <KV label="Depuis l'ouverture" value={`${plural(c.lifetime.sales ?? 0, 'vente')} · ${times(c.lifetime.roi)}`} />
+            <KV label="Visiteurs · inscrits" value={`${count(c.visitors || 0)} · ${pct1(c.landing_conversion_pct)}`} />
+            <KV label="Lien du live cliqué" value={c.live_link_clicks != null ? `${count(c.live_link_clicks)} · ${pct1(c.live_link_pct)}` : '–'} />
+            <KV label="E-mails ouverts" value={pct1(c.email_open_pct)} />
+          </div>
+        )}
+        {tab === 'phases' && (
+          <div className="cp-detail-kv">
+            {audit.phases.map((x) => <KV key={x.phase} label={x.phase} value={x.sales} />)}
+            <KV label="RDV posé par un setter · par le lien" value={`${audit.via.setter} · ${audit.via.link}`} />
+            {audit.older.map((o) => <KV key={o.key} label={`${o.label}, ventes du mois`} value={`${o.net} · ${euros(o.arr_eur)}`} />)}
+          </div>
+        )}
+      </div>
     </Box>
   );
 }
