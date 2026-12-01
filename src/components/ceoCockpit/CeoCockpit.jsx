@@ -1,10 +1,10 @@
 // Tableau de bord du CEO (premier jet, 01/12/2026) : une page, sans onglets, avec ce qu'on demande chaque mois. Les
-// ventes, les ads Meta et leur closing (leads du mois et des mois d'avant), l'entonnoir, le webinaire, les meilleurs
-// vendeurs de chaque semaine et la paie des setters. Le serveur compte (/api/v1/lead-statistics/cockpit), la page montre.
+// ventes, les ads Meta et leur closing (leads du mois et des mois d'avant), la présence aux RDV, la paie des setters
+// et le webinaire. Le serveur compte (/api/v1/lead-statistics/cockpit), la page montre.
 // Style Owner (kit Finance) ; les canaux en étiquettes « ticket » aux couleurs des canaux d'acquisition.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowUpRight, CalendarCheck, ChevronLeft, ChevronRight, Briefcase, Crown, Gift, Globe, Handshake, Medal, Megaphone, Phone, PhoneOutgoing,
+  ArrowUpRight, CalendarCheck, ChevronLeft, ChevronRight, Briefcase, Gift, Globe, Handshake, Megaphone, Phone, PhoneOutgoing,
   Presentation, Trophy, Users, UtensilsCrossed, HardHat, Ambulance, Baby, Pill, Truck, HandHeart, Laptop, Building2, KeyRound, Store,
   Shapes,
 } from 'lucide-react';
@@ -21,7 +21,6 @@ const monthLabel = (m) => `${monthName(m)} ${m.slice(0, 4)}`;
 const euros = (n) => (n == null ? '–' : eur(Math.round(n)));
 const pct1 = (n) => (n == null ? '–' : `${String(n).replace('.', ',')} %`);
 const whole = (n) => count(Math.round(n || 0));
-const dayMonth = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 // Prénom et initiale du nom (« Alexandre B. ») : deux Alexandre restent distincts.
 const first = (name) => { const [a, ...rest] = (name || '').split(' '); return rest.length ? `${a} ${rest[rest.length - 1][0].toUpperCase()}.` : a; };
 
@@ -363,30 +362,6 @@ function WebinarCard({ audit, month }) {
   );
 }
 
-function WeeksCard({ weeks }) {
-  return (
-    <Box title="Meilleurs vendeurs de la semaine" Icon={Crown} className="cp-wide">
-      <div className="cp-weeks">
-        {weeks.weeks.map((w) => (
-          <div key={w.from} className="cp-week">
-            <span className="cp-week-dates fst-num">{dayMonth(w.from)} – {dayMonth(w.to)}<small>{plural(w.sales || 0, 'vente')}</small></span>
-            <div className="cp-week-seats">
-              {w.first.map((p) => <span key={p.name} className="cp-seat is-first"><Medal size={13} />{first(p.name)}<b className="fst-num">{p.sales}</b><em className="fst-num">{euros(w.prizes[p.name])}</em></span>)}
-              {w.first.length === 1 && w.second.map((p) => <span key={p.name} className="cp-seat"><span className="cp-seat-two">2</span>{first(p.name)}<b className="fst-num">{p.sales}</b>{w.prizes[p.name] ? <em className="fst-num">{euros(w.prizes[p.name])}</em> : null}</span>)}
-            </div>
-          </div>
-        ))}
-      </div>
-      <div className="cp-prizes">
-        <span className="cp-prize is-total">Primes du mois<b className="fst-num">{euros(weeks.prizes.reduce((a, p) => a + p.amount, 0))}</b></span>
-        {weeks.prizes.map((p) => (
-          <span key={p.name} className="cp-prize"><Avatar name={p.name} size={22} />{first(p.name)}<b className="fst-num">{euros(p.amount)}</b></span>
-        ))}
-      </div>
-    </Box>
-  );
-}
-
 function SettersCard({ s }) {
   const people = s.people.filter((p) => p.held || p.sales);
   const total = people.reduce((a, p) => a + p.prize_eur, 0);
@@ -407,25 +382,6 @@ function SettersCard({ s }) {
         <Mini label="RDV honorés" value={people.reduce((a, p) => a + p.held, 0)} />
         <Mini label="Primes RDV" value={euros(total)} />
         <Mini label="Ventes passées" value={s.setting_sales ?? '–'} />
-      </div>
-    </Box>
-  );
-}
-
-function SellersCard({ people }) {
-  const max = Math.max(1, ...people.map((p) => p.sales));
-  return (
-    <Box title="Classement du mois" Icon={Trophy}>
-      <div className="cp-sellers">
-        {people.slice(0, 10).map((p, i) => (
-          <div key={p.name} className="cp-seller">
-            <span className="cp-rank fst-num">{i + 1}</span>
-            <span className="cp-who"><Avatar name={p.name} size={24} />{first(p.name)}</span>
-            <span className="cp-seller-track"><i style={{ width: `${(p.sales / max) * 100}%` }} /></span>
-            <b className="fst-num">{p.sales}</b>
-            <small className="fst-num">{euros(p.revenue_eur)}</small>
-          </div>
-        ))}
       </div>
     </Box>
   );
@@ -456,8 +412,6 @@ export default function CeoCockpit() {
           <PresenceCard rdv={d.rdv} />
           <SettersCard s={d.setters} />
           <WebinarCard audit={d.webinar_audit} month={month} />
-          <WeeksCard weeks={d.weeks} />
-          <SellersCard people={d.sales.people} />
         </div>
       )}
     </Page>
