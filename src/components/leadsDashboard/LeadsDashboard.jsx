@@ -841,6 +841,8 @@ const RDV_TONE = { held: 'green', no_show: 'red', cancelled: 'peach', to_resched
 function SettingSalesCard({ state }) {
   const drawn = useDrawn();
   const [open, setOpen] = useState(false);
+  const [opened, setOpened] = useState(() => new Set());
+  const toggle = (key) => setOpened((o) => { const n = new Set(o); if (n.has(key)) n.delete(key); else n.add(key); return n; });
   const s = state.data?.sales;
   const labels = state.data?.labels || {};
   const label = (k) => labels[k] || k;
@@ -874,6 +876,44 @@ function SettingSalesCard({ state }) {
                 ))}
               </div>
             </>
+          )}
+          {s.by_provenance.length > 0 && (
+            <div className="ld-pay">
+              <TableBox minWidth={900} free={false}>
+                <thead>
+                  <tr>
+                    <Th Icon={Target}>Canal et client</Th><Th Icon={Users}>Sales</Th><Th Icon={PhoneOutgoing}>Setter</Th>
+                    <Th Icon={CircleDot}>Effectif</Th><Th Icon={CalendarCheck}>Signée le</Th><Th Icon={BadgeEuro} num>CA</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {s.by_provenance.map((p, index) => {
+                    const isOpen = opened.has(p.key);
+                    return (
+                      <Fragment key={p.key}>
+                        <tr className="ld-seller" data-alt={index % 2 === 1 || undefined} data-can data-open={isOpen || undefined} onClick={() => toggle(p.key)}>
+                          <td className="is-heavy is-nowrap" colSpan={5}>
+                            <ChevronRight size={14} className="fst-chev" /> <span className="ld-dot" style={{ background: provenanceColor(p.key) }} />{label(p.key)}
+                            <span className="fst-cell-muted"> · {plural(p.sales, 'vente')}</span>
+                          </td>
+                          <td className="is-num is-heavy">{euros(p.revenue_eur)}</td>
+                        </tr>
+                        {isOpen && s.lines.filter((x) => x.provenance === p.key).map((x) => (
+                          <tr key={`${p.key}${x.signed_at}${x.client}`} className="ld-sub">
+                            <td className="is-wrap">{x.client}</td>
+                            <td className="is-nowrap"><Who name={x.sales_person} /></td>
+                            <td className="is-nowrap"><Who name={x.setter} /></td>
+                            <td className="is-nowrap">{x.headcount || <span className="fst-cell-muted">–</span>}</td>
+                            <td className="is-nowrap fst-cell-muted">{saleDay(x.signed_at)}</td>
+                            <td className="is-num">{euros(x.amount_eur || 0)}</td>
+                          </tr>
+                        ))}
+                      </Fragment>
+                    );
+                  })}
+                </tbody>
+              </TableBox>
+            </div>
           )}
           <div className="fst-chart">
             <PeopleBars rows={s.by_setter.map((r) => ({ ...r, total: r.sales }))} colorOf={provenanceColor} labelOf={label}
