@@ -86,23 +86,6 @@ const Mini = ({ label, value, sub }) => (
   </div>
 );
 
-// Ventes de chaque semaine du mois (lundi au dimanche) : la carte se remplit d'un graphique, pas de vide.
-function WeekBars({ weeks }) {
-  const max = Math.max(1, ...weeks.map((w) => w.sales || 0));
-  return (
-    <div className="cp-weekbars">
-      {weeks.map((w) => (
-        <div key={w.from} className="cp-weekbar">
-          <b className="fst-num">{w.sales || 0}</b>
-          <span className="cp-weekbar-col"><i style={{ height: `${Math.max(4, ((w.sales || 0) / max) * 100)}%` }} /></span>
-          <small className="fst-num">{dayMonth(w.from)} – {dayMonth(w.to)}</small>
-          <small className="fst-num is-muted">{euros(w.revenue_eur)}</small>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function SalesHero({ d, month }) {
   const s = d.sales;
   const total = d.channels.reduce((a, c) => a + (c.net || 0), 0) || 1;
@@ -116,19 +99,18 @@ function SalesHero({ d, month }) {
       </div>
       <div className="cp-stack" aria-hidden="true">
         {d.channels.filter((c) => c.net).map((c) => (
-          <i key={c.key} style={{ flexGrow: c.net, background: acquisitionColor(CHANNEL_KEY[c.key] || c.key) }} title={`${c.label} · ${c.net}`} />
+          <i key={c.key} style={{ flexGrow: c.net, background: acquisitionColor(CHANNEL_KEY[c.key] || c.key) }} />
         ))}
       </div>
-      <div className="cp-tickets">
-        {d.channels.filter((c) => c.net).map((c) => (
-          <span key={c.key} className="cp-ticket-row">
+      <div className="cp-channels">
+        {d.channels.map((c) => (
+          <div key={c.key} className="cp-channel">
             <Ticket channel={c.key} label={c.label} small />
-            <b className="fst-num">{c.net}</b><small className="fst-num">{Math.round((c.net / total) * 100)} %</small>
-          </span>
+            <span className="cp-channel-n fst-num"><b>{plural(c.net || 0, 'vente')}</b><small>{c.leads ? `${count(c.leads)} leads` : ''}</small></span>
+            <span className="cp-channel-share fst-num">{Math.round(((c.net || 0) / total) * 100)} %</span>
+          </div>
         ))}
       </div>
-      <div className="cp-sub-title">Ventes par semaine</div>
-      <WeekBars weeks={d.weeks.weeks} />
     </Box>
   );
 }
@@ -183,23 +165,6 @@ function FunnelCard({ f }) {
       </div>
       <div className="cp-ring-line">
         <Mini label="Closing des R2" value={pct1(f.r2_closing)} sub={`${f.sales} ventes pour ${f.r2} R2`} />
-      </div>
-    </Box>
-  );
-}
-
-function ChannelsCard({ rows }) {
-  const max = Math.max(1, ...rows.map((c) => c.net || 0));
-  return (
-    <Box title="Canaux" Icon={Handshake}>
-      <div className="cp-channels">
-        {rows.map((c) => (
-          <div key={c.key} className="cp-channel">
-            <Ticket channel={c.key} label={c.label} small />
-            <span className="cp-channel-track"><i style={{ width: `${((c.net || 0) / max) * 100}%`, background: acquisitionColor(CHANNEL_KEY[c.key] || c.key) }} /></span>
-            <span className="cp-channel-n fst-num"><b>{c.net || 0}</b><small>{c.leads ? `${count(c.leads)} leads` : ''}</small></span>
-          </div>
-        ))}
       </div>
     </Box>
   );
@@ -325,7 +290,6 @@ export default function CeoCockpit() {
           <SalesHero d={d} month={month} />
           <AdsCard ads={d.ads} month={month} />
           <FunnelCard f={d.funnel} />
-          <ChannelsCard rows={d.channels} />
           <WebinarCard rows={d.webinar} />
           <WeeksCard weeks={d.weeks} />
           <SettersCard s={d.setters} />

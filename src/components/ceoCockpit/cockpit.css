@@ -2,11 +2,12 @@
    blanches très arrondies, gros chiffres, une carte d'accent aux couleurs des ads, étiquettes « ticket » par canal. */
 .cp-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; transition: opacity .25s var(--ease); }
 .cp-grid.is-stale { opacity: .55; }
-.cp-box { grid-column: span 4; background: var(--card); border: 1px solid #ece9e4; border-radius: 24px; padding: 20px 22px 22px;
+.cp-box { grid-column: span 6; background: var(--card); border: 1px solid #ece9e4; border-radius: 24px; padding: 20px 22px 22px;
   display: flex; flex-direction: column; gap: 14px; min-width: 0; box-shadow: var(--shadow-1); }
 .cp-hero { grid-column: span 7; }
 .cp-box.is-ads { grid-column: span 5; background: #eef8ea; border-color: #d6ecce; }
-.cp-wide { grid-column: span 8; }
+.cp-wide { grid-column: span 7; }
+.cp-box:has(.cp-table) { grid-column: span 5; }
 .cp-box:has(.cp-sellers) { grid-column: span 12; }
 @media (max-width: 1100px) { .cp-box, .cp-hero, .cp-box.is-ads, .cp-wide { grid-column: span 12; } }
 
@@ -70,7 +71,11 @@
 .cp-ring-line { border-top: 1px solid var(--line-soft); padding-top: 12px; }
 
 .cp-channels { display: flex; flex-direction: column; gap: 11px; }
-.cp-channel { display: grid; grid-template-columns: 150px 1fr 70px; align-items: center; gap: 10px; }
+.cp-channel { display: grid; grid-template-columns: 1fr auto 52px; align-items: center; gap: 14px; padding: 7px 0; border-top: 1px solid var(--line-soft); }
+.cp-channel:first-child { border-top: 0; }
+.cp-channels { gap: 0 !important; }
+.cp-channel-n { flex-direction: row !important; align-items: baseline !important; gap: 8px; }
+.cp-channel-share { text-align: right; font-size: 13px; color: var(--muted); }
 .cp-channel-track { height: 8px; border-radius: 999px; background: var(--track); overflow: hidden; }
 .cp-channel-track i { display: block; height: 100%; border-radius: 999px; transition: width .7s var(--ease); }
 .cp-channel-n { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
@@ -127,15 +132,6 @@
 .cp-loading, .cp-error { padding: 40px; text-align: center; color: var(--muted); background: #fff; border-radius: 24px; border: 1px solid #ece9e4; }
 .cp-error { color: var(--red); }
 
-/* Ventes de chaque semaine : la carte des ventes se remplit d'un graphique qui prend la place restante. */
-.cp-sub-title { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
-.cp-weekbars { flex: 1; min-height: 150px; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 14px; align-items: end; }
-.cp-weekbar { height: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
-.cp-weekbar b { font-size: 15px; font-weight: 500; }
-.cp-weekbar-col { flex: 1; width: 100%; max-width: 72px; display: flex; align-items: flex-end; background: #f6f4f0; border-radius: 14px; overflow: hidden; }
-.cp-weekbar-col i { display: block; width: 100%; border-radius: 14px; background: var(--charcoal); opacity: .85; transition: height .7s var(--ease); }
-.cp-weekbar small { font-size: 12px; color: var(--ink-2); white-space: nowrap; }
-.cp-weekbar small.is-muted { color: var(--muted); margin-top: -4px; }
 /* Taux de passage entre deux étapes de l'entonnoir. */
 .cp-funnel-step { display: flex; flex-direction: column; gap: 4px; }
 .cp-funnel-rate { font-size: 11.5px; color: var(--muted); padding-left: 68px; }
@@ -150,4 +146,3 @@
 .cp-week { flex: 1; }
 .cp-prize.is-total { padding: 4px 14px; background: var(--charcoal); color: #fff; }
 .cp-prize.is-total b { color: #fff; }
-.cp-weekbar-col { max-width: 56px; }
