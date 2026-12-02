@@ -7,8 +7,8 @@ import TimeChart from '../../pages/MetaAds/TimeChart.jsx';
 import CreativeThumb from '../../pages/MetaAds/CreativeThumb.jsx';
 import { scoreColor } from '../../pages/MetaAds/CreativePanel.jsx';
 import { FORMAT, PLATFORM, POSITION } from '../../pages/MetaAds/tabs.jsx';
-import { fmtCompact, fmtEur, fmtEur2, fmtInt, fmtRoas } from '../../pages/MetaAds/theme.js';
-import { Box, Mini } from './parts.jsx';
+import { fmtCompact, fmtEur, fmtEur2, fmtInt } from '../../pages/MetaAds/theme.js';
+import { Box } from './parts.jsx';
 
 const roundEur = (n) => fmtEur(n == null ? null : Math.round(n));
 
@@ -21,6 +21,20 @@ function Delta({ now, before, goodWhenDown = false }) {
   return <span className={`cp-delta ${good ? 'is-good' : 'is-bad'}`}>{pct > 0 ? '↑' : '↓'} {Math.abs(pct).toFixed(0)} %</span>;
 }
 
+// Trois niveaux dans chaque carte : le chiffre clé, puis trois ratios de même poids, puis le détail en petit en bas.
+const Kpis = ({ items }) => (
+  <div className="cp-kpis fst-num">
+    {items.map(({ label, value, sub }) => (
+      <div key={label} className="cp-kpi">
+        <span className="cp-kpi-label">{label}</span>
+        <span className="cp-kpi-value">{value}</span>
+        {sub != null && <span className="cp-kpi-sub">{sub}</span>}
+      </div>
+    ))}
+  </div>
+);
+const times = (n) => (n == null ? '–' : `${n.toFixed(1).replace('.', ',')} ×`);
+
 function SpendCard({ ov, values, prev, label, portfolio }) {
   const t = ov?.totals || {};
   const nDays = (ov?.daily || []).length;
@@ -28,58 +42,61 @@ function SpendCard({ ov, values, prev, label, portfolio }) {
   const totalBooks = books.reduce((a, p) => a + p.spend, 0) || 1;
   return (
     <Box title={`Dépense Meta de ${label}`} Icon={Megaphone} className="cp-hero">
-      <div className="cp-big fst-num">
-        <Num value={t.spend || 0} format={roundEur} duration={900} />
-        <Delta now={values?.spend} before={prev?.spend} goodWhenDown />
-        {nDays > 0 && (
-          <span className="cp-per-day is-plain">par jour<b>{roundEur(t.spend / nDays)}</b><small>{fmtInt(Math.round((t.leads || 0) / nDays))} leads / jour</small></span>
+      <div className="cp-lead">
+        <div className="cp-big fst-num"><Num value={t.spend || 0} format={roundEur} duration={900} /></div>
+        {prev?.spend ? <span className="cp-lead-sub"><Delta now={values?.spend} before={prev?.spend} goodWhenDown />par rapport aux {nDays} jours d'avant</span> : null}
+      </div>
+      <Kpis items={[
+        { label: 'Leads', value: fmtInt(t.leads), sub: <Delta now={values?.leads} before={prev?.leads} /> },
+        { label: 'Coût par lead', value: fmtEur2(t.cpl), sub: <Delta now={values?.cpl} before={prev?.cpl} goodWhenDown /> },
+        { label: 'Par jour', value: nDays ? roundEur(t.spend / nDays) : '–', sub: nDays ? `${fmtInt(Math.round((t.leads || 0) / nDays))} leads par jour` : null },
+      ]} />
+      <div className="cp-foot">
+        {portfolio === 'all' && books.length > 1 && (
+          <>
+            <div className="cp-stack is-thin" aria-hidden="true">
+              {books.map((p, i) => <i key={p.key} style={{ flexGrow: p.spend, background: i ? '#c9c4bc' : '#2b2927' }} />)}
+            </div>
+            <div className="cp-legend fst-num">
+              {books.map((p, i) => (
+                <span key={p.key}><i style={{ background: i ? '#c9c4bc' : '#2b2927' }} />{p.label}<b>{roundEur(p.spend)}</b>{Math.round((p.spend / totalBooks) * 100)} %</span>
+              ))}
+            </div>
+          </>
         )}
+        <span className="cp-foot-line fst-num">
+          {fmtInt(t.clicks)} clics · {fmtCompact(t.impressions)} impressions · {fmtCompact(t.reach)} personnes touchées{t.frequency ? `, ${t.frequency.toFixed(1).replace('.', ',')} fois chacune` : ''}
+        </span>
       </div>
-      <div className="cp-hero-facts">
-        <Mini label="Leads" value={fmtInt(t.leads)} sub={<Delta now={values?.leads} before={prev?.leads} />} />
-        <Mini label="Coût par lead" value={fmtEur2(t.cpl)} sub={<Delta now={values?.cpl} before={prev?.cpl} goodWhenDown />} />
-        <Mini label="Clics" value={fmtInt(t.clicks)} sub={`${fmtCompact(t.impressions)} impressions`} />
-        <Mini label="Portée" value={fmtCompact(t.reach)} sub={t.frequency ? `vue ${String(t.frequency.toFixed(1)).replace('.', ',')} fois` : null} />
-      </div>
-      {portfolio === 'all' && books.length > 1 && (
-        <div className="cp-meta-books">
-          <div className="cp-stack" aria-hidden="true">
-            {books.map((p, i) => <i key={p.key} style={{ flexGrow: p.spend, background: i ? '#c9c4bc' : '#2b2927' }} />)}
-          </div>
-          <div className="cp-meta-legend fst-num">
-            {books.map((p, i) => (
-              <span key={p.key}><i style={{ background: i ? '#c9c4bc' : '#2b2927' }} />{p.label}<b>{roundEur(p.spend)}</b><small>{Math.round((p.spend / totalBooks) * 100)} %</small></span>
-            ))}
-          </div>
-        </div>
-      )}
     </Box>
   );
 }
 
 // Sans le webinaire : il a sa propre partie (ses ventes sont retirées en amont, voir withoutWebinar).
-const ORIGINS = [['meta', 'Via une créa'], ['hors_meta', 'Hors Meta'], ['sans_client', 'Sans client']];
+const ORIGINS = [['meta', 'Via une créa', '#3f9d4f'], ['hors_meta', 'Hors Meta', '#b9d9ae'], ['sans_client', 'Sans client', '#e3b4ae']];
 
 function SalesCard({ ov, values, label }) {
   const s = ov?.sales || {};
   const spend = ov?.totals?.spend;
-  const max = Math.max(1, ...ORIGINS.map(([k]) => s[k] || 0));
+  const parts = ORIGINS.filter(([k]) => s[k]);
   return (
     <Box title="Ventes rattachées aux créas" Icon={Trophy} tone="ads">
-      <div className="cp-big is-ink fst-num"><Num value={s.meta || 0} format={(n) => fmtInt(n)} duration={900} /><span className="cp-big-unit">sur {fmtInt(s.total)} ventes hors webinaire de {label}</span></div>
-      <div className="cp-tiles">
-        <Mini label="CA rattaché" value={roundEur(s.ca_attributed)} />
-        <Mini label="Coût par vente" value={s.meta ? roundEur(spend / s.meta) : '–'} />
-        <Mini label="Retour sur dépense" value={fmtRoas(values?.roas)} />
+      <div className="cp-lead">
+        <div className="cp-big is-ink fst-num"><Num value={s.meta || 0} format={(n) => fmtInt(n)} duration={900} /><span className="cp-big-unit">{s.meta > 1 ? 'ventes' : 'vente'} via une créa</span></div>
+        <span className="cp-lead-sub fst-num">sur {fmtInt(s.total)} ventes de {label}, hors webinaire</span>
       </div>
-      <div className="cp-meta-rows fst-num">
-        {ORIGINS.filter(([k]) => k !== 'sans_client' || s[k]).map(([k, name]) => (
-          <div key={k} className="cp-meta-row">
-            <span>{name}</span>
-            <span className="cp-meta-track"><i style={{ width: `${((s[k] || 0) / max) * 100}%` }} data-on={k === 'meta' || undefined} /></span>
-            <b>{fmtInt(s[k] || 0)}</b>
-          </div>
-        ))}
+      <Kpis items={[
+        { label: 'Coût par vente', value: s.meta ? roundEur(spend / s.meta) : '–' },
+        { label: 'CA rattaché', value: roundEur(s.ca_attributed) },
+        { label: 'Retour sur dépense', value: times(values?.roas) },
+      ]} />
+      <div className="cp-foot">
+        <div className="cp-stack is-thin" aria-hidden="true">
+          {parts.map(([k, , color]) => <i key={k} style={{ flexGrow: s[k], background: color }} />)}
+        </div>
+        <div className="cp-legend fst-num">
+          {ORIGINS.map(([k, name, color]) => <span key={k}><i style={{ background: color }} />{name}<b>{fmtInt(s[k] || 0)}</b></span>)}
+        </div>
       </div>
     </Box>
   );

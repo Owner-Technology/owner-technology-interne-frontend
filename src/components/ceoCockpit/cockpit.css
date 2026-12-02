@@ -452,3 +452,28 @@
 .cp-enrich-btn { align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 14px; border-radius: 999px; border: 0;
   background: #2b2927; color: #fff; font: inherit; font-size: 12.5px; cursor: pointer; transition: opacity .15s; }
 .cp-enrich-btn:hover { opacity: .88; }
+
+/* Cartes Dépense et Ventes de l'onglet Meta Ads : chiffre clé, trois ratios de même poids, détail en bas (02/12/2026). */
+.cp-lead { display: flex; flex-direction: column; gap: 8px; }
+.cp-lead-sub { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.is-ads .cp-lead-sub { color: #5f7f57; }
+.cp-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line-soft); }
+.is-ads .cp-kpis { border-color: #d6ecce; }
+.cp-kpi { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px 0; border-left: 1px solid var(--line-soft); min-width: 0; }
+.cp-kpi:first-child { padding-left: 0; border-left: 0; }
+.is-ads .cp-kpi { border-color: #d6ecce; }
+.cp-kpi-label { font-size: 12.5px; color: var(--muted); }
+.is-ads .cp-kpi-label { color: #5f7f57; }
+.cp-kpi-value { font-size: 24px; font-weight: 500; letter-spacing: -.02em; }
+.is-ads .cp-kpi-value { color: #1f4a17; }
+.cp-kpi-sub { font-size: 12.5px; color: var(--muted); }
+.cp-kpi-sub .cp-delta { padding: 0; background: none; font-size: 12.5px; }
+.cp-foot { margin-top: auto; display: flex; flex-direction: column; gap: 9px; padding-top: 4px; }
+.cp-stack.is-thin { height: 8px; }
+.cp-legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
+.cp-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.cp-legend i { width: 8px; height: 8px; border-radius: 50%; }
+.cp-legend b { color: var(--ink); font-weight: 500; }
+.is-ads .cp-legend { color: #5f7f57; }
+.is-ads .cp-legend b { color: #1f4a17; }
+.cp-foot-line { font-size: 12.5px; color: var(--muted); }
