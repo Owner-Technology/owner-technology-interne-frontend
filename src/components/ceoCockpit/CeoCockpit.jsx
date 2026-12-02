@@ -2,7 +2,7 @@
 // ventes, les ads Meta et leur closing (leads du mois et des mois d'avant), la présence aux RDV et la paie des
 // setters. Le serveur compte (/api/v1/lead-statistics/cockpit), la page montre.
 // Style Owner (kit Finance) ; les canaux en étiquettes « ticket » aux couleurs des canaux d'acquisition.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion as Motion } from 'framer-motion';
 import {
@@ -18,6 +18,9 @@ import { count, eur, plural } from '../../pages/TrackingSheetFinance/statistics/
 import { acquisitionColor, acquisitionFamily } from '../../utils/acquisitionColors.js';
 import { parisToday } from '../../utils/parisDates.js';
 import './cockpit.css';
+
+// La page Meta Ads, chargée seulement à l'ouverture de son onglet.
+const MetaAds = lazy(() => import('../../pages/MetaAds/index.jsx'));
 
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const monthName = (m) => MONTHS[Number(m.slice(5, 7)) - 1];
@@ -496,9 +499,14 @@ export default function CeoCockpit() {
         </div>
       )}>
       <div className="cp-tabs"><Segmented value={tab} onChange={setTab} label="Vue" options={TABS} /></div>
-      {error && <div className="cp-error">{error}</div>}
-      {!d && loading && <div className="cp-loading">Chargement des chiffres de {monthLabel(month)}…</div>}
-      {d && tab !== 'overview' && <div className="cp-soon">{TABS.find((t) => t.key === tab).label} : à venir.</div>}
+      {error && tab !== 'meta' && <div className="cp-error">{error}</div>}
+      {!d && loading && tab !== 'meta' && <div className="cp-loading">Chargement des chiffres de {monthLabel(month)}…</div>}
+      {tab === 'meta' && (
+        <Suspense fallback={<div className="cp-loading">Chargement de Meta Ads…</div>}>
+          <MetaAds cockpit={{ since: range.from, until: range.to, label: monthLabel(month) }} />
+        </Suspense>
+      )}
+      {d && !['overview', 'meta'].includes(tab) && <div className="cp-soon">{TABS.find((t) => t.key === tab).label} : à venir.</div>}
       {d && tab === 'overview' && (
         <div className={`cp-grid${loading ? ' is-stale' : ''}`}>
           <SalesHero d={d} month={month} onOpen={setOpen} />

@@ -67,3 +67,24 @@ export const fmtShortDay = (iso) => {
   const d = new Date(`${iso}T12:00:00Z`);
   return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 };
+
+// Thème du tableau de bord CEO (onglet « Meta Ads », 02/12/2026) : mêmes clés que getTheme, peau du style Owner
+// (toile grège, cartes blanches très arrondies, encre anthracite, vert et rouge doux). Les polices viennent de .fst-root.
+export const SERIES_OWNER = ['#2b2927', '#e0863a', '#3f9d4f', '#7a5cc7', '#3a8fb7', '#c99a24', '#d1605b', '#2f8a7c'];
+export function cockpitTheme() {
+  return {
+    isDark: false,
+    pageBg: 'transparent', surface: '#ffffff', surfaceAlt: '#faf9f7', border: '#ece9e4', borderSoft: '#f1eee9',
+    text: '#1c1b19', textMuted: '#55514b', textFaint: '#9d9890',
+    primary: '#2b2927', primaryStrong: '#1c1b19', accentBg: '#f4f2ee', accentSoft: '#dcd8d1',
+    track: '#ebe8e3', grid: '#f1eee9',
+    green: '#3f9d4f', red: '#d1605b', amber: '#c98a2b',
+    rowHover: '#f7f5f2', shadow: '0 1px 2px rgba(28,27,25,0.04)',
+    tooltipBg: '#2b2927', tooltipText: '#ffffff', tooltipMuted: '#c9c4bc',
+    scrim: 'rgba(28,27,25,0.22)', panelShadow: '-24px 0 60px -30px rgba(30,25,20,0.45)', panelRadius: '22px 0 0 22px',
+    series: SERIES_OWNER,
+    accent: '#2b2927',
+    radius: 16, radiusSm: 10, radiusPill: 999, cardRadius: 24,
+    font: 'inherit',
+  };
+}

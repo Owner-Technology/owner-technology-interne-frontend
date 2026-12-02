@@ -301,12 +301,12 @@ export default function CreativePanel({ row, sales, period, T, jev, onClose }) {
   return (
     <>
       <motion.div onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}
-        style={{ position: 'fixed', inset: 0, background: 'rgba(18,27,53,0.34)', zIndex: 80, backdropFilter: 'blur(2px)' }} />
+        style={{ position: 'fixed', inset: 0, background: T.scrim || 'rgba(18,27,53,0.34)', zIndex: 80, backdropFilter: T.scrim ? undefined : 'blur(2px)' }} />
       <motion.aside role="dialog" aria-label={`Détail de la créa ${r.name}`}
         initial={reduce ? { x: 0, opacity: 1 } : { x: 56, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={reduce ? { opacity: 0 } : { x: 56, opacity: 0 }}
         transition={{ duration: 0.36, ease: EASE }}
         style={{ position: 'fixed', top: 0, right: 0, bottom: 0, width: 'min(460px, 100vw)', zIndex: 81, background: T.surface, color: T.text,
-          boxShadow: '-12px 0 40px rgba(18,27,53,0.18)', overflowY: 'auto', padding: '18px 22px 32px' }}>
+          boxShadow: T.panelShadow || '-12px 0 40px rgba(18,27,53,0.18)', borderRadius: T.panelRadius, overflowY: 'auto', padding: '18px 22px 32px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
           <span style={{ fontSize: 11.5, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: T.accent }}>Créa</span>
           <button onClick={onClose} aria-label="Fermer" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 32, height: 32, borderRadius: T.radiusSm, border: `1px solid ${T.border}`, background: T.surface, color: T.textMuted, cursor: 'pointer' }}>
