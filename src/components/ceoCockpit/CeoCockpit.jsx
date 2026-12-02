@@ -810,7 +810,7 @@ function AdsCard({ ads, month, range }) {
             <Mini label="Non affectés" value={count(intake.not_assigned || 0)} sub={reasons} />
             <Mini label="Coût par lead" value={a.cpl_eur == null ? '–' : eur(a.cpl_eur, 2)} sub={metaLate ? 'Meta pas encore à jour' : null} />
             <button type="button" className="cp-mini-link" onClick={() => setDetail(true)} aria-label="Détail de la dépense">
-              <Mini label="Dépensé" value={euros(a.spend_total_eur ?? a.spend_eur)} sub="Détail" />
+              <Mini label="Dépensé" value={eur2(a.spend_total_eur ?? a.spend_eur)} sub="Détail" />
             </button>
           </div>
           <AdsSectors s={a.sectors} />
