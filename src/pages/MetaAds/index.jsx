@@ -111,7 +111,8 @@ function syncLabel(iso) {
 // `embedded` : rendue dans /ceo/meta-ads (CeoMetaAdsView), qui fournit la
 // barre latérale, la navbar et le mode sombre.
 // `cockpit` ({ since, until, label }) : la page rendue dans l'onglet « Meta Ads » du tableau de bord CEO (02/12/2026),
-// à la peau du style Owner ; la période suit le mois choisi en haut du tableau de bord, l'accès est gardé par celui-ci.
+// à la peau du style Owner ; la période est le mois choisi en haut du tableau de bord (pas de puces de période), l'accès
+// est gardé par celui-ci.
 export default function MetaAds({ embedded = false, darkMode: parentDark = false, cockpit = null }) {
   const navigate = useNavigate();
   const [authChecked, setAuthChecked] = useState(!!cockpit);
@@ -137,10 +138,6 @@ export default function MetaAds({ embedded = false, darkMode: parentDark = false
 
   const cockpitSince = cockpit?.since;
   const cockpitUntil = cockpit?.until;
-  const periods = useMemo(() => (cockpit
-    ? [{ key: 'cockpit', label: cockpit.label, range: () => ({ since: cockpitSince, until: cockpitUntil }) },
-      ...PERIODS.filter((p) => !['month', 'last_month'].includes(p.key))]
-    : PERIODS), [cockpit, cockpitSince, cockpitUntil]);
   const [periodKey, setPeriodKey] = useState(cockpit ? 'cockpit' : 'month');
   const [range, setRange] = useState(() => (cockpit ? { since: cockpit.since, until: cockpit.until } : PERIODS.find((p) => p.key === 'month').range()));
   useEffect(() => {
@@ -205,7 +202,7 @@ export default function MetaAds({ embedded = false, darkMode: parentDark = false
     return (
       <div className="cp-meta">
         <div className="cp-meta-bar">
-          <Filters T={T} periods={periods} periodKey={periodKey} range={range} onPeriod={onPeriod} portfolio={portfolio} onPortfolio={setPortfolio} />
+          <Filters T={T} periods={[]} periodKey={periodKey} range={range} onPeriod={onPeriod} portfolio={portfolio} onPortfolio={setPortfolio} />
           <span className="cp-meta-status">
             {synced && <span>Mise à jour {syncLabel(synced)}</span>}
             {jevLabel && <span className={jevMeta.status === 'ready' ? 'is-ready' : undefined}><i />{jevLabel}</span>}
