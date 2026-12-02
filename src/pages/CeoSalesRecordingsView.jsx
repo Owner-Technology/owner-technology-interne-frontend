@@ -16,10 +16,12 @@ import { SIDEBAR_SECTIONS, getColors } from "./CeoDashboard.jsx";
 import Sidebar from "../components/shared/Sidebar";
 import { getVisibleSections } from "../utils/sidebarPermissions";
 import { monthRange } from "../utils/callsPeriod.js";
-import { Frame, Empty, Skeleton } from "../components/recordings/parts.jsx";
+import { Scope, Empty, Skeleton } from "../components/recordings/parts.jsx";
 import RecordingsBoard from "../components/recordings/RecordingsBoard.jsx";
 import { captainKeys, fmtPeriod } from "../components/recordings/recordingsData.js";
 import { READ_ONLY_DIRECTION_ROLES } from "../utils/readOnlyRoles";
+import SalesLayout from "../components/salesSpace/SalesLayout";
+import { Seg } from "../components/salesSpace/parts";
 
 const ALLOWED_ROLES = new Set(["admin", "ceo", "acquisition_director", "head_of_acquisition", "head_of_sales_manager", "head_of_sales", ...READ_ONLY_DIRECTION_ROLES]);
 
@@ -261,7 +263,7 @@ export default function CeoSalesRecordingsView({ embed = false }) {
   return (
     <div className="ceo-page" style={embed
       ? { minWidth: 0, background: "transparent", fontFamily: "Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif", WebkitFontSmoothing: "antialiased", MozOsxFontSmoothing: "grayscale", textRendering: "optimizeLegibility" }
-      : { display: "flex", minHeight: "100vh", background: darkMode ? "#13141b" : "#f6f7f9", fontFamily: "Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif", WebkitFontSmoothing: "antialiased", MozOsxFontSmoothing: "grayscale", textRendering: "optimizeLegibility" }}>
+      : { display: "flex", minHeight: "100vh", background: darkMode ? "#13141b" : "#ffffff", fontFamily: "Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif", WebkitFontSmoothing: "antialiased", MozOsxFontSmoothing: "grayscale", textRendering: "optimizeLegibility" }}>
       <style>{`
         @keyframes ceoFadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
         .ceo-side { transition: width 0.22s cubic-bezier(0.4,0,0.2,1); }
@@ -282,7 +284,7 @@ export default function CeoSalesRecordingsView({ embed = false }) {
             collapsed={sideCollapsed}
             onToggle={() => setSideCollapsed((v) => !v)}
             sections={visibleSections}
-            activeTab="sales_recordings"
+            activeTab="sales_team"
             setActiveTab={handleSidebarTabClick}
             C={C}
             darkMode={darkMode}
@@ -292,79 +294,79 @@ export default function CeoSalesRecordingsView({ embed = false }) {
       )}
 
       <div style={{ flex: 1, minWidth: 0, position: "relative", paddingTop: embed ? 0 : 16 }}>
-        <Frame darkMode={darkMode} embed={embed}>
-          {selectedEmail ? (
-            <Suspense fallback={<Skeleton kind="block" />}>
-              <RecordingsDetail
-                sales={{
-                  ...((data?.sales || []).find((s) => s.email === selectedEmail) || { name: selectedEmail, email: selectedEmail, recordings: [] }),
-                  avatar_url: avatars[selectedEmail.toLowerCase()],
-                  period: selectedPeriod,
-                  nb_calls: calls.byEmail[selectedEmail.toLowerCase()]?.calls ?? undefined,
-                  allo_linked: calls.loading ? undefined : !!calls.byEmail[selectedEmail.toLowerCase()]?.allo_user_id,
-                }}
-                initialTab={selectedTab}
-                loadingFiles={videosLoading || refreshing}
-                onBack={() => setSelectedEmail(null)}
-                C={C}
-                darkMode={darkMode}
-              />
-            </Suspense>
-          ) : (
-            <>
-              <div className="rc-head">
-                <h1><span>Enregistrements sales</span></h1>
-                {/* Onglets de page : Équipes (défaut) | Rapport direction */}
-                <div className="rc-tabs" role="group" aria-label="Vue de la page" onPointerEnter={() => setWantDirection(true)} onFocus={() => setWantDirection(true)} onTouchStart={() => setWantDirection(true)}>
-                  <button type="button" className="rc-tab is-blue" aria-pressed={pageTab === "equipes"} onClick={() => setPageTab("equipes")}>Équipes</button>
-                  <button type="button" className="rc-tab is-green" aria-pressed={pageTab === "direction"} onClick={() => setPageTab("direction")}>Rapport direction</button>
-                </div>
-              </div>
-
-              {/* ÉQUIPES (défaut) */}
-              {pageTab === "equipes" && (
-                <RecordingsBoard
-                  data={data}
-                  loading={loading}
-                  videosLoading={videosLoading}
-                  error={error}
-                  onRefresh={() => load(true)}
-                  refreshing={refreshing}
-                  onSelectSales={(email, tab) => { setSelectedTab(tab || "analyses"); setSelectedEmail(email); }}
-                  avatars={avatars}
-                  calls={calls}
-                  captains={captains}
-                />
-              )}
-
-              {/* RAPPORT DIRECTION — onglet à part, semaine sélectionnable */}
-              {pageTab === "direction" && (
-                <>
-                  {/* Le dossier porte son propre titre (masthead) : ici on ne garde que le sélecteur de semaine. */}
-                  {periods.length > 0 && (
-                    <div className="rc-weekbar">
-                      <label htmlFor="rc-week">Semaine</label>
-                      <select id="rc-week" className="rc-select" value={selectedPeriod || ""} onChange={(e) => setSelectedPeriod(e.target.value)}>
-                        {periods.map((p) => <option key={p} value={p}>{fmtPeriod(p)}</option>)}
-                      </select>
-                    </div>
-                  )}
-                  {!(scLoaded && periodsLoaded && teamReport !== undefined) ? (
-                    <Skeleton kind="block" />
-                  ) : teamReport ? (
-                    <div className="rc-doc">
-                      <Suspense fallback={<Skeleton kind="block" />}>
-                        <TeamReportView report={teamReport} stats={teamStats} period={selectedPeriod} C={C} darkMode={darkMode} />
-                      </Suspense>
-                    </div>
-                  ) : (
-                    <Empty>Pas encore de rapport direction pour cette semaine. Il sera généré au prochain passage d'analyse.</Empty>
-                  )}
-                </>
-              )}
-            </>
+        <SalesLayout
+          current="sales_recordings"
+          title={selectedEmail ? null : "Enregistrements sales"}
+          actions={(
+            <Seg
+              label="Vue de la page"
+              options={[{ id: "equipes", label: "Équipes" }, { id: "direction", label: "Rapport direction" }]}
+              value={pageTab}
+              onChange={setPageTab}
+              onWarm={() => setWantDirection(true)}
+            />
           )}
-        </Frame>
+          darkMode={darkMode}
+          inline={embed}
+          showNav={!embed}
+        >
+          <Scope darkMode={darkMode}>
+            {selectedEmail ? (
+              <Suspense fallback={<Skeleton kind="block" />}>
+                <RecordingsDetail
+                  sales={{
+                    ...((data?.sales || []).find((s) => s.email === selectedEmail) || { name: selectedEmail, email: selectedEmail, recordings: [] }),
+                    avatar_url: avatars[selectedEmail.toLowerCase()],
+                    period: selectedPeriod,
+                    nb_calls: calls.byEmail[selectedEmail.toLowerCase()]?.calls ?? undefined,
+                    allo_linked: calls.loading ? undefined : !!calls.byEmail[selectedEmail.toLowerCase()]?.allo_user_id,
+                  }}
+                  initialTab={selectedTab}
+                  loadingFiles={videosLoading || refreshing}
+                  onBack={() => setSelectedEmail(null)}
+                  C={C}
+                  darkMode={darkMode}
+                />
+              </Suspense>
+            ) : pageTab === "equipes" ? (
+              <RecordingsBoard
+                data={data}
+                loading={loading}
+                videosLoading={videosLoading}
+                error={error}
+                onRefresh={() => load(true)}
+                refreshing={refreshing}
+                onSelectSales={(email, tab) => { setSelectedTab(tab || "analyses"); setSelectedEmail(email); }}
+                avatars={avatars}
+                calls={calls}
+                captains={captains}
+              />
+            ) : (
+              <>
+                {/* Le dossier porte son propre titre (masthead) : ici on ne garde que le sélecteur de semaine. */}
+                {periods.length > 0 && (
+                  <div className="rc-weekbar">
+                    <label htmlFor="rc-week">Semaine</label>
+                    <select id="rc-week" className="rc-select" value={selectedPeriod || ""} onChange={(e) => setSelectedPeriod(e.target.value)}>
+                      {periods.map((p) => <option key={p} value={p}>{fmtPeriod(p)}</option>)}
+                    </select>
+                  </div>
+                )}
+                {!(scLoaded && periodsLoaded && teamReport !== undefined) ? (
+                  <Skeleton kind="block" />
+                ) : teamReport ? (
+                  <div className="rc-doc">
+                    <Suspense fallback={<Skeleton kind="block" />}>
+                      <TeamReportView report={teamReport} stats={teamStats} period={selectedPeriod} C={C} darkMode={darkMode} />
+                    </Suspense>
+                  </div>
+                ) : (
+                  <Empty>Pas encore de rapport direction pour cette semaine. Il sera généré au prochain passage d'analyse.</Empty>
+                )}
+              </>
+            )}
+          </Scope>
+        </SalesLayout>
       </div>
     </div>
   );

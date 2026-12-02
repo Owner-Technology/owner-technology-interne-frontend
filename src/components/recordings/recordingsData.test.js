@@ -64,6 +64,18 @@ test('couleurs d\'équipe : par rang, voisines toujours différentes, « Sans é
   assert.equal(groupTeams(many, { team: 'T3' }).groups[0].tone, groups[3].tone, 'le filtre ne change pas la couleur');
 });
 
+test('couleurs d\'équipe : la pastille de filtre a la couleur de sa feuille, même quand la recherche écarte des équipes', () => {
+  const many = Array.from({ length: 4 }, (_, i) => ({ email: `${i}@x.fr`, name: `P${i}`, team: `T${i}` })).concat([{ email: 'z@x.fr', name: 'Z' }]);
+  const all = groupTeams(many);
+  assert.deepEqual(Object.keys(all.tones), all.teams, 'une couleur par équipe, dans l\'ordre des équipes');
+  assert.deepEqual(all.groups.map((g) => g.tone), all.teams.map((t) => all.tones[t]));
+  assert.equal(all.tones[NO_TEAM], null);
+  const narrowed = groupTeams(many, { query: 'P2' });
+  assert.deepEqual(narrowed.groups.map((g) => g.label), ['T2']);
+  assert.deepEqual(narrowed.tones, all.tones, 'la recherche ne change aucune couleur');
+  assert.deepEqual(groupTeams(null).tones, {});
+});
+
 test('sharedCount : nb_shared sinon décompte des fichiers partagés', () => {
   assert.equal(sharedCount({ nb_shared: 3 }), 3);
   assert.equal(sharedCount({ nb_shared: 0, recordings: [{ shared: true }] }), 0);
