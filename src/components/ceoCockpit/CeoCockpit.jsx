@@ -661,7 +661,7 @@ function BudgetMonth({ history, hues, month, day, today, onPick }) {
   const byDay = new Map(history.map((h) => [h.day, h]));
   const last = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate();
   const days = Array.from({ length: last }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`);
-  const top = Math.max(1, ...history.map((h) => Math.max(num(h.spend_eur) || 0, num(h.daily_budget_eur) || 0))) * 1.3;
+  const top = Math.max(1, ...history.map((h) => Math.max(num(h.spend_eur) || 0, num(h.daily_budget_eur) || 0))) * 1.05;
   const overDays = history.filter((h) => h.daily_budget_eur != null && num(h.spend_eur) > num(h.daily_budget_eur)).length;
   return (
     <div className="cp-bud-month">
@@ -687,7 +687,6 @@ function BudgetMonth({ history, hues, month, day, today, onPick }) {
             <button key={d} type="button" className={`cp-bud-col${d === day ? ' is-on' : ''}${outPart ? ' is-over' : ''}`} disabled={!h || d > today}
               onClick={() => onPick(d)} title={label} aria-label={label} aria-pressed={d === day}>
               <span className="cp-bud-bar">
-                {d === day && spend > 0 && <em className="cp-bud-bar-val fst-num" style={{ bottom: `calc(${(spend / top) * 100}% + 6px)` }}>{euros(spend)}</em>}
                 {stack.map((s) => s.v > 0 && (
                   <i key={s.key} className="cp-bud-seg" style={{ '--hue': hues.get(s.key)?.hue, bottom: `${(s.from / top) * 100}%`, height: `${(s.v / top) * 100}%` }} />
                 ))}
