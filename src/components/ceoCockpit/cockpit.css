@@ -548,29 +548,73 @@
 .cp-cut-line { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; border: 1px solid #f0d2ce; border-radius: 14px; background: #fbefed; font: inherit; font-size: 12.5px; color: #7d3f39; text-align: left; cursor: pointer; }
 .cp-cut-line:hover { background: #f8e4e1; }
 .cp-spend-tag.is-cut { background: #a2554e; color: #fff; }
-/* Budgets Meta du jour */
-.cp-budgets { display: flex; flex-direction: column; gap: 8px; }
-.cp-budgets-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 12.5px; color: var(--muted); }
-.cp-budgets-head b { font-weight: 500; color: var(--ink, #1d1c1a); }
-.cp-budget { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 14px; border: 1px solid #ebe6de; background: #fcfbf9; }
-.cp-budget.is-over { border-color: #f0d2ce; background: #fbefed; }
-.cp-budget-head { display: flex; align-items: center; gap: 8px; font-size: 13px; }
-.cp-budget-head > b { font-weight: 500; }
-.cp-budget-amount { margin-left: auto; color: var(--muted); }
-.cp-budget-amount b { font-weight: 500; color: var(--ink, #1d1c1a); }
-.cp-budget.is-over .cp-budget-amount b { color: #a2554e; }
-.cp-budget-pen, .cp-budget-cancel { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--faint); cursor: pointer; }
-.cp-budget-pen:hover, .cp-budget-cancel:hover { background: #f0ede7; color: var(--ink, #1d1c1a); }
-.cp-budget-edit { display: flex; align-items: center; gap: 8px; margin-left: auto; font-size: 12px; color: var(--muted); }
-.cp-budget-edit label { display: flex; align-items: center; gap: 4px; }
-.cp-budget-edit input { width: 56px; padding: 3px 6px; border: 1px solid #ddd7cd; border-radius: 8px; font: inherit; font-size: 12.5px; text-align: right; background: #fff; }
-.cp-budget-save { padding: 3px 10px; border: 0; border-radius: 8px; background: #3f9d4f; color: #fff; font: inherit; font-size: 12px; cursor: pointer; }
-.cp-budget-track { height: 5px; border-radius: 999px; background: #f0ede7; overflow: hidden; }
-.cp-budget-track i { display: block; height: 100%; border-radius: 999px; background: #93c98a; }
-.cp-budget.is-over .cp-budget-track i { background: #d98b83; }
-.cp-budget-facts { display: flex; gap: 12px; font-size: 12px; color: var(--muted); }
-.cp-budget-facts .is-over { color: #a2554e; }
-.cp-budget-facts em { margin-left: auto; font-style: normal; color: #a2554e; font-weight: 500; }
-.cp-budget-other { display: flex; justify-content: space-between; padding: 0 12px; font-size: 12px; color: var(--muted); }
+/* Budgets Meta jour par jour : carte pleine largeur, un jour choisi et le mois en colonnes */
+.cp-box.cp-bud-box { grid-column: span 12; }
+.cp-day-nav.is-inline { color: var(--ink, #1d1c1a); font-size: 13.5px; }
+.cp-day-nav.is-inline span { min-width: 168px; text-align: center; }
+.cp-bud-body { display: flex; flex-direction: column; gap: 18px; transition: opacity .2s var(--ease); }
+.cp-bud-body.is-stale { opacity: .55; }
+.cp-bud-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+.cp-bud { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 16px 18px; border-radius: 18px;
+  background: #faf8f5; border: 1px solid #efebe4; }
+.cp-bud.is-total { background: #eef8ea; border-color: #d6ecce; }
+.cp-bud.is-over { background: #fbf1ef; border-color: #f0d6d1; }
+.cp-bud-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 26px; }
+.cp-bud-name { font-size: 13px; font-weight: 500; color: var(--ink-2, #4a463f); }
+.cp-bud-pen { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: 9px;
+  background: none; color: var(--faint, #a29d94); cursor: pointer; }
+.cp-bud-pen:hover { background: #fff; border-color: #e4e0d8; color: var(--ink, #1d1c1a); }
+.cp-bud-num { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.cp-bud-num b { font-size: 34px; font-weight: 450; letter-spacing: -.03em; line-height: 1; color: var(--ink, #1d1c1a); }
+.cp-bud.is-total .cp-bud-num b { color: #1f4a17; }
+.cp-bud.is-over .cp-bud-num b { color: #8f3f38; }
+.cp-bud-num span { font-size: 14px; color: var(--muted, #7c776f); }
+.cp-bud-state { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: 999px;
+  font-size: 12.5px; font-weight: 500; }
+.cp-bud-state i { font-style: normal; font-weight: 400; opacity: .75; }
+.cp-bud-state.is-ok { background: #fff; color: #3f7a32; border: 1px solid #d6ecce; }
+.cp-bud-state.is-over { background: #a2554e; color: #fff; }
+.cp-bud-state.is-none { background: #f0ede7; color: var(--muted, #7c776f); }
+.cp-bud-facts { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 2px; font-size: 12.5px; color: var(--muted, #7c776f); }
+.cp-bud-facts .is-over { color: #a2554e; font-weight: 500; }
+.cp-bud-form { display: flex; flex-direction: column; gap: 10px; }
+.cp-bud-form label { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--muted, #7c776f); }
+.cp-bud-input { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2, #4a463f); }
+.cp-bud-input input { width: 74px; height: 32px; padding: 0 10px; border: 1px solid #ddd7cd; border-radius: 10px; background: #fff; font: inherit;
+  font-size: 14px; text-align: right; color: var(--ink, #1d1c1a); }
+.cp-bud-input input:focus { outline: none; border-color: #3f7a32; box-shadow: 0 0 0 3px rgba(63, 122, 50, .14); }
+.cp-bud-error { font-size: 12px; color: #a2554e; }
+.cp-bud-form-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.cp-bud-form-actions button { height: 32px; padding: 0 14px; border-radius: 10px; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+.cp-bud-cancel { border: 1px solid #e4e0d8; background: #fff; color: var(--ink-2, #4a463f); }
+.cp-bud-save { border: 0; background: #3f8a34; color: #fff; }
+.cp-bud-save:disabled { opacity: .6; cursor: default; }
+.cp-bud-strip { display: flex; flex-direction: column; gap: 10px; padding-top: 16px; border-top: 1px solid var(--line-soft, #f0ede7); }
+.cp-bud-strip-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted, #7c776f); }
+.cp-bud-legend { display: inline-flex; align-items: center; gap: 6px; }
+.cp-bud-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-left: 8px; }
+.cp-bud-legend i.is-in { background: #a9d79f; }
+.cp-bud-legend i.is-out { background: #c9736a; }
+.cp-bud-legend i.is-line { height: 0; width: 12px; border-radius: 0; border-top: 2px dashed #7c776f; }
+.cp-bud-cols { display: grid; gap: 4px; }
+.cp-bud-col { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; padding: 4px 0 2px; border: 0; border-radius: 9px;
+  background: none; font: inherit; cursor: pointer; }
+.cp-bud-col:hover:not(:disabled) { background: #f7f5f1; }
+.cp-bud-col:disabled { cursor: default; }
+.cp-bud-col.is-on { background: #f0ede7; }
+.cp-bud-bar { position: relative; width: min(16px, 70%); height: 72px; border-radius: 5px; background: #f4f2ee; }
+.cp-bud-col:disabled .cp-bud-bar { background: #f8f7f4; }
+.cp-bud-in, .cp-bud-out { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 5px; }
+.cp-bud-in { background: #a9d79f; }
+.cp-bud-col.is-over .cp-bud-in { border-radius: 0 0 5px 5px; }
+.cp-bud-out { background: #c9736a; border-radius: 5px 5px 0 0; }
+.cp-bud-line { position: absolute; left: -3px; right: -3px; height: 0; border-top: 2px dashed rgba(31, 28, 24, .7); z-index: 2; }
+.cp-bud-col small { font-size: 11px; color: var(--faint, #a29d94); }
+.cp-bud-col.is-on small { color: var(--ink, #1d1c1a); font-weight: 500; }
+.cp-bud-col.is-over small { color: #a2554e; }
+@media (max-width: 700px) {
+  .cp-bud-cols { overflow-x: auto; grid-auto-columns: 22px; }
+  .cp-bud-num b { font-size: 28px; }
+}
 /* Colonne couper / relancer du détail */
 .cp-spend-ad { grid-template-columns: 34px minmax(0, 1fr) 62px 62px 76px 84px; }

@@ -9,7 +9,7 @@ import {
   ArrowUpRight, CalendarCheck, ChevronLeft, ChevronRight, Briefcase, Gift, Globe, Handshake, Megaphone, Phone, PhoneOutgoing,
   Presentation, Trophy, Users, UtensilsCrossed, HardHat, Ambulance, Baby, Pill, Truck, HandHeart, Laptop, Building2, KeyRound, Store,
   Shapes,
-  TrendingUp, TrendingDown, ChevronRight as Chevron, X, Pencil,
+  TrendingUp, TrendingDown, ChevronRight as Chevron, X, Pencil, Wallet,
 } from 'lucide-react';
 import apiClient from '../../services/apiClient';
 import { EASE } from '../perfSales/motion.jsx';
@@ -367,7 +367,7 @@ function CutAlert({ c }) {
   );
 }
 
-function SpendAd({ x, max, cut }) {
+function SpendAd({ x, max, cut, where }) {
   return (
     <div className="cp-spend-ad fst-num">
       <CreativeThumb creative={x.creative} name={x.ad} size={34} radius={9} T={THUMB_T} />
@@ -378,7 +378,7 @@ function SpendAd({ x, max, cut }) {
       <span className={`cp-spend-leads${x.leads ? '' : ' is-none'}`}>{x.leads ? plural(x.leads, 'lead') : '0 lead'}</span>
       <span className="cp-spend-cpl">{cpl(x.spend_eur, x.leads)}</span>
       <b className="cp-spend-eur">{eur2(x.spend_eur)}</b>
-      <AdSwitch id={x.ad_id} status={x.status} />
+      <AdSwitch id={x.ad_id} status={x.status} name={x.ad} where={where} />
     </div>
   );
 }
@@ -468,7 +468,7 @@ function SpendDrawer({ open, title, state, onClose }) {
                                   <span className="cp-spend-set-facts">{a.leads ? `${plural(a.leads, 'lead')} · ${cpl(a.spend_eur, a.leads)} / lead` : 'aucun lead'}</span>
                                   <b>{eur2(a.spend_eur)}</b>
                                 </div>
-                                {shown.map((x) => <SpendAd key={x.ad} x={x} max={max} cut={cutAds.has(`${c.campaign}|${x.ad}`)} />)}
+                                {shown.map((x) => <SpendAd key={x.ad} x={x} max={max} cut={cutAds.has(`${c.campaign}|${x.ad}`)} where={`${c.campaign} · ${a.adset}`} />)}
                                 {small.length > 0 && (
                                   <div className="cp-spend-small fst-num" title={small.map((x) => x.ad).join(', ')}>
                                     <span>{plural(small.length, 'autre pub')} à moins de 1 €</span>
@@ -494,76 +494,164 @@ function SpendDrawer({ open, title, state, onClose }) {
   );
 }
 
-// Budgets Meta du jour : prévu, dépensé, coût par lead ; modifiables, l'alerte interne suit. Relu toutes les 2 min.
-function useBudgets() {
-  const [state, setState] = useState({ data: null, error: '' });
-  const load = useCallback(() => apiClient.get('/api/v1/lead-statistics/cockpit/budgets')
-    .then((data) => setState({ data, error: '' }))
-    .catch(() => setState((s) => ({ data: s.data, error: 'Budgets indisponibles.' }))), []);
+// Budgets Meta jour par jour (dev 02/12/2026) : un jour choisi (aujourd'hui par défaut, relu toutes les 2 min) et le
+// mois jour par jour. Le budget d'un jour se corrige depuis ce jour-là ; tout reste en historique côté serveur.
+function useBudgetDay(day, range, today) {
+  const [state, setState] = useState({ key: '', data: null, error: '' });
+  const key = `${day}|${range.from}|${range.to}`;
+  const load = useCallback(() => apiClient.get(`/api/v1/lead-statistics/cockpit/budgets?day=${day}&since=${range.from}&until=${range.to}`)
+    .then((data) => setState({ key, data, error: '' }))
+    .catch(() => setState((s) => ({ ...s, key, error: 'Budgets indisponibles.' }))), [key]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     load();
+    if (day !== today) return undefined;
     const t = setInterval(() => { if (!document.hidden) load(); }, 120000);
     return () => clearInterval(t);
-  }, [load]);
-  return { ...state, load };
+  }, [load, day, today]);
+  return { ...state, fresh: state.key === key, load };
 }
 
-function BudgetRow({ b, onSaved }) {
+const num = (v) => (v == null ? null : Number(v));
+const dayShort = (d) => `${Number(d.slice(8, 10)) === 1 ? '1er' : Number(d.slice(8, 10))} ${monthName(d)}`;
+
+function budgetState(spend, budget, isToday) {
+  if (budget == null) return { tone: 'none', text: 'Pas de budget ce jour-là' };
+  if (spend > budget) return { tone: 'over', text: `Dépassé de ${euros(spend - budget)}`, pct: Math.round((spend / budget) * 100) };
+  return { tone: 'ok', text: isToday ? `Reste ${euros(budget - spend)}` : `${euros(budget - spend)} sous le budget`, pct: Math.round((spend / budget) * 100) };
+}
+
+function BudgetFigure({ spend, budget, isToday }) {
+  const st = budgetState(spend, budget, isToday);
+  return (
+    <>
+      <div className="cp-bud-num fst-num"><b>{euros(spend)}</b>{budget != null && <span>sur {euros(budget)}</span>}</div>
+      <span className={`cp-bud-state is-${st.tone}`}>{st.text}{st.pct != null && <i className="fst-num">{st.pct} %</i>}</span>
+    </>
+  );
+}
+
+function BudgetTile({ b, day, isToday, onSaved }) {
   const [edit, setEdit] = useState(null);
   const [busy, setBusy] = useState(false);
-  const spend = Number(b.spend_eur), budget = Number(b.daily_budget_eur), cplMax = Number(b.cpl_max_eur);
-  const save = async () => {
+  const [error, setError] = useState('');
+  const spend = num(b.spend_eur), budget = num(b.daily_budget_eur), cplMax = num(b.cpl_max_eur);
+  const save = async (e) => {
+    e.preventDefault();
     const daily = Number(String(edit.budget).replace(',', '.')), max = Number(String(edit.cpl).replace(',', '.'));
-    if (!(daily > 0) || !(max > 0)) return;
+    if (!(daily > 0) || !(max > 0)) { setError('Deux montants au-dessus de 0.'); return; }
     setBusy(true);
+    setError('');
     try {
-      await apiClient.put(`/api/v1/lead-statistics/cockpit/budgets/${b.key}`, { daily_budget_eur: daily, cpl_max_eur: max });
+      await apiClient.put(`/api/v1/lead-statistics/cockpit/budgets/${b.key}`, { day, daily_budget_eur: daily, cpl_max_eur: max });
       setEdit(null);
       await onSaved();
+    } catch (err) {
+      setError(err?.data?.detail || 'Pas enregistré.');
     } finally { setBusy(false); }
   };
+  const over = budget != null && spend > budget;
   return (
-    <div className={`cp-budget fst-num${b.over_budget ? ' is-over' : ''}`}>
-      <div className="cp-budget-head">
-        <b>{b.label}</b>
-        {edit ? (
-          <span className="cp-budget-edit">
-            <label><input inputMode="decimal" value={edit.budget} onChange={(e) => setEdit({ ...edit, budget: e.target.value })} aria-label="Budget du jour" />€ / jour</label>
-            <label><input inputMode="decimal" value={edit.cpl} onChange={(e) => setEdit({ ...edit, cpl: e.target.value })} aria-label="Coût par lead maximal" />€ / lead max</label>
-            <button type="button" className="cp-budget-save" disabled={busy} onClick={save}>OK</button>
-            <button type="button" className="cp-budget-cancel" onClick={() => setEdit(null)} aria-label="Annuler"><X size={13} /></button>
-          </span>
-        ) : (
-          <>
-            <span className="cp-budget-amount"><b>{euros(spend)}</b> / {euros(budget)}</span>
-            <button type="button" className="cp-budget-pen" onClick={() => setEdit({ budget: String(budget), cpl: String(cplMax) })} aria-label={`Modifier le budget ${b.label}`}><Pencil size={13} /></button>
-          </>
+    <div className={`cp-bud${over ? ' is-over' : ''}${edit ? ' is-editing' : ''}`}>
+      <div className="cp-bud-top">
+        <span className="cp-bud-name">{b.label}</span>
+        {!edit && (
+          <button type="button" className="cp-bud-pen" onClick={() => setEdit({ budget: budget == null ? '' : String(budget), cpl: cplMax == null ? '' : String(cplMax) })}
+            aria-label={`Modifier le budget ${b.label}`}><Pencil size={14} /></button>
         )}
       </div>
-      <span className="cp-budget-track"><i style={{ width: `${Math.min(100, budget ? (spend / budget) * 100 : 0)}%` }} /></span>
-      <div className="cp-budget-facts">
-        <span>{plural(b.leads, 'lead')}</span>
-        <span className={b.over_cpl ? 'is-over' : ''}>{b.cpl_eur == null ? 'aucun lead' : `${eur2(Number(b.cpl_eur))} / lead`} · max {euros(cplMax)}</span>
-        {b.over_budget && <em>Dépassé de {euros(spend - budget)}</em>}
+      {edit ? (
+        <form className="cp-bud-form" onSubmit={save}>
+          <label><span>Budget</span><span className="cp-bud-input"><input inputMode="decimal" autoFocus value={edit.budget} onChange={(e) => setEdit({ ...edit, budget: e.target.value })} />€ / jour</span></label>
+          <label><span>Coût par lead max</span><span className="cp-bud-input"><input inputMode="decimal" value={edit.cpl} onChange={(e) => setEdit({ ...edit, cpl: e.target.value })} />€</span></label>
+          {error && <span className="cp-bud-error">{error}</span>}
+          <span className="cp-bud-form-actions">
+            <button type="button" className="cp-bud-cancel" onClick={() => { setEdit(null); setError(''); }}>Annuler</button>
+            <button type="submit" className="cp-bud-save" disabled={busy}>{busy ? '…' : 'Enregistrer'}</button>
+          </span>
+        </form>
+      ) : (
+        <>
+          <BudgetFigure spend={spend} budget={budget} isToday={isToday} />
+          <div className="cp-bud-facts fst-num">
+            <span>{plural(b.leads, 'lead')}</span>
+            <span className={b.over_cpl ? 'is-over' : ''}>{b.cpl_eur == null ? 'aucun lead' : `${eur2(num(b.cpl_eur))} / lead`}</span>
+            {cplMax != null && <span>max {euros(cplMax)}</span>}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function BudgetStrip({ history, month, day, today, onPick }) {
+  const byDay = new Map(history.map((h) => [h.day, h]));
+  const last = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate();
+  const days = Array.from({ length: last }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`);
+  const top = Math.max(1, ...history.map((h) => Math.max(num(h.spend_eur) || 0, num(h.daily_budget_eur) || 0))) * 1.08;
+  return (
+    <div className="cp-bud-strip">
+      <div className="cp-bud-strip-head">
+        <span>{monthName(month)[0].toUpperCase()}{monthName(month).slice(1)}, jour par jour</span>
+        <span className="cp-bud-legend"><i className="is-in" />dans le budget<i className="is-out" />dépassement<i className="is-line" />budget</span>
+      </div>
+      <div className="cp-bud-cols" style={{ gridTemplateColumns: `repeat(${last}, minmax(0, 1fr))` }}>
+        {days.map((d) => {
+          const h = byDay.get(d);
+          const spend = num(h?.spend_eur) || 0, budget = num(h?.daily_budget_eur);
+          const inPart = budget == null ? spend : Math.min(spend, budget);
+          const outPart = budget == null ? 0 : Math.max(0, spend - budget);
+          const label = h ? `${dayShort(d)} : ${euros(spend)}${budget != null ? ` pour ${euros(budget)} prévus${outPart ? `, dépassé de ${euros(outPart)}` : ''}` : ''}` : dayShort(d);
+          return (
+            <button key={d} type="button" className={`cp-bud-col${d === day ? ' is-on' : ''}${outPart ? ' is-over' : ''}`} disabled={!h || d > today}
+              onClick={() => onPick(d)} title={label} aria-label={label} aria-pressed={d === day}>
+              <span className="cp-bud-bar">
+                {budget != null && <i className="cp-bud-line" style={{ bottom: `${(budget / top) * 100}%` }} />}
+                <i className="cp-bud-in" style={{ height: `${(inPart / top) * 100}%` }} />
+                {outPart > 0 && <i className="cp-bud-out" style={{ bottom: `${(inPart / top) * 100}%`, height: `${(outPart / top) * 100}%` }} />}
+              </span>
+              <small className="fst-num">{Number(d.slice(8, 10))}</small>
+            </button>
+          );
+        })}
       </div>
     </div>
   );
 }
 
-function BudgetsToday() {
-  const { data, error, load } = useBudgets();
-  if (!data) return error ? <div className="cp-loading">{error}</div> : null;
+function BudgetsCard({ month, range }) {
+  const today = parisToday();
+  const [day, setDay] = useState(range.to);
+  useEffect(() => { setDay(range.to); }, [range.to]);
+  const { data, error, fresh, load } = useBudgetDay(day, range, today);
+  const isToday = day === today;
+  const t = data?.total;
   return (
-    <div className="cp-budgets">
-      <div className="cp-budgets-head fst-num">
-        <span>Budgets du jour</span>
-        <b>{euros(Number(data.total.spend_eur))} / {euros(Number(data.total.daily_budget_eur))}</b>
-      </div>
-      {data.budgets.map((b) => <BudgetRow key={b.key} b={b} onSaved={load} />)}
-      {Number(data.other.spend_eur) > 0 && (
-        <div className="cp-budget-other fst-num">Hors budget<span>{euros(Number(data.other.spend_eur))}</span></div>
+    <Box title="Budgets Meta" Icon={Wallet} className="cp-bud-box"
+      aside={(
+        <div className="cp-day-nav is-inline">
+          <button type="button" className="cp-round" disabled={day <= range.from} onClick={() => setDay(shiftDay(day, -1))} aria-label="Jour précédent"><ChevronLeft size={15} /></button>
+          <span className="fst-num">{dayTitle(day, today)}</span>
+          <button type="button" className="cp-round" disabled={day >= range.to} onClick={() => setDay(shiftDay(day, 1))} aria-label="Jour suivant"><ChevronRight size={15} /></button>
+        </div>
+      )}>
+      {!data ? <div className="cp-loading">{error || 'Lecture des budgets…'}</div> : (
+        <div className={`cp-bud-body${fresh ? '' : ' is-stale'}`}>
+          <div className="cp-bud-grid">
+            <div className={`cp-bud is-total${t.daily_budget_eur != null && num(t.budgeted_spend_eur) > num(t.daily_budget_eur) ? ' is-over' : ''}`}>
+              <div className="cp-bud-top"><span className="cp-bud-name">{isToday ? 'Total du jour' : 'Total'}</span></div>
+              <BudgetFigure spend={num(t.spend_eur)} budget={num(t.daily_budget_eur)} isToday={isToday} />
+              <div className="cp-bud-facts fst-num">
+                <span>{plural(t.leads, 'lead')}</span>
+                <span>{cpl(num(t.spend_eur), t.leads)} / lead</span>
+                {num(data.other.spend_eur) > 0 && <span>dont {euros(num(data.other.spend_eur))} hors budget</span>}
+              </div>
+            </div>
+            {data.budgets.map((b) => <BudgetTile key={`${b.key}-${day}`} b={b} day={day} isToday={isToday} onSaved={load} />)}
+          </div>
+          <BudgetStrip history={data.history} month={month} day={day} today={today} onPick={setDay} />
+        </div>
       )}
-    </div>
+    </Box>
   );
 }
 
@@ -639,7 +727,6 @@ function AdsCard({ ads, month, range }) {
               <Mini label="Budget" value={euros(a.spend_eur)} sub="Détail" />
             </button>
           </div>
-          <BudgetsToday />
           <AdsSectors s={a.sectors} />
           {toCut.length > 0 && (
             <button type="button" className="cp-cut-line" onClick={() => setDetail(true)}>
@@ -823,6 +910,7 @@ export default function CeoCockpit() {
         <div className={`cp-grid${loading ? ' is-stale' : ''}`}>
           <SalesHero d={d} month={month} onOpen={setOpen} />
           <AdsCard key={month} ads={d.ads} month={month} range={range} />
+          <BudgetsCard key={`b-${month}`} month={month} range={range} />
           <PresenceCard rdv={d.rdv} />
           <ActivityCard a={d.activity} />
         </div>

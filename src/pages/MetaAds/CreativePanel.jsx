@@ -276,7 +276,7 @@ function MetaAdsBlock({ T, name, campaign }) {
               <span style={{ fontSize: 12.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.adset_name}</span>
               <span style={{ fontSize: 11, color: T.textFaint, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.account || `Compte ${a.account_id}`}</span>
             </span>
-            <AdSwitch id={a.ad_id} status={a.effective_status} />
+            <AdSwitch id={a.ad_id} status={a.effective_status} name={name} where={[a.adset_name, a.account || `Compte ${a.account_id}`].filter(Boolean).join(' · ')} />
           </div>
         ))}
       </div>
