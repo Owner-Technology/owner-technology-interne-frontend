@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import apiClient from '../../services/apiClient';
 import { EASE } from '../perfSales/motion.jsx';
-import { Num, Page, Reveal } from '../../pages/TrackingSheetFinance/components/PageKit.jsx';
+import { Num, Page, Reveal, Segmented } from '../../pages/TrackingSheetFinance/components/PageKit.jsx';
 import { count, eur, plural } from '../../pages/TrackingSheetFinance/statistics/model.js';
 import { acquisitionColor, acquisitionFamily } from '../../utils/acquisitionColors.js';
 import { parisToday } from '../../utils/parisDates.js';
@@ -163,14 +163,15 @@ const COST_ROWS = [
 function ProfitBlock({ p }) {
   const largest = Math.max(1, ...COST_ROWS.map(([k]) => p.costs[k] || 0));
   const note = {
-    sales_team: `${decimal(p.sales_share_pct)} % des ventes du mois`,
-    setters: `${count(p.setters_rdv_held)} RDV webinaire honorés`,
+    sales_team: p.team_per_sale != null
+      ? `${plural(p.net, 'vente')} × ${euros(p.team_per_sale)} en moyenne`
+      : `${decimal(p.sales_share_pct)} % des ventes du mois`,
     commissions: 'commission du sales et part du head',
   };
   return (
     <section className="cp-drawer-profit">
       <div className={`cp-profit-hero${p.margin_eur >= 0 ? '' : ' is-loss'}`}>
-        <span className="cp-profit-label">{profitText(p)}</span>
+        <span className="cp-profit-label">{profitText(p)}{p.cohorts ? ` · ${p.cohorts.length > 1 ? 'cohortes du mois' : p.cohorts[0].label}, depuis l'ouverture` : ''}</span>
         <span className="cp-profit-margin fst-num">{p.margin_eur >= 0 ? '+' : ''}{euros(p.margin_eur)}</span>
         <span className="cp-profit-sub fst-num">{p.ratio == null ? '–' : decimal(p.ratio)} € d'ARR pour 1 € dépensé</span>
       </div>
@@ -183,8 +184,18 @@ function ProfitBlock({ p }) {
             <b>{euros(p.costs[k])}</b>
           </div>
         ))}
-        <div className="cp-profit-line is-total"><span>Coûts du mois</span><b>{euros(p.cost_eur)}</b></div>
+        <div className="cp-profit-line is-total"><span>{p.cohorts ? 'Coûts' : 'Coûts du mois'}</span><b>{euros(p.cost_eur)}</b></div>
       </div>
+      {p.cohorts && p.cohorts.length > 1 && (
+        <div className="cp-cohorts fst-num">
+          {p.cohorts.map((x) => (
+            <div key={x.key} className="cp-cohort">
+              <span>{x.label}<small>{plural(x.net, 'vente')} · {euros(x.arr_eur)} d'ARR</small></span>
+              <b className={x.margin_eur >= 0 ? '' : 'is-loss'}>{x.margin_eur >= 0 ? '+' : ''}{euros(x.margin_eur)}</b>
+            </div>
+          ))}
+        </div>
+      )}
     </section>
   );
 }
@@ -460,12 +471,18 @@ function ActivityCard({ a }) {
   );
 }
 
+const TABS = [
+  { key: 'overview', label: "Vue d'ensemble" }, { key: 'meta', label: 'Meta Ads' }, { key: 'webinar', label: 'Webinaire' },
+  { key: 'sales', label: 'Sales' }, { key: 'setters', label: 'Setter' },
+];
+
 export default function CeoCockpit() {
   const today = parisToday();
   const [month, setMonth] = useState(today.slice(0, 7));
   const range = useMemo(() => monthRange(month, today), [month, today]);
   const { data: d, loading, error } = useCockpit(range);
   const [open, setOpen] = useState(null);
+  const [tab, setTab] = useState('overview');
   const close = useCallback(() => setOpen(null), []);
   const isCurrent = month === today.slice(0, 7);
 
@@ -478,9 +495,11 @@ export default function CeoCockpit() {
           <button type="button" className="cp-round" disabled={isCurrent} onClick={() => setMonth(shiftMonth(month, 1))} aria-label="Mois suivant"><ChevronRight size={16} /></button>
         </div>
       )}>
+      <div className="cp-tabs"><Segmented value={tab} onChange={setTab} label="Vue" options={TABS} /></div>
       {error && <div className="cp-error">{error}</div>}
       {!d && loading && <div className="cp-loading">Chargement des chiffres de {monthLabel(month)}…</div>}
-      {d && (
+      {d && tab !== 'overview' && <div className="cp-soon">{TABS.find((t) => t.key === tab).label} : à venir.</div>}
+      {d && tab === 'overview' && (
         <div className={`cp-grid${loading ? ' is-stale' : ''}`}>
           <SalesHero d={d} month={month} onOpen={setOpen} />
           <AdsCard ads={d.ads} month={month} range={range} />
