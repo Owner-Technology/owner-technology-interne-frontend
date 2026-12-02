@@ -505,8 +505,6 @@
 .cp-spend-kpis div:first-child { padding-left: 0; border-left: 0; }
 .cp-spend-kpis span { font-size: 12.5px; color: #5f7f57; }
 .cp-spend-kpis b { font-size: 20px; font-weight: 500; color: #1f4a17; letter-spacing: -.02em; }
-.cp-spend-note { margin: 0; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, .7); font-size: 12.5px; color: #5f7f57; line-height: 1.45; }
-.cp-spend-note b { color: #1f4a17; font-weight: 500; }
 .cp-spend-block { display: flex; flex-direction: column; gap: 10px; margin-top: 26px; }
 .cp-spend-block h4 { margin: 0 0 2px; font-size: 14px; font-weight: 500; }
 .cp-spend-stack { display: flex; height: 12px; gap: 3px; border-radius: 999px; overflow: hidden; margin-bottom: 4px; }

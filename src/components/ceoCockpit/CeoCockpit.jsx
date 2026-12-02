@@ -396,8 +396,6 @@ function SpendDrawer({ open, title, state, onClose }) {
   const total = d?.spend_total_eur || 0;
   const leads = camps.reduce((t, c) => t + c.leads, 0);
   const adsCount = camps.reduce((t, c) => t + c.adsets.reduce((u, a) => u + a.ads.length, 0), 0);
-  const webinar = camps.flatMap((c) => c.adsets.flatMap((a) => a.ads.filter((x) => x.webinar)));
-  const webinarEur = webinar.reduce((t, x) => t + x.spend_eur, 0);
   const toCut = (d?.to_cut || []).filter((x) => x.active);
   const cutAds = new Set(toCut.map((x) => `${x.campaign}|${x.ad}`));
   return createPortal(
@@ -425,12 +423,6 @@ function SpendDrawer({ open, title, state, onClose }) {
                       <div><span>Coût par lead</span><b>{cpl(total, leads)}</b></div>
                       <div><span>Pubs diffusées</span><b>{whole(adsCount)}</b></div>
                     </div>
-                    {webinarEur > 0 && (
-                      <p className="cp-spend-note">
-                        {eur2(webinarEur)} sur {webinar.map((x) => x.ad).join(', ')}, dont les leads arrivent sur l'inscription au webinaire :
-                        la carte compte <b>{eur2(d.spend_eur)}</b> hors webinaire.
-                      </p>
-                    )}
                   </div>
 
                   <section className="cp-spend-block">
