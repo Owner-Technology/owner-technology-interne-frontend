@@ -7,6 +7,7 @@ import {
   ArrowUpRight, CalendarCheck, ChevronLeft, ChevronRight, Briefcase, Gift, Globe, Handshake, Megaphone, Phone, PhoneOutgoing,
   Presentation, Trophy, Users, UtensilsCrossed, HardHat, Ambulance, Baby, Pill, Truck, HandHeart, Laptop, Building2, KeyRound, Store,
   Shapes,
+  TrendingUp, TrendingDown,
 } from 'lucide-react';
 import apiClient from '../../services/apiClient';
 import { Num, Page, Reveal } from '../../pages/TrackingSheetFinance/components/PageKit.jsx';
@@ -158,6 +159,19 @@ function daysIn(range) {
   return Math.round((Date.parse(range.to) - Date.parse(range.from)) / 86400000) + 1;
 }
 
+const decimal = (n) => String(n).replace('.', ',');
+
+function Trend({ t }) {
+  if (!t || t.direction === 'flat') return null;
+  const Icon = t.direction === 'up' ? TrendingUp : TrendingDown;
+  return (
+    <span className={`cp-trend is-${t.direction}`}
+      title={`7 derniers jours : ${decimal(t.recent_per_day)} par jour, contre ${decimal(t.previous_per_day)} les 7 jours d'avant`}>
+      <Icon size={20} strokeWidth={2.2} />
+    </span>
+  );
+}
+
 function AdsCard({ ads, month, range }) {
   const months = ads.by_month || [];
   const max = Math.max(1, ...months.map((m) => m.sales));
@@ -172,7 +186,13 @@ function AdsCard({ ads, month, range }) {
     <Box title="Ads Meta" Icon={Megaphone} tone="ads" aside={<span className="cp-pill">hors webinaire</span>}>
       <div className="cp-big is-ink fst-num">
         <Num value={ads.leads} format={whole} duration={900} /><span className="cp-big-unit">leads reçus en {monthName(month)}</span>
-        <span className="cp-per-day"><b>{String(Math.round((ads.leads / daysIn(range)) * 10) / 10).replace('.', ',')}</b>par jour</span>
+        <span className="cp-per-day">
+          <b>
+            {String(Math.round((ads.leads / daysIn(range)) * 10) / 10).replace('.', ',')}
+            <Trend t={ads.trend} />
+          </b>
+          par jour
+        </span>
       </div>
       <div className="cp-split" aria-hidden="true">
         <i style={{ flexGrow: intake.assigned || 0 }} />
@@ -310,7 +330,6 @@ function ActivityCard({ a }) {
         </div>
       </div>
       {c.unread?.length > 0 && <span className="cp-act-foot is-warn">Allo n'a pas répondu pour {c.unread.map((n) => n.split(' ')[0]).join(', ')} : moyenne incomplète</span>}
-      {c.missing.length > 0 && <span className="cp-act-foot">Sans compte Allo relié : {c.missing.map((n) => n.split(' ')[0]).join(', ')}</span>}
     </Box>
   );
 }
