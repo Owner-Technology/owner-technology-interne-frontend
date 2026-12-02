@@ -1,12 +1,15 @@
 // Onglet « Meta Ads » du tableau de bord CEO (02/12/2026) : la page Meta Ads lue en cartes, comme la vue d'ensemble.
 // Dépense et ventes d'abord, puis la courbe jour par jour, les meilleures créas, où part le budget, et le tableau détaillé.
 // Les données et les calculs restent ceux de la page Meta Ads (src/pages/MetaAds) : ici, seulement la lecture.
-import { Images, LineChart, Megaphone, PieChart, Table2, Trophy } from 'lucide-react';
+import {
+  Clapperboard, GalleryHorizontal, Image as ImageIcon, Images, LineChart, Megaphone, MonitorPlay, PanelsTopLeft, PieChart, Rows3, Search,
+  Smartphone, Store, Table2, Trophy, Video,
+} from 'lucide-react';
 import { Num } from '../../pages/TrackingSheetFinance/components/PageKit.jsx';
 import TimeChart from '../../pages/MetaAds/TimeChart.jsx';
 import CreativeThumb from '../../pages/MetaAds/CreativeThumb.jsx';
 import { scoreColor } from '../../pages/MetaAds/CreativePanel.jsx';
-import { FORMAT, PLATFORM, POSITION } from '../../pages/MetaAds/tabs.jsx';
+import { PLATFORM, POSITION } from '../../pages/MetaAds/tabs.jsx';
 import { fmtCompact, fmtEur, fmtEur2, fmtInt } from '../../pages/MetaAds/theme.js';
 import { Box } from './parts.jsx';
 
@@ -125,6 +128,11 @@ function CurveCard({ T, metrics, selected, onToggle, days, loading, error }) {
   );
 }
 
+// RDV posés grâce à la créa sur la période, et combien ont eu lieu.
+const Rdv = ({ placed, held }) => (
+  <span className={`cp-crea-rdv${placed ? '' : ' is-none'}`}>{fmtInt(placed || 0)}{placed ? <small>{fmtInt(held || 0)} tenus</small> : null}</span>
+);
+
 function TopCreas({ T, rows, loading, onOpen, onSeeAll }) {
   const top = (rows || []).filter((r) => (r.spend || 0) > 0).slice(0, 5);
   return (
@@ -132,7 +140,7 @@ function TopCreas({ T, rows, loading, onOpen, onSeeAll }) {
       aside={<button type="button" className="cp-pill cp-link" onClick={onSeeAll}>Toutes les créas</button>}>
       {loading && !top.length ? <div className="cp-loading">Lecture des créas…</div> : (
         <div className="cp-creas fst-num">
-          <div className="cp-crea is-head"><span>Créa</span><span>Score</span><span>Leads</span><span>Coût / lead</span><span>Ventes</span></div>
+          <div className="cp-crea is-head"><span>Créa</span><span>Score</span><span>Leads</span><span>Coût / lead</span><span>R1</span><span>R2</span><span>Ventes</span></div>
           {top.map((r) => (
             <button key={r.name} type="button" className="cp-crea" onClick={() => onOpen(r)}>
               <span className="cp-crea-name">
@@ -142,6 +150,8 @@ function TopCreas({ T, rows, loading, onOpen, onSeeAll }) {
               <span className="cp-crea-score" style={{ color: scoreColor(r.score, T) }}>{r.score ?? '–'}</span>
               <span>{fmtInt(r.crm_leads ?? r.leads_meta)}</span>
               <span>{fmtEur2(r.cpl)}</span>
+              <Rdv placed={r.r1_pose} held={r.r1_fait} />
+              <Rdv placed={r.r2_pose} held={r.r2_fait} />
               <span className={r.ventes ? 'is-sale' : 'is-none'}>{fmtInt(r.ventes || 0)}</span>
             </button>
           ))}
@@ -152,36 +162,53 @@ function TopCreas({ T, rows, loading, onOpen, onSeeAll }) {
   );
 }
 
-function BudgetCard({ ov }) {
-  const formats = (ov?.formats || []).filter((f) => f.spend > 0).sort((a, b) => b.spend - a.spend);
-  const total = (ov?.placements || []).reduce((a, p) => a + (p.spend || 0), 0) || 1;
-  const merged = {};
-  (ov?.placements || []).forEach((p) => {
-    const key = `${PLATFORM[p.platform] || p.platform} · ${POSITION[p.position] || String(p.position || '').replace(/_/g, ' ')}`;
-    merged[key] = merged[key] || { name: key, spend: 0, leads: 0 };
-    merged[key].spend += p.spend || 0;
-    merged[key].leads += p.leads || 0;
-  });
-  const places = Object.values(merged).sort((a, b) => b.spend - a.spend).slice(0, 4);
-  const Row = ({ name, spend, leads, share }) => (
+// Formats : la vidéo et la photo. Meta classe une partie des visuels statiques en « autre » : c'est de la photo aussi.
+const FORMAT_VIEW = { video: ['Vidéo', Video], image: ['Photo', ImageIcon], other: ['Photo', ImageIcon], carousel: ['Carrousel', GalleryHorizontal] };
+const PLACE_ICON = { Reels: Clapperboard, Stories: Smartphone, Fil: Rows3, 'Vidéo in-stream': MonitorPlay, Recherche: Search, Marketplace: Store };
+
+function BudgetRow({ name, glyph, spend, leads, share }) {
+  const Glyph = glyph;
+  return (
     <div className="cp-meta-row">
-      <span>{name}</span>
+      <span className="cp-meta-row-name"><span className="cp-meta-ico"><Glyph size={14} strokeWidth={2} /></span>{name}</span>
       <span className="cp-meta-track"><i style={{ width: `${Math.round(share * 100)}%` }} /></span>
       <b>{Math.round(share * 100)} %<small>{leads ? `${fmtEur(Math.round(spend / leads))} / lead` : roundEur(spend)}</small></b>
     </div>
   );
+}
+function BudgetCard({ ov }) {
+  const byFormat = {};
+  (ov?.formats || []).forEach((f) => {
+    const [name, Icon] = FORMAT_VIEW[f.format] || [f.format, ImageIcon];
+    byFormat[name] = byFormat[name] || { name, Icon, spend: 0, leads: 0, share: 0 };
+    byFormat[name].spend += f.spend || 0;
+    byFormat[name].leads += f.leads || 0;
+    byFormat[name].share += f.share_spend || 0;
+  });
+  const formats = Object.values(byFormat).filter((f) => f.spend > 0).sort((a, b) => b.spend - a.spend);
+  const total = (ov?.placements || []).reduce((a, p) => a + (p.spend || 0), 0) || 1;
+  const merged = {};
+  (ov?.placements || []).forEach((p) => {
+    const where = POSITION[p.position] || String(p.position || '').replace(/_/g, ' ');
+    const key = `${PLATFORM[p.platform] || p.platform} · ${where}`;
+    merged[key] = merged[key] || { name: key, Icon: PLACE_ICON[where] || PanelsTopLeft, spend: 0, leads: 0 };
+    merged[key].spend += p.spend || 0;
+    merged[key].leads += p.leads || 0;
+  });
+  const places = Object.values(merged).sort((a, b) => b.spend - a.spend).slice(0, 4);
+
   return (
     <Box title="Où part le budget" Icon={PieChart} className="cp-meta-side">
       <div className="cp-meta-group">
         <span className="cp-meta-group-title">Formats</span>
         <div className="cp-meta-rows fst-num">
-          {formats.map((f) => <Row key={f.format} name={FORMAT[f.format] || f.format} spend={f.spend} leads={f.leads} share={f.share_spend || 0} />)}
+          {formats.map((f) => <BudgetRow key={f.name} name={f.name} glyph={f.Icon} spend={f.spend} leads={f.leads} share={f.share} />)}
         </div>
       </div>
       <div className="cp-meta-group">
         <span className="cp-meta-group-title">Emplacements</span>
         <div className="cp-meta-rows fst-num">
-          {places.map((p) => <Row key={p.name} name={p.name} spend={p.spend} leads={p.leads} share={p.spend / total} />)}
+          {places.map((p) => <BudgetRow key={p.name} name={p.name} glyph={p.Icon} spend={p.spend} leads={p.leads} share={p.spend / total} />)}
         </div>
       </div>
     </Box>
