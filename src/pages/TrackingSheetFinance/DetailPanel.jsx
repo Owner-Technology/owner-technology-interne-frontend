@@ -3,6 +3,7 @@ import './components/DetailSummary.css';
 import './components/DetailLayout.css';
 import {formatDateLongFR} from './constants.js';
 import {installmentSubline} from './installmentLabel.js';
+import ModeChangeConfirm from './components/ModeChangeConfirm.jsx';
 // DetailPanel.jsx — Notion-style slide-in right panel for a client + period.
 //
 // Spec (2026-05-08, dev brief 3e passe) :
@@ -1884,19 +1885,34 @@ function ContractInfoList({
     }
   }, [clientId, afterContract, onShowToast]);
 
-  const applyPending = useCallback(async (effective, { keepOptilex = null } = {}) => {
+  // Deuxième temps (dev 2026-12-02) : le mois choisi, on montre ce qui change mois par mois et, pour un passage
+  // en mensuel, la mensualité à saisir ; rien n'est écrit avant « Valider ».
+  const [confirmStep, setConfirmStep] = useState(null);
+  const applyPending = useCallback((effective, { keepOptilex = null } = {}) => {
     if (!pending) return;
     const { field, value } = pending;
+    // Opti'Lex qui suit Owner : le garder à son rythme le date à part (dev 2026-11-23).
+    const body = keepOptilex ? { [field]: value, payment_mode_optilex: keepOptilex, effective } : { [field]: value, effective };
+    setConfirmStep({ body, pending, effective });
     setPending(null);
+  }, [pending]);
+  const submitContract = useCallback(async (body) => {
     try {
-      // Opti'Lex qui suit Owner : le garder à son rythme le date à part (dev 2026-11-23).
-      const body = keepOptilex ? { [field]: value, payment_mode_optilex: keepOptilex, effective } : { [field]: value, effective };
       const res = await apiClient.post(`/api/v1/finance-periods/client/${clientId}/contract`, body);
+      setConfirmStep(null);
       afterContract(res, null);
     } catch (e) {
       onShowToast?.(e?.message || 'Changement impossible', 'error');
     }
-  }, [pending, clientId, afterContract, onShowToast]);
+  }, [clientId, afterContract, onShowToast]);
+  const confirmTitle = useMemo(() => {
+    if (!confirmStep) return '';
+    const { effective, pending: p } = confirmStep;
+    const when = effective === 'current' ? 'dès ce mois-ci'
+      : effective === 'next' ? 'à partir du mois prochain'
+        : `à partir de ${(formatMonthLabel(effective) || effective).toLowerCase()}`;
+    return `Passer à « ${p.label} » ${when}`;
+  }, [confirmStep]);
 
   const [paymentDaySaving, setPaymentDaySaving] = useState(false);
 
@@ -2228,6 +2244,18 @@ function ContractInfoList({
             : null}
           optilexMode={optilexKeptMode(modeSchedule, pending.field, normalizePaymentMode(pending.value))}
           newMode={normalizePaymentMode(pending.value)}
+        />
+      )}
+      {confirmStep && (
+        <ModeChangeConfirm
+          clientId={clientId}
+          base={confirmStep.body}
+          title={confirmTitle}
+          monthly={confirmStep.pending.field !== 'employee_range'
+            && normalizePaymentMode(confirmStep.pending.value) === 'MONTHLY'}
+          onConfirm={submitContract}
+          onBack={() => { setPending(confirmStep.pending); setConfirmStep(null); }}
+          onCancel={() => setConfirmStep(null)}
         />
       )}
       {GROUPED.map(({ group, items }) => (
