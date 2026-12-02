@@ -12,6 +12,8 @@ test('libellé du résultat qui a fermé le parcours', () => {
   assert.equal(outcomeLabel('r1', 'cancelled'), 'R1 annulé');
   assert.equal(outcomeLabel('r2', 'annule'), 'R2 annulé');
   assert.equal(outcomeLabel('r2', 'pas_interesse'), 'R2 · pas intéressé');
+  assert.equal(outcomeLabel('r1', 'many_calls'), 'Appelé plus de 8 fois');
+  assert.equal(outcomeLabel('r1', 'pool_exit'), 'Sorti du pool commun (8 appels)');
 });
 
 test('état d’un lead : libre, repris par moi, repris par un autre setter', () => {

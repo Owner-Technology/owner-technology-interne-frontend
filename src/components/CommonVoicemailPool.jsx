@@ -15,6 +15,8 @@ import { createPortal } from "react-dom";
 import apiClient from "../services/apiClient";
 import { leadAvatar } from "../utils/leadAvatar";
 import { poolBusinessDetails, sortByMyLastCall } from "../utils/commonPoolPresentation";
+import { elapsedLabel, firstName, mergeLive, waitLabel } from "./poolCommun/poolLive";
+import PoolHistory from "./poolCommun/PoolHistory";
 
 const ORIGIN_TONE = { bg: "rgba(139,134,126,0.12)", text: "#8c867d" };
 
@@ -30,6 +32,23 @@ const fmtAge = (iso) => {
   if (d < 60) return `il y a ${d} j`;
   return `il y a ${Math.floor(d / 30)} mois`;
 };
+// Dernier appelant et temps écoulé (02/12/2026) : « Lamia · 12 s », à la seconde pendant une heure, puis l'âge habituel.
+function CallStamp({ lead, C }) {
+  const [now, setNow] = useState(Date.now());
+  const live = elapsedLabel(lead.pool_last_call_at, now);
+  useEffect(() => {
+    if (!live) return undefined;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [lead.pool_last_call_at, Boolean(live)]);
+  if (!lead.pool_last_call_at) return null;
+  const who = firstName(lead.pool_last_caller_name);
+  return (
+    <span style={{ color: live ? "#b42318" : C.muted, fontWeight: live ? 500 : 400, fontVariantNumeric: "tabular-nums" }}>
+      · {who ? `${who} · ` : ""}{live || fmtAge(lead.pool_last_call_at)}
+    </span>
+  );
+}
 // Valeurs slugifiées selon le canal (« 3_-_5 », « entre_100_000_€… ») -> lisible.
 const clean = (v) => (v ? String(v).replace(/_/g, " ").replace(/\s+/g, " ").trim() : null);
 const fmtDate = (v) => { const m = String(v || "").match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : null; };
@@ -537,6 +556,9 @@ export default function CommonVoicemailPool({ leads = [], loading = false, claim
   const [claimedMsg, setClaimedMsg] = useState(null);
   const [commentsFor, setCommentsFor] = useState(null); // lead dont le fil de messages est ouvert
   const [q, setQ] = useState("");
+  // « Demande à être rappelé » : une toutes les 5 minutes par personne (02/12/2026). Instant de la prochaine permise.
+  const [callbackAt, setCallbackAt] = useState(0);
+  const [nowTick, setNowTick] = useState(Date.now());
   // Un seul pool affiché à la fois : le sales choisit son mode de travail.
   const [pool, setPool] = useState("traitement");
   // Seul « Appelés par moi » trie par dernier appel personnel.
@@ -555,7 +577,10 @@ export default function CommonVoicemailPool({ leads = [], loading = false, claim
     try {
       const term = (search !== undefined ? search : q).trim();
       const d = await apiClient.get(`/api/v1/tracking/pools${term ? `?q=${encodeURIComponent(term)}` : ""}`);
-      if (d && d.reactivite) { setData(d); setErr(null); }
+      if (d && d.reactivite) {
+        setData(d); setErr(null);
+        setCallbackAt(Date.now() + (d.callback_wait_seconds || 0) * 1000);
+      }
     } catch (e) { setErr("Impossible de charger les pools."); }
   };
   useEffect(() => {
@@ -563,6 +588,24 @@ export default function CommonVoicemailPool({ leads = [], loading = false, claim
     const t = setInterval(() => fetchPools(), 60000);
     return () => clearInterval(t);
   }, []);
+  // Lecture légère toutes les 10 s : appels de l'heure (compteur, dernier appelant) et leads sortis du pool.
+  useEffect(() => {
+    const t = setInterval(async () => {
+      try {
+        const live = await apiClient.get("/api/v1/tracking/pools/live");
+        setData((d) => mergeLive(d, live));
+        setCallbackAt(Date.now() + (live.callback_wait_seconds || 0) * 1000);
+      } catch { /* la liste complète repasse chaque minute */ }
+    }, 10000);
+    return () => clearInterval(t);
+  }, []);
+  // nowTick ne sert qu'à redessiner chaque seconde pendant le délai ; l'heure lue est toujours l'heure réelle.
+  const callbackLocked = nowTick > 0 && callbackAt > Date.now();
+  useEffect(() => {
+    if (callbackAt <= Date.now()) return undefined;
+    const t = setInterval(() => setNowTick(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [callbackAt]);
   // La recherche interroge la base (un lead hors des premiers chargés doit
   // rester trouvable), avec un délai pour ne pas requêter à chaque frappe.
   useEffect(() => {
@@ -639,8 +682,8 @@ export default function CommonVoicemailPool({ leads = [], loading = false, claim
       await apiClient.post(`/api/v1/tracking/pools/traitement/${id}/claim-callback`);
       setClaimedMsg("Lead récupéré dans votre onglet « À rappeler » — vous avez 3 jours pour le traiter.");
       fetchPools();
-    } catch {
-      setClaimedMsg("Trop tard — ce lead vient d'être pris ou a quitté le pool.");
+    } catch (e) {
+      setClaimedMsg(e?.status === 429 ? e.message : "Trop tard — ce lead vient d'être pris ou a quitté le pool.");
       fetchPools();
     } finally { setBusyId(null); setTimeout(() => setClaimedMsg(null), 5000); }
   };
@@ -648,15 +691,21 @@ export default function CommonVoicemailPool({ leads = [], loading = false, claim
   const markCalled = async (id) => {
     try {
       const r = await apiClient.post(`/api/v1/tracking/pools/${id}/called`);
+      if (r.exited) {
+        // Plus de 8 appels (02/12/2026) : le lead quitte le pool, il reviendra en Seconde chance chez les setters.
+        setData((d) => mergeLive(d, { calls: [], exited: [id] }));
+        setClaimedMsg(`Plus de ${r.calls_max} appels : ce lead sort du pool commun. Il reviendra dans ${r.return_months} mois en Seconde chance chez les setters.`);
+        setTimeout(() => setClaimedMsg(null), 7000);
+        fetchPools();
+        return;
+      }
       setCalledFlash((p) => ({ ...p, [id]: true }));
       setTimeout(() => setCalledFlash((p) => ({ ...p, [id]: false })), 1800);
       setData((d) => !d ? d : {
         ...d,
-        traitement: d.traitement.map((l) => l.id === id ? { ...l, pool_calls: r.pool_calls, pool_last_call_at: r.pool_last_call_at, my_calls: r.my_calls, my_last_call_at: r.my_last_call_at } : l),
-        reactivite: d.reactivite.map((l) => l.id === id ? { ...l, pool_calls: r.pool_calls, pool_last_call_at: r.pool_last_call_at, my_calls: r.my_calls, my_last_call_at: r.my_last_call_at } : l),
+        traitement: d.traitement.map((l) => l.id === id ? { ...l, pool_calls: r.pool_calls, pool_last_call_at: r.pool_last_call_at, pool_last_caller_name: r.pool_last_caller_name, my_calls: r.my_calls, my_last_call_at: r.my_last_call_at } : l),
+        reactivite: d.reactivite.map((l) => l.id === id ? { ...l, pool_calls: r.pool_calls, pool_last_call_at: r.pool_last_call_at, pool_last_caller_name: r.pool_last_caller_name, my_calls: r.my_calls, my_last_call_at: r.my_last_call_at } : l),
       });
-      // 6e appel : le lead disparaît 2 h ; 7e : il est archivé. La carte part tout de suite, sans attendre le sondage.
-      if (r.pool_hidden) fetchPools();
     } catch {
       // Un clic perdu SANS feedback = un appel jamais compté et un sales qui
       // croit avoir noté (cas Voratovic/Gomis pendant le gel API du 02/09).
@@ -727,6 +776,7 @@ export default function CommonVoicemailPool({ leads = [], loading = false, claim
           {[
             { key: "reactivite", label: "Réactivité", n: totRea, color: "#ef4444" },
             { key: "traitement", label: "Traitement", n: totTrt, color: "#0891b2" },
+            ...(data?.can_see_history ? [{ key: "historique", label: "Historique", n: null, color: "#8b867e" }] : []),
           ].map((p) => {
             const on = pool === p.key;
             return (
@@ -738,7 +788,7 @@ export default function CommonVoicemailPool({ leads = [], loading = false, claim
                   boxShadow: on ? "0 1px 3px rgba(28,27,25,0.10)" : "none" }}>
                 <span style={{ width: 7, height: 7, borderRadius: "50%", background: on ? p.color : C.muted, opacity: on ? 1 : 0.5 }} />
                 {p.label}
-                <span style={{ fontSize: 11.5, fontWeight: 500, color: on ? p.color : C.muted }}>{p.n}</span>
+                {p.n !== null && <span style={{ fontSize: 11.5, fontWeight: 500, color: on ? p.color : C.muted }}>{p.n}</span>}
               </button>
             );
           })}
@@ -772,7 +822,7 @@ export default function CommonVoicemailPool({ leads = [], loading = false, claim
           </label>
         )}
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher (nom, société, téléphone)…"
-          style={{ flex: 1, minWidth: 240, maxWidth: 420, padding: "10px 14px", borderRadius: 10, border: `1px solid ${C.border}`, background: darkMode ? "rgba(255,255,255,0.04)" : "#fff", color: C.text, fontSize: 13, fontFamily: "inherit", outline: "none" }} />
+          style={{ display: pool === "historique" ? "none" : undefined, flex: 1, minWidth: 240, maxWidth: 420, padding: "10px 14px", borderRadius: 10, border: `1px solid ${C.border}`, background: darkMode ? "rgba(255,255,255,0.04)" : "#fff", color: C.text, fontSize: 13, fontFamily: "inherit", outline: "none" }} />
       </div>
 
       {/* ── POOL RÉACTIVITÉ ── */}
@@ -867,7 +917,7 @@ export default function CommonVoicemailPool({ leads = [], loading = false, claim
                                 color: (lead.pool_calls || 0) >= 6 ? "#b42318" : (lead.pool_calls || 0) > 0 ? "#b45309" : C.muted }}>
                               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z" /></svg>
                               <b style={{ fontWeight: 500 }}>{lead.pool_calls || 0}</b>
-                              {lead.pool_last_call_at && <span style={{ color: C.muted, fontWeight: 400 }}>· {fmtAge(lead.pool_last_call_at)}</span>}
+                              <CallStamp lead={lead} C={C} />
                             </span>
                           </div>
                           <div style={{ fontSize: 10.5, color: C.muted }}>
@@ -889,14 +939,14 @@ export default function CommonVoicemailPool({ leads = [], loading = false, claim
                                 style={{ padding: "5px 9px", borderRadius: 7, border: `1px solid ${C.border}`, background: calledFlash[lead.id] ? "#3e7d5a" : "transparent", color: calledFlash[lead.id] ? "#fff" : C.text, fontSize: 11, fontWeight: 500, cursor: "pointer", fontFamily: "inherit", transition: "background 0.2s, color 0.2s", whiteSpace: "nowrap" }}>
                                 {calledFlash[lead.id] ? "Noté ✓" : "J'ai appelé"}
                               </button>
-                              <button onClick={() => claimCallback(lead.id)} disabled={busyId === lead.id}
-                                title="Le prospect a demandé à être rappelé : récupérer ce lead dans votre onglet « À rappeler » pour 3 jours, sans poser de RDV"
-                                style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "5px 10px", borderRadius: 7, border: "1px solid #fcd9a8", background: busyId === lead.id ? "#f3e8d8" : "#fdf4e7", color: "#b45309", fontSize: 11, fontWeight: 500, cursor: busyId === lead.id ? "wait" : "pointer", fontFamily: "inherit", whiteSpace: "nowrap" }}>
+                              <button onClick={() => claimCallback(lead.id)} disabled={busyId === lead.id || callbackLocked}
+                                title={callbackLocked ? "Une « Demande à être rappelé » toutes les 5 minutes" : "Le prospect a demandé à être rappelé : récupérer ce lead dans votre onglet « À rappeler » pour 3 jours, sans poser de RDV"}
+                                style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "5px 10px", borderRadius: 7, border: "1px solid #fcd9a8", background: busyId === lead.id || callbackLocked ? "#f3e8d8" : "#fdf4e7", color: "#b45309", opacity: callbackLocked ? 0.6 : 1, fontSize: 11, fontWeight: 500, cursor: busyId === lead.id ? "wait" : callbackLocked ? "not-allowed" : "pointer", fontFamily: "inherit", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
                                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                                   <polyline points="16 2 16 8 22 8" /><line x1="22" y1="2" x2="16" y2="8" />
                                   <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z" />
                                 </svg>
-                                {busyId === lead.id ? "…" : "Demande à être rappelé"}
+                                {busyId === lead.id ? "…" : callbackLocked ? `Demande à être rappelé · ${waitLabel(callbackAt, Date.now())}` : "Demande à être rappelé"}
                               </button>
                               <button onClick={() => { setRdvFor(rdvFor === lead.id ? null : lead.id); setRdvDate(""); setRdvKind("r1"); }}
                                 style={{ padding: "5px 10px", borderRadius: 7, border: `1px solid ${rdvFor === lead.id ? "#3e7d5a" : "#cfe8d9"}`, background: rdvFor === lead.id ? "#3e7d5a" : "#e9f5ee", color: rdvFor === lead.id ? "#fff" : "#2f7a53", fontSize: 11, fontWeight: 500, cursor: "pointer", fontFamily: "inherit", whiteSpace: "nowrap" }}>
@@ -963,6 +1013,8 @@ export default function CommonVoicemailPool({ leads = [], loading = false, claim
           <Pager page={cur} pages={pages} total={activeAll.length} onPage={setPage} C={C} darkMode={darkMode} />
         )}
       </div>
+
+      {pool === "historique" && data?.can_see_history && <PoolHistory C={C} darkMode={darkMode} />}
 
       {/* Popup du fil de messages du lead sélectionné */}
       {commentsFor && (

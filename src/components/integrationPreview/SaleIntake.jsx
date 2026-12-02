@@ -27,6 +27,7 @@ export function SaleIntake({ leadId, onBack, onSaved, backLabel = "Rendez-vous" 
     if (busy) return;
     const accessError = context.account_access_required && handoffAccessError(draft);
     if (accessError) { setError(accessError); return; }
+    if (!(draft.client_info || '').trim()) { setError('Renseignez le bloc « Info client » : ce que vous avez perçu pendant le rendez-vous.'); return; }
     if (!salesAssessmentComplete(draft.sales_assessment)) {
       setError('Répondez aux cinq premières questions et renseignez au moins une mission à la question 6.'); return;
     }
@@ -37,8 +38,7 @@ export function SaleIntake({ leadId, onBack, onSaved, backLabel = "Rendez-vous" 
         ...(context.account_access_required ? {account_accesses: handoffAccountAccesses(draft)} : {}),
         sales_assessment: {...draft.sales_assessment, priority_missions: rankedMissions(draft.sales_assessment.priority_missions)},
         missions: rankedMissions(draft.sales_assessment.priority_missions),
-        professional_situation: (draft.professional_situation || '').trim(),
-        personal_situation: (draft.personal_situation || '').trim(),
+        client_info: (draft.client_info || '').trim(),
       });
       onSaved(saved);
     } catch (e) { setError(e.message || 'La fiche n’a pas pu être enregistrée.'); }
@@ -51,14 +51,12 @@ export function SaleIntake({ leadId, onBack, onSaved, backLabel = "Rendez-vous" 
     {context && <div className="si-client-caption"><Check size={15}/><strong>{context.client_name}</strong><span>Dossier signé</span></div>}
     {!draft && !error && <p role="status"><LoaderCircle size={18} className="ip-spin"/> Chargement de la fiche…</p>}
     {draft && <fieldset disabled={busy}>
-      {/* Info pro / perso du dirigeant (dev 29/10/2026) : facultatives, reprises dans la fiche d'intégration (PDF du board). */}
-      <section className="si-section"><div className="si-section-title"><UserRound size={19}/><h3>Le dirigeant</h3><span>Facultatif</span></div>
-        <div className="ip-fields-two">
-          <label className="ip-field"><span>Info pro</span><textarea rows={3} maxLength={2000} value={draft.professional_situation || ''}
-            onChange={e => update('professional_situation', e.target.value)} placeholder="Parcours, activité, projets…"/></label>
-          <label className="ip-field"><span>Info perso</span><textarea rows={3} maxLength={2000} value={draft.personal_situation || ''}
-            onChange={e => update('personal_situation', e.target.value)} placeholder="Famille, centres d’intérêt…"/></label>
-        </div>
+      {/* Info client (dev 02/12/2026) : un seul bloc obligatoire, à la place d'info pro / info perso. Repris dans la fiche
+          d'intégration (PDF du board). */}
+      <section className="si-section"><div className="si-section-title"><UserRound size={19}/><h3>Info client</h3><span>Obligatoire</span></div>
+        <label className="ip-field"><textarea rows={7} maxLength={2000} required aria-label="Info client" value={draft.client_info || ''}
+          onChange={e => update('client_info', e.target.value)}
+          placeholder={'Informations que vous avez perçues pendant le rendez-vous :\n• nombre de salariés\n• activité\n• volonté\n• raison du rendez-vous'}/></label>
       </section>
       {context.account_access_required && <section className="si-section si-account-access">
         <div className="si-section-title"><UserCheck size={19}/><h3>Accès à la plateforme</h3><span>Obligatoire</span></div>
