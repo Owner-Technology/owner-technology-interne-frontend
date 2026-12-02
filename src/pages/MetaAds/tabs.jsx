@@ -13,9 +13,9 @@ import { fmtInt, fmtCompact, fmtEur, fmtEur2, fmtRoas, fmtShare, fmtDay, fmtPct 
 import { fmtProfit, monthLabel } from './profit.js';
 
 const GENDER = { female: 'Femmes', male: 'Hommes', unknown: 'Non renseigné' };
-const FORMAT = { video: 'Vidéo', image: 'Image', carousel: 'Carrousel', other: 'Autre' };
-const PLATFORM = { facebook: 'Facebook', instagram: 'Instagram', audience_network: 'Audience Network', messenger: 'Messenger' };
-const POSITION = {
+export const FORMAT = { video: 'Vidéo', image: 'Image', carousel: 'Carrousel', other: 'Autre' };
+export const PLATFORM = { facebook: 'Facebook', instagram: 'Instagram', audience_network: 'Audience Network', messenger: 'Messenger' };
+export const POSITION = {
   feed: 'Fil', facebook_feed: 'Fil', instagram_feed: 'Fil', instagram_stories: 'Stories', facebook_stories: 'Stories', instagram_reels: 'Reels',
   facebook_reels: 'Reels', facebook_reels_overlay: 'Reels (bandeau)', instagram_explore: 'Explorer', right_hand_column: 'Colonne de droite',
   marketplace: 'Marketplace', search: 'Recherche', instream_video: 'Vidéo in-stream', instagram_profile_feed: 'Profil',

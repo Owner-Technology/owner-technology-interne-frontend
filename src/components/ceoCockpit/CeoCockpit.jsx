@@ -13,10 +13,11 @@ import {
 } from 'lucide-react';
 import apiClient from '../../services/apiClient';
 import { EASE } from '../perfSales/motion.jsx';
-import { Num, Page, Reveal, Segmented } from '../../pages/TrackingSheetFinance/components/PageKit.jsx';
+import { Num, Page, Segmented } from '../../pages/TrackingSheetFinance/components/PageKit.jsx';
 import { count, eur, plural } from '../../pages/TrackingSheetFinance/statistics/model.js';
 import { acquisitionColor, acquisitionFamily } from '../../utils/acquisitionColors.js';
 import { parisToday } from '../../utils/parisDates.js';
+import { Box, Mini } from './parts.jsx';
 import './cockpit.css';
 
 // La page Meta Ads, chargée seulement à l'ouverture de son onglet.
@@ -76,23 +77,6 @@ function Ticket({ channel, label, small = false }) {
   );
 }
 
-const Box = ({ title, Icon, aside, tone, className = '', children }) => (
-  <Reveal className={`cp-box${tone ? ` is-${tone}` : ''} ${className}`}>
-    <header className="cp-box-head">
-      <span className="cp-box-title">{Icon && <span className="cp-box-icon"><Icon size={16} strokeWidth={2} /></span>}{title}</span>
-      {aside}
-    </header>
-    {children}
-  </Reveal>
-);
-
-const Mini = ({ label, value, sub }) => (
-  <div className="cp-mini">
-    <span className="cp-mini-label">{label}</span>
-    <span className="cp-mini-value fst-num">{value}</span>
-    {sub && <span className="cp-mini-sub">{sub}</span>}
-  </div>
-);
 
 // Rentable ou pas : seulement les canaux payants (Ads Meta, webinaires) ; les autres sont de l'organique.
 function profitText(p) {

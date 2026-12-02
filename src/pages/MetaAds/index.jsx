@@ -22,6 +22,7 @@ import { TABS } from './tabs.jsx';
 import Pict from './icons.jsx';
 import { getTheme, cockpitTheme, fmtInt, fmtCompact, fmtEur, fmtEur2, fmtRoas } from './theme.js';
 import { Segmented } from '../TrackingSheetFinance/components/PageKit.jsx';
+import MetaBoard from '../../components/ceoCockpit/MetaBoard.jsx';
 
 const ALLOWED_ROLES = ['admin', 'ceo', 'marketing', 'acquisition_director', 'head_of_acquisition', 'finance_director', 'hr'];
 const MAX_SELECTED = 4;
@@ -199,51 +200,54 @@ export default function MetaAds({ embedded = false, darkMode: parentDark = false
         : jevMeta.status === 'unconfigured' ? 'Jev non configuré : scores par règles' : 'Jev indisponible : scores par règles';
 
   if (cockpit) {
+    const seeAll = () => {
+      setTab('creatives');
+      document.getElementById('cp-meta-detail')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
     return (
-      <div className="cp-meta">
-        <div className="cp-meta-bar">
-          <Filters T={T} periods={[]} periodKey={periodKey} range={range} onPeriod={onPeriod} portfolio={portfolio} onPortfolio={setPortfolio} />
-          <span className="cp-meta-status">
-            {synced && <span>Mise à jour {syncLabel(synced)}</span>}
-            {jevLabel && <span className={jevMeta.status === 'ready' ? 'is-ready' : undefined}><i />{jevLabel}</span>}
-          </span>
-        </div>
-        <section className="cp-box cp-meta-card">
-          <MetricTiles T={T} metrics={METRICS} values={values} previous={prevValues} selected={selected} onToggle={onToggle} />
-          <div>
-            {overview.error ? <div style={{ height: 120, display: 'flex', alignItems: 'center', justifyContent: 'center', color: T.red, fontSize: 13 }}>{overview.error}</div>
-              : overview.loading ? <div style={{ height: 280, display: 'flex', alignItems: 'center', justifyContent: 'center', color: T.textFaint, fontSize: 13 }}>Lecture de Meta…</div>
-              : <TimeChart T={T} days={days} metrics={METRICS} selected={selected} />}
-          </div>
-        </section>
-        <section className="cp-box cp-meta-card is-table">
-          <div className="cp-meta-dims"><Segmented value={tab} onChange={setTab} label="Dimension" options={TABS} /></div>
-          {reconciliation && (
-            <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', padding: '10px 22px', fontSize: 12.5, color: T.textMuted, borderBottom: `1px solid ${T.borderSoft}`, background: T.surfaceAlt }}>
-              <span>Leads facturés par Meta <strong style={{ color: T.text }}>{fmtInt(reconciliation.meta_leads)}</strong></span>
-              <span>Reçus au CRM <strong style={{ color: T.text }}>{fmtInt(reconciliation.received)}</strong>{reconciliation.recovery_rate != null && <span> ({Math.round(reconciliation.recovery_rate * 100)} %)</span>}</span>
-              <span>Doublons écartés <strong style={{ color: T.text }}>{fmtInt(reconciliation.duplicates)}</strong></span>
-              <span>Écart inexpliqué <strong style={{ color: reconciliation.unexplained > 0 ? T.red : T.green }}>{fmtInt(reconciliation.unexplained)}</strong></span>
-              {reconciliation.fresh_day && <span style={{ color: T.textFaint }}>aujourd'hui inclus, chiffres Meta du jour incomplets</span>}
+      <>
+        <MetaBoard T={T} label={cockpit.label} portfolio={portfolio} ov={overview.data} loading={overview.loading} error={overview.error}
+          values={values} prev={prevValues} metrics={METRICS} selected={selected} onToggle={onToggle} days={days}
+          leaderboard={leaderboardForPanel} onOpen={setPanel} onSeeAll={seeAll}
+          bar={(
+            <div className="cp-meta-bar">
+              <Filters T={T} periods={[]} periodKey={periodKey} range={range} onPeriod={onPeriod} portfolio={portfolio} onPortfolio={setPortfolio} />
+              <span className="cp-meta-status">
+                {synced && <span>Mise à jour {syncLabel(synced)}</span>}
+                {jevLabel && <span className={jevMeta.status === 'ready' ? 'is-ready' : undefined}><i />{jevLabel}</span>}
+              </span>
             </div>
           )}
-          {salesSummary && (
-            <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', padding: '10px 22px', fontSize: 12.5, color: T.textMuted, borderBottom: `1px solid ${T.borderSoft}`, background: T.surfaceAlt }}>
-              <span><strong style={{ color: T.text }}>{fmtInt(salesSummary.total)}</strong> ventes déclarées, même total que le Suivi des ventes</span>
-              <span>via une créa <strong style={{ color: T.text }}>{fmtInt(salesSummary.meta)}</strong></span>
-              <span>webinaire <strong style={{ color: T.text }}>{fmtInt(salesSummary.webinaire)}</strong></span>
-              <span>hors Meta <strong style={{ color: T.text }}>{fmtInt(salesSummary.hors_meta)}</strong></span>
-              {salesSummary.sans_client > 0 && <span>sans client <strong style={{ color: T.red }}>{fmtInt(salesSummary.sans_client)}</strong></span>}
-              <span>CA déclaré <strong style={{ color: T.text }}>{fmtEur(salesSummary.ca)}</strong>, rattaché aux créas <strong style={{ color: T.text }}>{fmtEur(salesSummary.ca_attributed)}</strong></span>
-            </div>
-          )}
-          <DataTable key={tab} T={T} columns={columns} rows={rows} defaultSort={tabDef.defaultSort} rowKey={tabDef.rowKey}
-            loading={tabLoading} error={tabError} onRowClick={tabDef.clickable ? (r) => setPanel(r) : undefined} />
-        </section>
+          detail={(
+            <>
+              <div className="cp-meta-dims"><Segmented value={tab} onChange={setTab} label="Dimension" options={TABS} /></div>
+              {reconciliation && (
+                <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', padding: '10px 22px', fontSize: 12.5, color: T.textMuted, borderBottom: `1px solid ${T.borderSoft}`, background: T.surfaceAlt }}>
+                  <span>Leads facturés par Meta <strong style={{ color: T.text }}>{fmtInt(reconciliation.meta_leads)}</strong></span>
+                  <span>Reçus au CRM <strong style={{ color: T.text }}>{fmtInt(reconciliation.received)}</strong>{reconciliation.recovery_rate != null && <span> ({Math.round(reconciliation.recovery_rate * 100)} %)</span>}</span>
+                  <span>Doublons écartés <strong style={{ color: T.text }}>{fmtInt(reconciliation.duplicates)}</strong></span>
+                  <span>Écart inexpliqué <strong style={{ color: reconciliation.unexplained > 0 ? T.red : T.green }}>{fmtInt(reconciliation.unexplained)}</strong></span>
+                  {reconciliation.fresh_day && <span style={{ color: T.textFaint }}>aujourd'hui inclus, chiffres Meta du jour incomplets</span>}
+                </div>
+              )}
+              {salesSummary && (
+                <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', padding: '10px 22px', fontSize: 12.5, color: T.textMuted, borderBottom: `1px solid ${T.borderSoft}`, background: T.surfaceAlt }}>
+                  <span><strong style={{ color: T.text }}>{fmtInt(salesSummary.total)}</strong> ventes déclarées, même total que le Suivi des ventes</span>
+                  <span>via une créa <strong style={{ color: T.text }}>{fmtInt(salesSummary.meta)}</strong></span>
+                  <span>webinaire <strong style={{ color: T.text }}>{fmtInt(salesSummary.webinaire)}</strong></span>
+                  <span>hors Meta <strong style={{ color: T.text }}>{fmtInt(salesSummary.hors_meta)}</strong></span>
+                  {salesSummary.sans_client > 0 && <span>sans client <strong style={{ color: T.red }}>{fmtInt(salesSummary.sans_client)}</strong></span>}
+                  <span>CA déclaré <strong style={{ color: T.text }}>{fmtEur(salesSummary.ca)}</strong>, rattaché aux créas <strong style={{ color: T.text }}>{fmtEur(salesSummary.ca_attributed)}</strong></span>
+                </div>
+              )}
+              <DataTable key={tab} T={T} columns={columns} rows={rows} defaultSort={tabDef.defaultSort} rowKey={tabDef.rowKey}
+                loading={tabLoading} error={tabError} onRowClick={tabDef.clickable ? (r) => setPanel(r) : undefined} />
+            </>
+          )} />
         <AnimatePresence>
           {panel && <CreativePanel key={panel.name} row={panel} sales={overview.data?.sales} period={range} T={T} jev={jevMeta} onClose={() => setPanel(null)} />}
         </AnimatePresence>
-      </div>
+      </>
     );
   }
 
