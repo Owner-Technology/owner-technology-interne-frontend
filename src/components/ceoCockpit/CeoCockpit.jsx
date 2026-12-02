@@ -9,7 +9,7 @@ import {
   ArrowUpRight, CalendarCheck, ChevronLeft, ChevronRight, Briefcase, Gift, Globe, Handshake, Megaphone, Phone, PhoneOutgoing,
   Presentation, Trophy, Users, UtensilsCrossed, HardHat, Ambulance, Baby, Pill, Truck, HandHeart, Laptop, Building2, KeyRound, Store,
   Shapes,
-  TrendingUp, TrendingDown, ChevronRight as Chevron, X,
+  TrendingUp, TrendingDown, ChevronRight as Chevron, X, Pencil, Pause, Play,
 } from 'lucide-react';
 import apiClient from '../../services/apiClient';
 import { EASE } from '../perfSales/motion.jsx';
@@ -366,6 +366,37 @@ function CutAlert({ c }) {
   );
 }
 
+// Couper ou relancer une pub chez Meta, à la main (deux clics pour couper) ; l'alerte budget, elle, ne coupe jamais rien.
+const LIVE_STATUS = new Set(['ACTIVE', 'PENDING_REVIEW', 'IN_PROCESS', 'WITH_ISSUES', 'PREAPPROVED']);
+const STATUS_WORD = { CAMPAIGN_PAUSED: 'campagne en pause', ADSET_PAUSED: 'ensemble en pause', DISAPPROVED: 'refusée', ARCHIVED: 'archivée', DELETED: 'supprimée' };
+function AdSwitch({ id, status }) {
+  const [st, setSt] = useState(status);
+  const [step, setStep] = useState('');           // '', 'confirm', 'busy', 'error'
+  useEffect(() => { setSt(status); }, [status]);
+  if (!id || !st) return <span className="cp-ad-state" />;
+  const live = LIVE_STATUS.has(st);
+  if (!live && st !== 'PAUSED') return <span className="cp-ad-state">{STATUS_WORD[st] || ''}</span>;
+  const send = async () => {
+    if (live && step !== 'confirm') { setStep('confirm'); return; }
+    setStep('busy');
+    try {
+      const r = await apiClient.post(`/api/v1/lead-statistics/cockpit/ads/${id}/status`, { status: live ? 'PAUSED' : 'ACTIVE' });
+      setSt(r?.effective_status || r?.status || (live ? 'PAUSED' : 'ACTIVE'));
+      setStep('');
+    } catch { setStep('error'); }
+  };
+  return (
+    <span className="cp-ad-state">
+      <button type="button" className={`cp-ad-switch${live ? ' is-live' : ''}${step === 'confirm' ? ' is-confirm' : ''}`}
+        disabled={step === 'busy'} onClick={send} onBlur={() => step === 'confirm' && setStep('')}>
+        {live ? <Pause size={12} /> : <Play size={12} />}
+        {step === 'busy' ? '…' : step === 'confirm' ? 'Confirmer' : step === 'error' ? 'Réessayer' : live ? 'Couper' : 'Relancer'}
+      </button>
+      {!live && <small>en pause</small>}
+    </span>
+  );
+}
+
 function SpendAd({ x, max, cut }) {
   return (
     <div className="cp-spend-ad fst-num">
@@ -377,6 +408,7 @@ function SpendAd({ x, max, cut }) {
       <span className={`cp-spend-leads${x.leads ? '' : ' is-none'}`}>{x.leads ? plural(x.leads, 'lead') : '0 lead'}</span>
       <span className="cp-spend-cpl">{cpl(x.spend_eur, x.leads)}</span>
       <b className="cp-spend-eur">{eur2(x.spend_eur)}</b>
+      <AdSwitch id={x.ad_id} status={x.status} />
     </div>
   );
 }
@@ -492,6 +524,79 @@ function SpendDrawer({ open, title, state, onClose }) {
   );
 }
 
+// Budgets Meta du jour : prévu, dépensé, coût par lead ; modifiables, l'alerte interne suit. Relu toutes les 2 min.
+function useBudgets() {
+  const [state, setState] = useState({ data: null, error: '' });
+  const load = useCallback(() => apiClient.get('/api/v1/lead-statistics/cockpit/budgets')
+    .then((data) => setState({ data, error: '' }))
+    .catch(() => setState((s) => ({ data: s.data, error: 'Budgets indisponibles.' }))), []);
+  useEffect(() => {
+    load();
+    const t = setInterval(() => { if (!document.hidden) load(); }, 120000);
+    return () => clearInterval(t);
+  }, [load]);
+  return { ...state, load };
+}
+
+function BudgetRow({ b, onSaved }) {
+  const [edit, setEdit] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const spend = Number(b.spend_eur), budget = Number(b.daily_budget_eur), cplMax = Number(b.cpl_max_eur);
+  const save = async () => {
+    const daily = Number(String(edit.budget).replace(',', '.')), max = Number(String(edit.cpl).replace(',', '.'));
+    if (!(daily > 0) || !(max > 0)) return;
+    setBusy(true);
+    try {
+      await apiClient.put(`/api/v1/lead-statistics/cockpit/budgets/${b.key}`, { daily_budget_eur: daily, cpl_max_eur: max });
+      setEdit(null);
+      await onSaved();
+    } finally { setBusy(false); }
+  };
+  return (
+    <div className={`cp-budget fst-num${b.over_budget ? ' is-over' : ''}`}>
+      <div className="cp-budget-head">
+        <b>{b.label}</b>
+        {edit ? (
+          <span className="cp-budget-edit">
+            <label><input inputMode="decimal" value={edit.budget} onChange={(e) => setEdit({ ...edit, budget: e.target.value })} aria-label="Budget du jour" />€ / jour</label>
+            <label><input inputMode="decimal" value={edit.cpl} onChange={(e) => setEdit({ ...edit, cpl: e.target.value })} aria-label="Coût par lead maximal" />€ / lead max</label>
+            <button type="button" className="cp-budget-save" disabled={busy} onClick={save}>OK</button>
+            <button type="button" className="cp-budget-cancel" onClick={() => setEdit(null)} aria-label="Annuler"><X size={13} /></button>
+          </span>
+        ) : (
+          <>
+            <span className="cp-budget-amount"><b>{euros(spend)}</b> / {euros(budget)}</span>
+            <button type="button" className="cp-budget-pen" onClick={() => setEdit({ budget: String(budget), cpl: String(cplMax) })} aria-label={`Modifier le budget ${b.label}`}><Pencil size={13} /></button>
+          </>
+        )}
+      </div>
+      <span className="cp-budget-track"><i style={{ width: `${Math.min(100, budget ? (spend / budget) * 100 : 0)}%` }} /></span>
+      <div className="cp-budget-facts">
+        <span>{plural(b.leads, 'lead')}</span>
+        <span className={b.over_cpl ? 'is-over' : ''}>{b.cpl_eur == null ? 'aucun lead' : `${eur2(Number(b.cpl_eur))} / lead`} · max {euros(cplMax)}</span>
+        {b.over_budget && <em>Dépassé de {euros(spend - budget)}</em>}
+      </div>
+    </div>
+  );
+}
+
+function BudgetsToday() {
+  const { data, error, load } = useBudgets();
+  if (!data) return error ? <div className="cp-loading">{error}</div> : null;
+  return (
+    <div className="cp-budgets">
+      <div className="cp-budgets-head fst-num">
+        <span>Budgets du jour</span>
+        <b>{euros(Number(data.total.spend_eur))} / {euros(Number(data.total.daily_budget_eur))}</b>
+      </div>
+      {data.budgets.map((b) => <BudgetRow key={b.key} b={b} onSaved={load} />)}
+      {Number(data.other.spend_eur) > 0 && (
+        <div className="cp-budget-other fst-num">Hors budget<span>{euros(Number(data.other.spend_eur))}</span></div>
+      )}
+    </div>
+  );
+}
+
 const dayTitle = (day, today) => {
   const name = dayName(day, today);
   const date = `${Number(day.slice(8, 10)) === 1 ? '1er' : Number(day.slice(8, 10))} ${monthName(day)}`;
@@ -564,6 +669,7 @@ function AdsCard({ ads, month, range }) {
               <Mini label="Budget" value={euros(a.spend_eur)} sub="Détail" />
             </button>
           </div>
+          <BudgetsToday />
           <AdsSectors s={a.sectors} />
           {toCut.length > 0 && (
             <button type="button" className="cp-cut-line" onClick={() => setDetail(true)}>
