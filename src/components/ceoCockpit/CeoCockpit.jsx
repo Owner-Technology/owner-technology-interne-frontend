@@ -348,12 +348,30 @@ const SPEND_COLORS = ['#3f9d4f', '#93c98a', '#c9e4c1', '#e3d3a8', '#d8d3cb'];
 const THUMB_T = cockpitTheme();
 const cpl = (spend, leads) => (leads ? eur2(spend / leads) : '–');
 
-function SpendAd({ x, max }) {
+const shortDate = (iso) => `${Number(iso.slice(8, 10)) === 1 ? '1er' : Number(iso.slice(8, 10))} ${monthName(iso)}`;
+
+// Pub à couper : son formulaire inscrit encore à un webinaire dont le live est passé.
+function CutAlert({ c }) {
+  return (
+    <div className="cp-cut fst-num">
+      <span className="cp-cut-tag">À couper</span>
+      <div className="cp-cut-main">
+        <b>{c.ad}</b>
+        <span>
+          Inscrit encore au webinaire du {shortDate(c.webinar_date)}, passé.
+          Depuis : {plural(c.signups, 'inscrit')}{c.without_record ? `, dont ${c.without_record} sans fiche au CRM` : ''}, {eur2(c.spend_since_eur)} dépensés.
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function SpendAd({ x, max, cut }) {
   return (
     <div className="cp-spend-ad fst-num">
       <CreativeThumb creative={x.creative} name={x.ad} size={34} radius={9} T={THUMB_T} />
       <span className="cp-spend-ad-main">
-        <span className="cp-spend-ad-name">{x.ad}{x.webinar && <em className="cp-spend-tag">webinaire</em>}</span>
+        <span className="cp-spend-ad-name">{x.ad}{cut ? <em className="cp-spend-tag is-cut">à couper</em> : x.webinar && <em className="cp-spend-tag">webinaire</em>}</span>
         <span className="cp-spend-ad-bar"><i style={{ width: `${max ? Math.max(2, (x.spend_eur / max) * 100) : 0}%` }} /></span>
       </span>
       <span className={`cp-spend-leads${x.leads ? '' : ' is-none'}`}>{x.leads ? plural(x.leads, 'lead') : '0 lead'}</span>
@@ -377,6 +395,8 @@ function SpendDrawer({ open, title, state, onClose }) {
   const adsCount = camps.reduce((t, c) => t + c.adsets.reduce((u, a) => u + a.ads.length, 0), 0);
   const webinar = camps.flatMap((c) => c.adsets.flatMap((a) => a.ads.filter((x) => x.webinar)));
   const webinarEur = webinar.reduce((t, x) => t + x.spend_eur, 0);
+  const toCut = (d?.to_cut || []).filter((x) => x.active);
+  const cutAds = new Set(toCut.map((x) => `${x.campaign}|${x.ad}`));
   return createPortal(
     <AnimatePresence>
       {open && (
@@ -394,6 +414,7 @@ function SpendDrawer({ open, title, state, onClose }) {
             <div className="cp-drawer-body">
               {!d ? <div className="cp-loading">{state.error || 'Lecture de la dépense…'}</div> : (
                 <>
+                  {toCut.map((c) => <CutAlert key={`${c.campaign}|${c.ad}`} c={c} />)}
                   <div className="cp-spend-hero fst-num">
                     <div className="cp-spend-big">{eur2(total)}<span>dépensés</span></div>
                     <div className="cp-spend-kpis">
@@ -445,7 +466,7 @@ function SpendDrawer({ open, title, state, onClose }) {
                                   <span className="cp-spend-set-facts">{a.leads ? `${plural(a.leads, 'lead')} · ${cpl(a.spend_eur, a.leads)} / lead` : 'aucun lead'}</span>
                                   <b>{eur2(a.spend_eur)}</b>
                                 </div>
-                                {shown.map((x) => <SpendAd key={x.ad} x={x} max={max} />)}
+                                {shown.map((x) => <SpendAd key={x.ad} x={x} max={max} cut={cutAds.has(`${c.campaign}|${x.ad}`)} />)}
                                 {small.length > 0 && (
                                   <div className="cp-spend-small fst-num" title={small.map((x) => x.ad).join(', ')}>
                                     <span>{plural(small.length, 'autre pub')} à moins de 1 €</span>
@@ -486,6 +507,8 @@ function AdsCard({ ads, month, range }) {
   const spanFrom = day || range.from;
   const spanTo = day || range.to;
   const spend = useAdsSpan(detail ? spanFrom : null, spanTo);
+  const now = useAdsSpan(today, today);              // pubs à couper : l'état du jour, quel que soit le mois affiché
+  const toCut = (now.data?.to_cut || []).filter((x) => x.active);
   const a = day ? daily.data : ads;
   const months = ads.by_month || [];
   const max = Math.max(1, ...months.map((m) => m.sales));
@@ -542,6 +565,12 @@ function AdsCard({ ads, month, range }) {
             </button>
           </div>
           <AdsSectors s={a.sectors} />
+          {toCut.length > 0 && (
+            <button type="button" className="cp-cut-line" onClick={() => setDetail(true)}>
+              <span className="cp-cut-tag">À couper</span>
+              <span>{toCut.map((x) => x.ad).join(', ')} : inscrit encore à un webinaire passé</span>
+            </button>
+          )}
           <SpendDrawer open={detail} title={day ? dayTitle(day, today) : `${monthName(month)[0].toUpperCase()}${monthName(month).slice(1)}`}
             state={spend} onClose={closeDetail} />
           {!day && (

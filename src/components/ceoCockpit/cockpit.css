@@ -540,3 +540,11 @@
 .cp-spend-small { display: flex; justify-content: space-between; padding: 6px 16px 12px 62px; font-size: 12px; color: var(--muted); }
 .cp-spend-set:last-child .cp-spend-ad:last-child { padding-bottom: 12px; }
 .cp-spend-tag { margin-left: 8px; font-style: normal; font-size: 11px; padding: 1px 7px; border-radius: 999px; background: #f3e5e3; color: #a2554e; }
+/* Pubs à couper */
+.cp-cut { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; margin-bottom: 14px; border-radius: 16px; background: #fbefed; border: 1px solid #f0d2ce; }
+.cp-cut-tag { flex: none; font-size: 11.5px; font-weight: 500; padding: 3px 9px; border-radius: 999px; background: #a2554e; color: #fff; }
+.cp-cut-main { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: #7d3f39; line-height: 1.45; }
+.cp-cut-main b { font-weight: 500; color: #5c2b26; }
+.cp-cut-line { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; border: 1px solid #f0d2ce; border-radius: 14px; background: #fbefed; font: inherit; font-size: 12.5px; color: #7d3f39; text-align: left; cursor: pointer; }
+.cp-cut-line:hover { background: #f8e4e1; }
+.cp-spend-tag.is-cut { background: #a2554e; color: #fff; }
