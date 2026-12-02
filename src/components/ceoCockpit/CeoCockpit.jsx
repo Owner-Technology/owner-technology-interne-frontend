@@ -18,6 +18,8 @@ import { count, eur, plural } from '../../pages/TrackingSheetFinance/statistics/
 import { acquisitionColor, acquisitionFamily } from '../../utils/acquisitionColors.js';
 import { parisToday } from '../../utils/parisDates.js';
 import { Box, Mini } from './parts.jsx';
+import CreativeThumb from '../../pages/MetaAds/CreativeThumb.jsx';
+import { cockpitTheme } from '../../pages/MetaAds/theme.js';
 import './cockpit.css';
 
 // La page Meta Ads, chargée seulement à l'ouverture de son onglet.
@@ -340,30 +342,24 @@ const dayName = (day, today) => (day === today ? "Aujourd'hui" : day === shiftDa
 const eur2 = (n) => (n == null ? '–' : eur(n, 2));
 
 // Dépense Meta de la période, lisible d'un coup d'œil : combien, où est allé l'argent, puis pub par pub comme le
-// Gestionnaire de publicités (campagne, ensemble de publicités, publicité).
+// Gestionnaire de publicités (campagne, ensemble de publicités, publicité), avec le visuel de chaque pub.
 const SMALL_AD_EUR = 1;
-const perLead = (spend, leads) => (leads ? `${eur2(spend / leads)} par lead` : 'aucun lead');
+const SPEND_COLORS = ['#3f9d4f', '#93c98a', '#c9e4c1', '#e3d3a8', '#d8d3cb'];
+const THUMB_T = cockpitTheme();
+const cpl = (spend, leads) => (leads ? eur2(spend / leads) : '–');
 
-function SpendAds({ ads }) {
-  const shown = ads.filter((x) => x.spend_eur >= SMALL_AD_EUR);
-  const small = ads.filter((x) => x.spend_eur < SMALL_AD_EUR);
+function SpendAd({ x, max }) {
   return (
-    <>
-      {shown.map((x) => (
-        <div key={x.ad} className="cp-spend-ad fst-num">
-          <span className="cp-spend-ad-name">{x.ad}{x.webinar && <em className="cp-spend-tag">webinaire</em>}</span>
-          <span className="cp-spend-n">{x.leads ? plural(x.leads, 'lead') : '–'}</span>
-          <span className="cp-spend-eur">{eur2(x.spend_eur)}</span>
-        </div>
-      ))}
-      {small.length > 0 && (
-        <div className="cp-spend-ad is-small fst-num" title={small.map((x) => x.ad).join(', ')}>
-          <span className="cp-spend-ad-name">{plural(small.length, 'autre pub')} à moins de 1 €</span>
-          <span className="cp-spend-n" />
-          <span className="cp-spend-eur">{eur2(small.reduce((t, x) => t + x.spend_eur, 0))}</span>
-        </div>
-      )}
-    </>
+    <div className="cp-spend-ad fst-num">
+      <CreativeThumb creative={x.creative} name={x.ad} size={34} radius={9} T={THUMB_T} />
+      <span className="cp-spend-ad-main">
+        <span className="cp-spend-ad-name">{x.ad}{x.webinar && <em className="cp-spend-tag">webinaire</em>}</span>
+        <span className="cp-spend-ad-bar"><i style={{ width: `${max ? Math.max(2, (x.spend_eur / max) * 100) : 0}%` }} /></span>
+      </span>
+      <span className={`cp-spend-leads${x.leads ? '' : ' is-none'}`}>{x.leads ? plural(x.leads, 'lead') : '0 lead'}</span>
+      <span className="cp-spend-cpl">{cpl(x.spend_eur, x.leads)}</span>
+      <b className="cp-spend-eur">{eur2(x.spend_eur)}</b>
+    </div>
   );
 }
 
@@ -378,6 +374,7 @@ function SpendDrawer({ open, title, state, onClose }) {
   const camps = d?.spend_detail || [];
   const total = d?.spend_total_eur || 0;
   const leads = camps.reduce((t, c) => t + c.leads, 0);
+  const adsCount = camps.reduce((t, c) => t + c.adsets.reduce((u, a) => u + a.ads.length, 0), 0);
   const webinar = camps.flatMap((c) => c.adsets.flatMap((a) => a.ads.filter((x) => x.webinar)));
   const webinarEur = webinar.reduce((t, x) => t + x.spend_eur, 0);
   return createPortal(
@@ -385,10 +382,13 @@ function SpendDrawer({ open, title, state, onClose }) {
       {open && (
         <>
           <Motion.div key="scrim" className="cp-scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
-          <Motion.aside key="drawer" className="cp-drawer" role="dialog" aria-label="Dépense Meta"
+          <Motion.aside key="drawer" className="cp-drawer is-wide" role="dialog" aria-label="Dépense Meta"
             initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ duration: 0.34, ease: EASE }}>
             <header className="cp-drawer-head">
-              <h3 className="cp-drawer-title">Dépense Meta · {title}</h3>
+              <div>
+                <span className="cp-drawer-eyebrow">Dépense Meta</span>
+                <h3 className="cp-drawer-title">{title}</h3>
+              </div>
               <button type="button" className="cp-close" onClick={onClose} aria-label="Fermer"><X size={17} /></button>
             </header>
             <div className="cp-drawer-body">
@@ -396,48 +396,69 @@ function SpendDrawer({ open, title, state, onClose }) {
                 <>
                   <div className="cp-spend-hero fst-num">
                     <div className="cp-spend-big">{eur2(total)}<span>dépensés</span></div>
-                    <div className="cp-spend-facts">
-                      <span><b>{whole(leads)}</b> leads Meta</span>
-                      <span><b>{leads ? eur2(total / leads) : '–'}</b> par lead</span>
+                    <div className="cp-spend-kpis">
+                      <div><span>Leads Meta</span><b>{whole(leads)}</b></div>
+                      <div><span>Coût par lead</span><b>{cpl(total, leads)}</b></div>
+                      <div><span>Pubs diffusées</span><b>{whole(adsCount)}</b></div>
                     </div>
                     {webinarEur > 0 && (
                       <p className="cp-spend-note">
-                        Dont {eur2(webinarEur)} sur {webinar.map((x) => x.ad).join(', ')}, dont les leads arrivent sur l'inscription au
-                        webinaire : la carte compte {eur2(d.spend_eur)} hors webinaire.
+                        {eur2(webinarEur)} sur {webinar.map((x) => x.ad).join(', ')}, dont les leads arrivent sur l'inscription au webinaire :
+                        la carte compte <b>{eur2(d.spend_eur)}</b> hors webinaire.
                       </p>
                     )}
                   </div>
 
-                  <span className="cp-drawer-eyebrow">Où est allé l'argent</span>
-                  <div className="cp-spend-split fst-num">
-                    {camps.map((c) => (
-                      <div key={`${c.account_id}-${c.campaign}`} className="cp-spend-share">
-                        <div className="cp-spend-share-top">
-                          <span><b>{c.campaign}</b><small>{c.account || `Compte ${c.account_id}`}</small></span>
-                          <span className="cp-spend-share-eur"><b>{eur2(c.spend_eur)}</b><small>{total ? Math.round((c.spend_eur / total) * 100) : 0} %</small></span>
-                        </div>
-                        <span className="cp-spend-track"><i style={{ width: `${total ? (c.spend_eur / total) * 100 : 0}%` }} /></span>
-                        <span className="cp-spend-share-sub">{plural(c.leads, 'lead')} · {perLead(c.spend_eur, c.leads)}</span>
+                  <section className="cp-spend-block">
+                    <h4>Où est allé l'argent</h4>
+                    <div className="cp-spend-stack" aria-hidden="true">
+                      {camps.map((c, i) => <i key={`${c.account_id}-${c.campaign}`} style={{ flexGrow: c.spend_eur, background: SPEND_COLORS[i % SPEND_COLORS.length] }} />)}
+                    </div>
+                    {camps.map((c, i) => (
+                      <div key={`${c.account_id}-${c.campaign}`} className="cp-spend-camp-row fst-num">
+                        <i style={{ background: SPEND_COLORS[i % SPEND_COLORS.length] }} />
+                        <span className="cp-spend-camp-name"><b>{c.campaign}</b><small>{c.account || `Compte ${c.account_id}`}</small></span>
+                        <span className="cp-spend-camp-leads">{plural(c.leads, 'lead')}<small>{c.leads ? `${cpl(c.spend_eur, c.leads)} / lead` : 'aucun lead'}</small></span>
+                        <span className="cp-spend-camp-eur"><b>{eur2(c.spend_eur)}</b><small>{total ? Math.round((c.spend_eur / total) * 100) : 0} %</small></span>
                       </div>
                     ))}
-                  </div>
+                  </section>
 
-                  <span className="cp-drawer-eyebrow">Pub par pub</span>
-                  {camps.map((c) => (
-                    <section key={`${c.account_id}-${c.campaign}`} className="cp-spend-camp">
-                      <div className="cp-spend-camp-head"><b>{c.campaign}</b><small>{c.account || `Compte ${c.account_id}`}</small></div>
-                      {c.adsets.map((a) => (
-                        <div key={a.adset} className="cp-spend-set">
-                          <div className="cp-spend-set-head fst-num">
-                            <span className="cp-spend-ad-name">{a.adset}</span>
-                            <span className="cp-spend-n">{plural(a.leads, 'lead')} · {perLead(a.spend_eur, a.leads)}</span>
-                            <b className="cp-spend-eur">{eur2(a.spend_eur)}</b>
+                  <section className="cp-spend-block">
+                    <h4>Pub par pub</h4>
+                    {camps.map((c, i) => {
+                      const max = Math.max(...c.adsets.flatMap((a) => a.ads.map((x) => x.spend_eur)));
+                      return (
+                        <div key={`${c.account_id}-${c.campaign}`} className="cp-spend-camp">
+                          <div className="cp-spend-camp-head fst-num">
+                            <i style={{ background: SPEND_COLORS[i % SPEND_COLORS.length] }} />
+                            <b>{c.campaign}</b>
+                            <span>{eur2(c.spend_eur)}</span>
                           </div>
-                          <SpendAds ads={a.ads} />
+                          {c.adsets.map((a) => {
+                            const shown = a.ads.filter((x) => x.spend_eur >= SMALL_AD_EUR);
+                            const small = a.ads.filter((x) => x.spend_eur < SMALL_AD_EUR);
+                            return (
+                              <div key={a.adset} className="cp-spend-set">
+                                <div className="cp-spend-set-head fst-num">
+                                  <span>{a.adset}</span>
+                                  <span className="cp-spend-set-facts">{a.leads ? `${plural(a.leads, 'lead')} · ${cpl(a.spend_eur, a.leads)} / lead` : 'aucun lead'}</span>
+                                  <b>{eur2(a.spend_eur)}</b>
+                                </div>
+                                {shown.map((x) => <SpendAd key={x.ad} x={x} max={max} />)}
+                                {small.length > 0 && (
+                                  <div className="cp-spend-small fst-num" title={small.map((x) => x.ad).join(', ')}>
+                                    <span>{plural(small.length, 'autre pub')} à moins de 1 €</span>
+                                    <span>{eur2(small.reduce((t, x) => t + x.spend_eur, 0))}</span>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
                         </div>
-                      ))}
-                    </section>
-                  ))}
+                      );
+                    })}
+                  </section>
                   {!camps.length && <div className="cp-drawer-empty">Aucune dépense.</div>}
                 </>
               )}
