@@ -14,6 +14,7 @@ import { SIDEBAR_SECTIONS, getColors } from "./CeoDashboard.jsx";
 import Sidebar from "../components/shared/Sidebar";
 import { getVisibleSections } from "../utils/sidebarPermissions";
 import { READ_ONLY_DIRECTION_ROLES } from "../utils/readOnlyRoles";
+import SalesLayout from "../components/salesSpace/SalesLayout";
 
 const ALLOWED_ROLES = new Set(["admin", "ceo", "acquisition_director", "head_of_acquisition", ...READ_ONLY_DIRECTION_ROLES]);
 
@@ -107,7 +108,7 @@ export default function CeoAgendaView() {
       style={{
         display: "flex",
         minHeight: "100vh",
-        background: darkMode ? "#0f1117" : "#ecedf2",
+        background: darkMode ? "#13141b" : "#ffffff",
         fontFamily: "Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif",
         WebkitFontSmoothing: "antialiased",
         MozOsxFontSmoothing: "grayscale",
@@ -138,7 +139,7 @@ export default function CeoAgendaView() {
           collapsed={sideCollapsed}
           onToggle={() => setSideCollapsed((v) => !v)}
           sections={visibleSections}
-          activeTab="acquisition_agenda"
+          activeTab="sales_team"
           setActiveTab={handleSidebarTabClick}
           C={C}
           darkMode={darkMode}
@@ -146,12 +147,18 @@ export default function CeoAgendaView() {
         />
       </div>
 
-      <div style={{ flex: 1, minWidth: 0, position: 'relative', paddingTop: 16, height: '100vh', boxSizing: 'border-box', display: 'flex', flexDirection: 'column' }}>
-        {/* isolation : les z-index internes du calendrier (en-têtes 60, règle des heures 45, pastille « maintenant » 46)
-            restent dans ce bloc ; sans cela ils passent au-dessus du menu de gauche (z-index 40) quand il s'ouvre en surimpression. */}
-        <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: '20px 28px', isolation: 'isolate' }}>
-          <InternalCalendar view="director" C={C} darkMode={darkMode} />
-        </div>
+      <div style={{ flex: 1, minWidth: 0, position: 'relative', paddingTop: 16 }}>
+        <SalesLayout
+          current="acquisition_agenda"
+          title="Agenda des RDV"
+          darkMode={darkMode}
+        >
+          {/* .sx-calendar : isolation, pour que les z-index internes du calendrier (en-têtes 60, règle des heures 45, pastille « maintenant » 46)
+              restent dans ce bloc ; sans cela ils passent au-dessus du menu de gauche (z-index 40) quand il s'ouvre en surimpression. */}
+          <div className="sx-calendar">
+            <InternalCalendar view="director" C={C} darkMode={darkMode} fill={false} />
+          </div>
+        </SalesLayout>
       </div>
     </div>
   );

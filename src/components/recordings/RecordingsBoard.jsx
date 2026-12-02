@@ -1,7 +1,8 @@
 import { memo, useDeferredValue, useMemo, useState } from 'react';
-import { ArrowUpRight, ChartNoAxesCombined, FileText, FolderOpen, LoaderCircle, Phone, RefreshCw, Search, Share2, Star, TriangleAlert, Users, Video } from 'lucide-react';
+import { ArrowUpRight, ChartNoAxesCombined, FileText, FolderOpen, LayoutGrid, LoaderCircle, Phone, RefreshCw, Share2, Star, TriangleAlert, Users, Video } from 'lucide-react';
 import { callsOf, fmtN, groupTeams, salesName, sharedCount, teamOf, totalsOf } from './recordingsData';
-import { Avatar, Empty, Failed, Skeleton } from './parts';
+import { Avatar, Skeleton } from './parts';
+import { Chip, Failed, SearchField, StateBox, StatStrip } from '../salesSpace/parts';
 
 // L'onglet « Équipes » : le bilan des enregistrements, la recherche, puis une feuille par équipe avec une carte par sales (4 compteurs cliquables + partagés).
 // Chaque compteur ouvre la fiche du sales sur l'onglet correspondant ; le nom ouvre la fiche (Analyses s'il y en a, sinon Notes & transcriptions, comme avant).
@@ -11,16 +12,6 @@ function Value({ value, pending }) {
   if (value == null && pending) return <i className="rc-skel rc-skel-n" role="status" aria-label="Chargement" />;
   return fmtN(value);
 }
-
-const Figure = ({ icon, tone, label, value, pending }) => {
-  const Glyph = icon;
-  return (
-    <div className="rc-fig">
-      <span className="rc-fig-label"><span className={`rc-chip is-${tone}`} aria-hidden="true"><Glyph size={15} strokeWidth={2} /></span>{label}</span>
-      <span className="rc-fig-value"><Value value={value} pending={pending} /></span>
-    </div>
-  );
-};
 
 const COUNTERS = [
   { key: 'calls', icon: Phone, tone: 'green', label: 'Appels' },
@@ -55,7 +46,7 @@ const Person = memo(function Person({ s, avatar, captain, calls, videosLoading, 
           const { value, pending } = values[key];
           return (
             <button type="button" key={key} className={`rc-count${value === 0 ? ' is-zero' : ''}`} onClick={() => onSelect(s.email, key)}>
-              <span className={`rc-chip is-${tone}`} aria-hidden="true"><Glyph size={14} strokeWidth={2} /></span>
+              <Chip icon={Glyph} tone={tone} size={14} />
               <span className="rc-count-t"><b><Value value={value} pending={pending} /></b><span>{label}<i className="rc-sr"> de {name}</i></span></span>
             </button>
           );
@@ -79,10 +70,10 @@ const Team = memo(function Team({ group, avatars, calls, videosLoading, onSelect
   const titleId = `rc-team-${group.key.replace(/\W+/g, '-')}`;
   const n = group.members.length;
   return (
-    <section className={`rc-card${group.tone ? ` rc-tone-${group.tone}` : ''}`} aria-labelledby={titleId}>
-      <header className="rc-card-head">
-        <h2 id={titleId}>{group.label}</h2>
-        <span className="rc-card-meta">{fmtN(n)} sales</span>
+    <section className={`sx-card has-tape rc-team${group.tone ? ` rc-tone-${group.tone}` : ''}`} aria-labelledby={titleId}>
+      <header className="sx-card-head">
+        <h2 id={titleId} className="sx-card-title">{group.label}</h2>
+        <span className="sx-card-meta">{fmtN(n)} sales</span>
       </header>
       <ul className="rc-people">
         {group.members.map((s) => (
@@ -98,7 +89,7 @@ export default function RecordingsBoard({ data, loading, videosLoading, error, o
   const [team, setTeam] = useState('');
   const query = useDeferredValue(search);
   const sales = data?.sales;
-  const { teams, groups } = useMemo(() => groupTeams(sales, { query, team, captains }), [sales, query, team, captains]);
+  const { teams, tones, groups } = useMemo(() => groupTeams(sales, { query, team, captains }), [sales, query, team, captains]);
   const counts = useMemo(() => {
     const m = {};
     for (const s of sales || []) { const k = teamOf(s); m[k] = (m[k] || 0) + 1; }
@@ -116,7 +107,7 @@ export default function RecordingsBoard({ data, loading, videosLoading, error, o
   if (!data && loading) body = <Skeleton />;
   else if (!groups.length && !error) {
     body = (
-      <Empty><FolderOpen size={22} aria-hidden="true" /><span>{(sales || []).length ? 'Aucun sales ne correspond à cette recherche.' : 'Aucun sales à afficher pour le moment.'}</span></Empty>
+      <StateBox><FolderOpen size={22} aria-hidden="true" /><span>{(sales || []).length ? 'Aucun sales ne correspond à cette recherche.' : 'Aucun sales à afficher pour le moment.'}</span></StateBox>
     );
   } else {
     body = (
@@ -128,42 +119,41 @@ export default function RecordingsBoard({ data, loading, videosLoading, error, o
 
   return (
     <>
-      <section className="rc-summary" aria-label="Bilan des enregistrements">
-        <Figure icon={Users} tone="blue" label="Sales actifs" value={t.sales} pending={loading && !data} />
-        <Figure icon={Phone} tone="green" label="Appels ce mois-ci" value={t.calls} pending={!!calls?.loading} />
-        <Figure icon={ChartNoAxesCombined} tone="amber" label="Analyses" value={t.scored} pending={loading && !data} />
-        <Figure icon={Video} tone="peach" label="Vidéos" value={t.videos} pending={pendingFiles} />
-        <Figure icon={FileText} tone="terra" label="Notes & transcriptions" value={t.docs} pending={pendingFiles} />
-      </section>
+      <StatStrip label="Bilan des enregistrements" items={[
+        { icon: Users, tone: 'blue', label: 'Sales actifs', value: <Value value={t.sales} pending={loading && !data} /> },
+        { icon: Phone, tone: 'green', label: 'Appels ce mois-ci', value: <Value value={t.calls} pending={!!calls?.loading} /> },
+        { icon: ChartNoAxesCombined, tone: 'amber', label: 'Analyses', value: <Value value={t.scored} pending={loading && !data} /> },
+        { icon: Video, tone: 'peach', label: 'Vidéos', value: <Value value={t.videos} pending={pendingFiles} /> },
+        { icon: FileText, tone: 'terra', label: 'Notes & transcriptions', value: <Value value={t.docs} pending={pendingFiles} /> },
+      ]} />
 
-      <div className="rc-bar">
-        <label className="rc-search">
-          <Search size={16} aria-hidden="true" />
-          <input aria-label="Rechercher un sales" placeholder="Rechercher un sales…" value={search} onChange={(e) => setSearch(e.target.value)} />
-        </label>
+      <div className="sx-toolbar">
+        <SearchField value={search} onChange={setSearch} placeholder="Rechercher un sales…" label="Rechercher un sales" />
+        <button type="button" className="sx-btn rc-refresh" disabled={busy} onClick={() => onRefresh?.()}>
+          {busy ? <LoaderCircle size={16} className="sx-spin" aria-hidden="true" /> : <RefreshCw size={16} aria-hidden="true" />}
+          {busy ? 'Actualisation…' : 'Actualiser'}
+        </button>
         {teams.length > 1 && (
-          <div className="rc-pills" role="group" aria-label="Filtrer par équipe">
-            <button type="button" className="rc-pill" aria-pressed={!team} onClick={() => setTeam('')}>Toutes les équipes</button>
+          <div className="sx-pills" role="group" aria-label="Filtrer par équipe">
+            <button type="button" className="sx-pill" aria-pressed={!team} onClick={() => setTeam('')}>
+              <LayoutGrid size={15} strokeWidth={2} aria-hidden="true" />Toutes les équipes<small>{fmtN((sales || []).length)}</small>
+            </button>
             {teams.map((name) => (
-              <button type="button" key={name} className="rc-pill" aria-pressed={team === name} onClick={() => setTeam(team === name ? '' : name)}>
-                {name}<small>{counts[name] || 0}</small>
+              <button type="button" key={name} className={`sx-pill${tones[name] ? ` rc-tone-${tones[name]}` : ''}`} aria-pressed={team === name} onClick={() => setTeam(team === name ? '' : name)}>
+                <i className="sx-pill-dot" aria-hidden="true" />{name}<small>{fmtN(counts[name] || 0)}</small>
               </button>
             ))}
           </div>
         )}
-        <button type="button" className="rc-refresh" disabled={busy} onClick={() => onRefresh?.()}>
-          {busy ? <LoaderCircle size={16} className="rc-spin" aria-hidden="true" /> : <RefreshCw size={16} aria-hidden="true" />}
-          {busy ? 'Actualisation…' : 'Actualiser'}
-        </button>
       </div>
 
       {showError && (data
         // Des données sont là (liste légère ou fichiers déjà connus) : simple avertissement, avec la vraie phrase de la page.
         ? (
-          <div className="rc-state is-warn" role="alert">
+          <div className="sx-state is-warn" role="alert">
             <TriangleAlert size={16} aria-hidden="true" />
             <span>{/^(Les fichiers|L[’']actualisation)/.test(error) ? error : 'Les enregistrements n’ont pas pu être actualisés.'}{data.light ? '' : ' Les fichiers déjà connus restent affichés.'}</span>
-            <button type="button" className="rc-retry" onClick={() => onRefresh?.()}>Réessayer</button>
+            <button type="button" className="sx-btn is-sm" onClick={() => onRefresh?.()}>Réessayer</button>
           </div>
         )
         : <Failed onRetry={() => onRefresh?.()}>Les enregistrements n’ont pas pu être chargés.</Failed>)}

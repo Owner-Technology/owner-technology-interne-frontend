@@ -53,7 +53,9 @@ export function groupTeams(sales, { query = '', team = '', captains = null } = {
     if (!seen.has(t)) { seen.add(t); order.push(t); }
   }
   order.sort((a, b) => (a === NO_TEAM) - (b === NO_TEAM));
-  const groups = order.map((label, i) => ({ key: label, label, tone: label === NO_TEAM ? null : TONES[i % TONES.length], members: [], captains: new Set() }));
+  // La couleur d'une équipe dépend de son rang parmi TOUTES les équipes (jamais de la recherche) : sa pastille de filtre et sa feuille gardent la même.
+  const tones = Object.fromEntries(order.map((label, i) => [label, label === NO_TEAM ? null : TONES[i % TONES.length]]));
+  const groups = order.map((label) => ({ key: label, label, tone: tones[label], members: [], captains: new Set() }));
   const byLabel = new Map(groups.map((g) => [g.label, g]));
   for (const s of sales || []) {
     if (team && teamOf(s) !== team) continue;
@@ -63,7 +65,7 @@ export function groupTeams(sales, { query = '', team = '', captains = null } = {
     if (isCaptain(s, captains)) g.captains.add(s.email);
   }
   for (const g of groups) if (g.captains.size) g.members.sort((a, b) => g.captains.has(b.email) - g.captains.has(a.email));
-  return { teams: order, groups: groups.filter((g) => g.members.length > 0) };
+  return { teams: order, tones, groups: groups.filter((g) => g.members.length > 0) };
 }
 
 export const sharedCount = (s) => s?.nb_shared ?? (Array.isArray(s?.recordings) ? s.recordings.filter((r) => r.shared).length : 0);

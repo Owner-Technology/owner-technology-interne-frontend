@@ -6,11 +6,13 @@ import {
   absentees, countPeople, fmtDay, groupSales, initialsOf, legibleOnWhite, listSetters, MODE_LABELS, salesSheetPath, setterSheetPath, withSales,
 } from './equipeData';
 import useEquipeData, { prefetchEquipe } from './useEquipeData';
+import SalesLayout from '../salesSpace/SalesLayout';
+import { Failed, Seg, SearchField, StateBox, StatStrip } from '../salesSpace/parts';
 import './equipe.css';
 
 // ÉQUIPE : qui est dans l'équipe commerciale, ce qu'elle fait ce mois-ci, et un clic pour ouvrir un compte en lecture seule (mode « ghost »).
 // Page /ceo/sales-team et onglet « Équipe Sales » du /ceo : c'est le même composant. Base visuelle des statistiques de Tracking Finance (fond grège chaud, cartes
-// blanches fines, étiquettes pastel), avec une touche « carnet » : un bilan en haut, washi tape sur les cartes d'équipe, avatars en autocollants, onglets pastel.
+// blanches fines, étiquettes pastel) ; le cadre (navigation, titre, bilan, cartes, recherche) est celui, commun, de l'espace Sales : components/salesSpace/.
 //   · Sales    : une carte par équipe (capitaine en tête, « Sans équipe » en dernier) ; chaque personne = photo, nom, capitaine / rôle / absence, ventes du mois en jauge ;
 //   · Setters  : à plat, en tableau (il n'y a plus d'équipes côté setters) : sales suivis, arrivée des leads, RDV posés / honorés / ventes du mois.
 // Les chiffres viennent des routes existantes (classements du Suivi des ventes) ; inconnu = « — », jamais 0 inventé. Lecture seule.
@@ -63,10 +65,10 @@ const Team = memo(function Team({ group, max }) {
   const titleId = `eq-team-${group.key}`;
   const n = group.members.length;
   return (
-    <section className={`eq-card${group.neutral ? ' is-none' : ''}`} style={style} aria-labelledby={titleId}>
-      <header className="eq-card-head">
-        <h2 id={titleId}>{group.label}</h2>
-        <span className="eq-card-meta">{plural(n, 'personne', 'personnes')}{group.sales != null ? ` · ${plural(group.sales, 'vente', 'ventes')}` : ''}</span>
+    <section className={`sx-card has-tape eq-team${group.neutral ? ' is-none' : ''}`} style={style} aria-labelledby={titleId}>
+      <header className="sx-card-head">
+        <h2 id={titleId} className="sx-card-title">{group.label}</h2>
+        <span className="sx-card-meta">{plural(n, 'personne', 'personnes')}{group.sales != null ? ` · ${plural(group.sales, 'vente', 'ventes')}` : ''}</span>
       </header>
       <ul className="eq-people">
         {group.members.map((m) => <li key={m.key}><Person m={m} max={max} /></li>)}
@@ -116,41 +118,27 @@ const SetterRow = memo(function SetterRow({ s }) {
 // ── États ───────────────────────────────────────────────────────────────────────────────────────────────────
 function Skeleton({ flat }) {
   return (
-    <div className={flat ? 'eq-card' : 'eq-teams'} role="status" aria-label="Chargement">
+    <div className={flat ? 'sx-card has-tape' : 'eq-teams'} role="status" aria-label="Chargement">
       {flat
-        ? Array.from({ length: 6 }, (_, i) => <i className="eq-skel eq-skel-row" key={i} />)
+        ? Array.from({ length: 6 }, (_, i) => <i className="sx-skel eq-skel-row" key={i} />)
         : [0, 1].map((p) => (
-          <div className="eq-card" key={p}>
-            <i className="eq-skel eq-skel-title" />
-            <div className="eq-people">{Array.from({ length: 4 }, (_, i) => <i className="eq-skel eq-skel-person" key={i} />)}</div>
+          <div className="sx-card has-tape" key={p}>
+            <i className="sx-skel eq-skel-title" />
+            <div className="eq-people">{Array.from({ length: 4 }, (_, i) => <i className="sx-skel eq-skel-person" key={i} />)}</div>
           </div>
         ))}
     </div>
   );
 }
 
-const Empty = ({ children }) => <div className="eq-state">{children}</div>;
-const Failed = ({ onRetry }) => (
-  <div className="eq-state" role="alert">
-    <span>Données indisponibles</span>
-    <button type="button" className="eq-retry" onClick={onRetry}>Réessayer</button>
-  </div>
-);
+const Empty = ({ children }) => <StateBox>{children}</StateBox>;
 
-// Le bilan : une feuille, quelques chiffres séparés par un trait pointillé, chacun avec sa pastille d'icône.
-const Figure = ({ icon, tone, label, value, note }) => {
-  const Glyph = icon;
-  return (
-    <div className="eq-fig">
-      <span className="eq-fig-label"><span className={`eq-chip is-${tone}`} aria-hidden="true"><Glyph size={15} strokeWidth={2} /></span>{label}</span>
-      <span className="eq-fig-value">{value}</span>
-      {note ? <span className="eq-fig-note">{note}</span> : null}
-    </div>
-  );
-};
+// Recherche sans casse ni accents.
+const norm = (v) => String(v || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 
 // `view` : « sales » ou « setters » ; `onView` le change ; `inline` : intégré à un écran qui a déjà ses marges et son fond (onglet du /ceo).
 export default function EquipePage({ darkMode = false, view, onView, inline = false }) {
+  const [search, setSearch] = useState('');
   const sales = useEquipeData('sales', true);
   const perf = useEquipeData('perf', view === 'sales');
   const setters = useEquipeData('setters', view === 'setters');
@@ -169,6 +157,7 @@ export default function EquipePage({ darkMode = false, view, onView, inline = fa
   const current = onSales ? sales : setters;
   const ready = onSales ? !!filled : !!setterRows && !sales.loading;
   const warm = () => prefetchEquipe(onSales ? 'setters' : 'sales');
+  const query = norm(search);
 
   // Chiffres du haut de page.
   let facts;
@@ -176,53 +165,63 @@ export default function EquipePage({ darkMode = false, view, onView, inline = fa
     const away = base ? absentees(base) : null;
     const teamCount = base ? base.filter((g) => !g.neutral).length : 0;
     facts = [
-      [Users, 'blue', 'Commerciaux', base ? num(countPeople(base)) : '—', teamCount > 0 ? plural(teamCount, 'équipe', 'équipes') : null],
-      [TrendingUp, 'green', 'Ventes du mois', salesIndex?.totals ? num(salesIndex.totals.sales) : '—', salesIndex?.totals ? fmtEuro(salesIndex.totals.revenue) : null],
-      [CalendarX2, 'amber', 'Absents aujourd’hui', away ? num(away.length) : '—', away && away.length > 0 ? away.slice(0, 3).map((m) => m.name.split(' ')[0]).join(', ') + (away.length > 3 ? '…' : '') : null],
+      { icon: Users, tone: 'blue', label: 'Commerciaux', value: base ? num(countPeople(base)) : '—', note: teamCount > 0 ? plural(teamCount, 'équipe', 'équipes') : null },
+      { icon: TrendingUp, tone: 'green', label: 'Ventes du mois', value: salesIndex?.totals ? num(salesIndex.totals.sales) : '—', note: salesIndex?.totals ? fmtEuro(salesIndex.totals.revenue) : null },
+      { icon: CalendarX2, tone: 'amber', label: 'Absents aujourd’hui', value: away ? num(away.length) : '—', note: away && away.length > 0 ? away.slice(0, 3).map((m) => m.name.split(' ')[0]).join(', ') + (away.length > 3 ? '…' : '') : null },
     ];
   } else {
     const t = setterPerf.data?.index?.totals;
     facts = [
-      [Headset, 'blue', 'Setters', setterRows ? num(setterRows.length) : '—', null],
-      [CalendarPlus, 'amber', 'RDV posés du mois', t ? num(t.rdv) : '—', null],
-      [CheckCheck, 'green', 'RDV honorés', t ? num(t.qualified) : '—', null],
-      [TrendingUp, 'peach', 'Ventes', t ? num(t.sales) : '—', null],
+      { icon: Headset, tone: 'blue', label: 'Setters', value: setterRows ? num(setterRows.length) : '—' },
+      { icon: CalendarPlus, tone: 'amber', label: 'RDV posés du mois', value: t ? num(t.rdv) : '—' },
+      { icon: CheckCheck, tone: 'green', label: 'RDV honorés', value: t ? num(t.qualified) : '—' },
+      { icon: TrendingUp, tone: 'peach', label: 'Ventes', value: t ? num(t.sales) : '—' },
     ];
   }
 
+  // Recherche : un nom (ou le nom d'une équipe, qui garde alors tous ses membres).
+  const shownGroups = useMemo(() => {
+    if (!filled || !query) return filled ? filled.groups : null;
+    return filled.groups
+      .map((g) => (norm(g.label).includes(query) ? g : { ...g, members: g.members.filter((m) => norm(m.name).includes(query)) }))
+      .filter((g) => g.members.length > 0);
+  }, [filled, query]);
+  const shownSetters = useMemo(() => (setterRows && query ? setterRows.filter((s) => norm(s.name).includes(query)) : setterRows), [setterRows, query]);
+
   let body;
-  if (current.error) body = <Failed onRetry={current.reload} />;
+  if (current.error) body = <Failed onRetry={current.reload}>Données indisponibles</Failed>;
   else if (!ready) body = <Skeleton flat={!onSales} />;
   else if (onSales) {
-    body = filled.groups.length === 0
-      ? <Empty>Aucun commercial trouvé.</Empty>
-      : <div className="eq-teams">{filled.groups.map((g) => <Team key={g.key} group={g} max={filled.max} />)}</div>;
+    body = shownGroups.length === 0
+      ? <Empty>{query ? 'Aucun commercial ne correspond à cette recherche.' : 'Aucun commercial trouvé.'}</Empty>
+      : <div className="eq-teams">{shownGroups.map((g) => <Team key={g.key} group={g} max={filled.max} />)}</div>;
   } else {
-    body = setterRows.length === 0
-      ? <Empty>Aucun setter trouvé.</Empty>
+    body = shownSetters.length === 0
+      ? <Empty>{query ? 'Aucun setter ne correspond à cette recherche.' : 'Aucun setter trouvé.'}</Empty>
       : (
-        <section className="eq-card eq-table" aria-label="Setters">
+        <section className="sx-card has-tape eq-table" aria-label="Setters">
           <div className="eq-thead" aria-hidden="true"><span>Setter</span><span>Sales suivis</span><span>Arrivée des leads</span><span>RDV posés</span><span>RDV honorés</span><span>Ventes</span></div>
-          {setterRows.map((s) => <SetterRow key={s.key} s={s} />)}
+          {shownSetters.map((s) => <SetterRow key={s.key} s={s} />)}
         </section>
       );
   }
 
+  const views = [{ id: 'sales', label: 'Sales', icon: Users }, { id: 'setters', label: 'Setters', icon: Headset }];
   return (
-    <div className={`eq-page${inline ? ' is-inline' : ''}`}>
+    <SalesLayout
+      current="sales_team"
+      title="Équipe Sales / Setters"
+      actions={<Seg options={views} value={view} onChange={onView} label="Vue de l'équipe" onWarm={warm} />}
+      darkMode={darkMode}
+      inline={inline}
+    >
       <div className={`eq-root${darkMode ? ' is-dark' : ''}`}>
-        <header className="eq-head">
-          <h1><span>Équipe</span></h1>
-          <div className="eq-tabs" role="group" aria-label="Vue de l'équipe" onPointerEnter={warm} onFocus={warm} onTouchStart={warm}>
-            <button type="button" className="eq-tab is-blue" aria-pressed={onSales} onClick={() => onView('sales')}><Users size={15} strokeWidth={2} aria-hidden="true" />Sales</button>
-            <button type="button" className="eq-tab is-green" aria-pressed={!onSales} onClick={() => onView('setters')}><Headset size={15} strokeWidth={2} aria-hidden="true" />Setters</button>
-          </div>
-        </header>
-        <section className="eq-summary" aria-label="Bilan du mois">
-          {facts.map(([icon, tone, label, value, note]) => <Figure key={label} icon={icon} tone={tone} label={label} value={value} note={note} />)}
-        </section>
+        <StatStrip items={facts} label="Bilan du mois" />
+        <div className="sx-toolbar">
+          <SearchField value={search} onChange={setSearch} placeholder={onSales ? 'Rechercher un commercial…' : 'Rechercher un setter…'} label="Rechercher dans l'équipe" />
+        </div>
         <div aria-busy={!ready && !current.error}>{body}</div>
       </div>
-    </div>
+    </SalesLayout>
   );
 }

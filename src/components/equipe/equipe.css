@@ -1,82 +1,12 @@
-@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap');
+/* ÉQUIPE SALES / SETTERS (/ceo/sales-team et onglet « Équipe Sales » du /ceo). Le cadre (navigation, titre, onglets, bilan chiffré, feuilles d'équipe, recherche, états,
+   jetons de couleur clair / sombre) vient de components/salesSpace/ (famille `sx-`) ; ce fichier ne garde que ce qui est propre à la page : les cartes de personnes (bandeau teinté,
+   avatar en autocollant), le tableau des setters et leurs étiquettes. Préfixe `eq-`, aucun sélecteur global. La couleur d'une équipe arrive en variable (--t = la couleur, --tl = la
+   même assombrie si besoin pour rester lisible en texte). */
 
-/* ÉQUIPE (/ceo/sales-team et onglet « Équipe Sales » du /ceo). Base : les statistiques de Tracking Finance (TrackingSheetFinance/statistics/statistics.css) :
-   fond grège chaud, cartes blanches fines, texte presque noir en graisse moyenne, gris chaud pour le secondaire, étiquettes pastel à liseré. Touche « carnet »
-   (maquettes de référence) : washi tape sur les cartes d'équipe, avatars en autocollants, onglets pastel, titre au
-   marqueur ; police Geist, comme la Performance Sales. Tout est préfixé `eq-`, aucun sélecteur global. La couleur d'une équipe arrive en variable (--t = la couleur, --tl = la même assombrie si besoin
-   pour rester lisible en texte) ; le mode sombre (`.eq-root.is-dark`) redéfinit les jetons. */
+.eq-root { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
 
-.eq-page { max-width: 1380px; margin: 0 auto; padding: 24px 32px 56px; }
-.eq-page.is-inline { max-width: none; padding: 24px 0 28px; }
-
-.eq-root {
-  --ink: #1c1b19; --ink-2: #55514b; --muted: #67625b; --faint: #c9c4bc; --line: #e8e4de; --line-soft: #f1eee9;
-  --bg: #f4f2ef; --card: #ffffff; --hover: #f4f2ee; --track: #ebe8e3; --charcoal: #2b2927; --marker: #fbf1b0;
-  --amber-bg: #fbf1c2; --amber-fg: #6e5104; --amber-bd: #f0e09a;
-  --green-bg: #e2f6ea; --green-fg: #0a6d43; --green-bd: #c3ebd3;
-  --blue-bg: #e4f0fd; --blue-fg: #175fb5; --blue-bd: #c9e0fa;
-  --peach-bg: #fde9da; --peach-fg: #a8420a; --peach-bd: #f8d4ba;
-  --sans: 'Geist', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
-  --ease: cubic-bezier(.22, 1, .36, 1);
-  font-family: var(--sans); color: var(--ink);
-  display: flex; flex-direction: column; gap: 22px; padding: 26px 30px 34px; border-radius: 24px;
-  background-color: var(--bg);
-}
-.eq-root.is-dark {
-  --ink: #ece9e4; --ink-2: #bdb8b0; --muted: #a29c94; --faint: #5a5650; --line: #34312d; --line-soft: #2c2a27;
-  --bg: #1d1c1a; --card: #262421; --hover: #2e2c29; --track: #2e2c29; --charcoal: #ece9e4; --marker: #5a4a1e;
-  --amber-bg: #3a2f14; --amber-fg: #f5c56b; --amber-bd: #5a4a1e;
-  --green-bg: #1d3328; --green-fg: #7fd1a3; --green-bd: #2c4d3b;
-  --blue-bg: #1f2d44; --blue-fg: #8db8f2; --blue-bd: #2e4466;
-  --peach-bg: #3a2418; --peach-fg: #fdba8c; --peach-bd: #5a3a28;
-}
-/* Dans le /ceo, l'écran a déjà son fond et ses marges : la page s'y pose sans panneau. */
-.is-inline .eq-root { padding: 0; background: transparent; border-radius: 0; }
-.eq-root *, .eq-root *::before, .eq-root *::after { box-sizing: border-box; }
-.eq-root :where(button) { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
-.eq-root a { color: inherit; text-decoration: none; }
-.eq-root button:focus-visible, .eq-root a:focus-visible { outline: 2px solid var(--charcoal); outline-offset: 2px; }
-
-/* ── En-tête : le titre au marqueur et les onglets pastel ────────────────────────────────────────────── */
-.eq-head { display: flex; align-items: center; justify-content: space-between; gap: 14px 20px; flex-wrap: wrap; }
-.eq-head h1 { margin: 0; font-size: 38px; font-weight: 600; letter-spacing: -.02em; line-height: 1.1; }
-.eq-head h1 span { padding: 0 8px; margin-left: -8px; background: linear-gradient(transparent 56%, var(--marker) 56%, var(--marker) 90%, transparent 90%); }
-.eq-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
-.eq-tab { --tb: var(--blue-bg); --tf: var(--blue-fg); --td: var(--blue-bd); display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 18px 0 14px; border-radius: 999px;
-  background: var(--tb); color: var(--tf); border: 1px solid var(--td); font-size: 13.5px; font-weight: 500; white-space: nowrap; transition: transform .25s var(--ease), box-shadow .25s var(--ease); }
-.eq-tab.is-green { --tb: var(--green-bg); --tf: var(--green-fg); --td: var(--green-bd); }
-.eq-tab:hover { transform: translateY(-1px); }
-.eq-tab[aria-pressed="true"] { font-weight: 600; transform: translateY(-1px); box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--td), 0 8px 14px -8px rgba(50, 40, 30, .4); }
-
-/* ── Bilan : une feuille, des chiffres séparés par un trait pointillé ───────────────────────────────── */
-.eq-summary { display: flex; flex-wrap: wrap; background: var(--card); border: 1px solid #ece9e4; border-radius: 20px; padding: 18px 8px 16px;
-  box-shadow: 0 1px 2px rgba(50, 40, 30, .04), 0 12px 30px -22px rgba(50, 40, 30, .22); }
-.eq-root.is-dark .eq-summary { border-color: var(--line); box-shadow: none; }
-.eq-fig { flex: 1 1 190px; min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 2px 24px; border-left: 1px dashed var(--line); }
-.eq-fig:first-child { border-left: 0; }
-.eq-fig-label { display: flex; align-items: center; gap: 9px; font-size: 13.5px; color: var(--ink-2); white-space: nowrap; }
-.eq-chip { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; flex: none; background: var(--blue-bg); color: var(--blue-fg); box-shadow: inset 0 0 0 1px var(--blue-bd); }
-.eq-chip.is-green { background: var(--green-bg); color: var(--green-fg); box-shadow: inset 0 0 0 1px var(--green-bd); }
-.eq-chip.is-amber { background: var(--amber-bg); color: var(--amber-fg); box-shadow: inset 0 0 0 1px var(--amber-bd); }
-.eq-chip.is-peach { background: var(--peach-bg); color: var(--peach-fg); box-shadow: inset 0 0 0 1px var(--peach-bd); }
-.eq-fig-value { font-size: 40px; font-weight: 600; line-height: 1.05; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.eq-fig-note { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-/* ── Cartes : une équipe = une feuille avec son washi tape ───────────────────────────────────────────── */
 .eq-teams { display: flex; flex-direction: column; gap: 26px; }
-.eq-card { --t: var(--faint); --tl: var(--ink-2); position: relative; margin-top: 4px; background: var(--card); border: 1px solid #ece9e4; border-radius: 20px; padding: 24px 22px 22px; min-width: 0;
-  box-shadow: 0 1px 2px rgba(50, 40, 30, .04), 0 12px 30px -22px rgba(50, 40, 30, .22); }
-.eq-root.is-dark .eq-card { border-color: var(--line); box-shadow: none; --tl: var(--ink-2); }
-.eq-card::before { content: ''; position: absolute; top: -11px; left: 28px; width: 96px; height: 22px; background-color: #e8e4de; opacity: .92; transform: rotate(-2deg);
-  background-image: repeating-linear-gradient(90deg, rgba(255, 255, 255, .38) 0 6px, transparent 6px 12px); box-shadow: 0 1px 2px rgba(50, 40, 30, .14); }
-@supports (background: color-mix(in srgb, red 10%, white)) {
-  .eq-card::before { background-color: color-mix(in srgb, var(--t) 42%, #ffffff); }
-  .eq-root.is-dark .eq-card::before { background-color: color-mix(in srgb, var(--t) 55%, #1d1c1a); }
-  .eq-table::before, .eq-root.is-dark .eq-table::before { background-color: #7a3e12; }
-}
-.eq-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px dashed var(--line); }
-.eq-card-head h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.01em; line-height: 1.15; }
-.eq-card-meta { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.eq-team { --tape: 42%; }
 
 /* Une personne : une petite carte de galerie, avatar en autocollant sur un bandeau teinté. */
 .eq-people { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 188px), 1fr)); gap: 16px 14px; }
@@ -108,13 +38,13 @@ a.eq-person:hover .eq-open, a.eq-person:focus-visible .eq-open, .eq-srow:hover .
 img.eq-ava { display: block; }
 .eq-ava.is-sm { width: 26px; height: 26px; font-size: 9px; letter-spacing: 0; box-shadow: 0 0 0 2px var(--card); }
 .eq-ava.is-more { background: var(--track); color: var(--ink-2); }
-.eq-root:not(.is-dark) .eq-ava:not(img) { background: #eeebe5; }
+.sx-root:not(.is-dark) .eq-ava:not(img) { background: #eeebe5; }
 
 /* Étiquettes : pastel, liseré de la même teinte, coins peu arrondis. */
 .eq-tags { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }
 .eq-tag { --t-bg: #f1eee9; --t-fg: #4a4540; --t-bd: #e3ded6; display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 7px; font-size: 12px; font-weight: 450; white-space: nowrap;
   background: var(--t-bg); color: var(--t-fg); border: 1px solid var(--t-bd); }
-.eq-root.is-dark .eq-tag { --t-bg: #2e2c29; --t-fg: #cfc9c0; --t-bd: #3d3a36; }
+.sx-root.is-dark .eq-tag { --t-bg: #2e2c29; --t-fg: #cfc9c0; --t-bd: #3d3a36; }
 .eq-tag.is-amber { --t-bg: var(--amber-bg); --t-fg: var(--amber-fg); --t-bd: var(--amber-bd); }
 .eq-tag.is-imm { --t-bg: var(--green-bg); --t-fg: var(--green-fg); --t-bd: var(--green-bd); }
 .eq-tag.is-man { --t-bg: var(--blue-bg); --t-fg: var(--blue-fg); --t-bd: var(--blue-bd); }
@@ -122,13 +52,16 @@ img.eq-ava { display: block; }
 .eq-tag.is-team { --t-fg: var(--tl); }
 @supports (background: color-mix(in srgb, red 10%, white)) {
   .eq-tag.is-team { --t-bg: color-mix(in srgb, var(--t) 12%, var(--card)); --t-bd: color-mix(in srgb, var(--t) 28%, var(--card)); }
-  .eq-root.is-dark .eq-tag.is-team { --t-fg: color-mix(in srgb, var(--t) 45%, #ffffff); }
+  .sx-root.is-dark .eq-tag.is-team { --t-fg: color-mix(in srgb, var(--t) 45%, #ffffff); }
 }
 
 /* ── Setters : un tableau, à plat ────────────────────────────────────────────────────────────────────── */
-.eq-table { padding: 28px 14px 12px; }
+.sx-card.eq-table { padding: 28px 14px 12px; }
 /* Le scotch du tableau des setters : marron #7A3E12 (demande de l'utilisateur). */
-.eq-table::before { background-color: #7a3e12; opacity: 1; background-image: repeating-linear-gradient(90deg, rgba(255, 255, 255, .14) 0 6px, transparent 6px 12px); }
+.sx-card.has-tape.eq-table::before { background-color: #7a3e12; opacity: 1; background-image: repeating-linear-gradient(90deg, rgba(255, 255, 255, .14) 0 6px, transparent 6px 12px); }
+@supports (background: color-mix(in srgb, red 10%, white)) {
+  .sx-card.has-tape.eq-table::before, .sx-root.is-dark .sx-card.has-tape.eq-table::before { background-color: #7a3e12; }
+}
 .eq-thead, .eq-srow { display: grid; grid-template-columns: minmax(200px, 1.3fr) minmax(170px, 1fr) minmax(190px, 1.2fr) repeat(3, 84px); gap: 0 16px; align-items: center; }
 .eq-thead { padding: 6px 10px 10px; font-size: 12.5px; color: var(--muted); border-bottom: 1px dashed var(--line); }
 .eq-thead span:nth-child(n + 4) { text-align: right; }
@@ -152,21 +85,14 @@ img.eq-ava { display: block; }
 .eq-stack-n { margin-left: 10px; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .eq-nil { color: var(--muted); }
 
-/* ── États : chargement, vide, erreur ────────────────────────────────────────────────────────────────── */
-.eq-skel { display: block; border-radius: 12px; background: linear-gradient(100deg, var(--line-soft) 30%, var(--card) 50%, var(--line-soft) 70%); background-size: 240% 100%; animation: eqShimmer 1.3s linear infinite; }
+/* ── Chargement ──────────────────────────────────────────────────────────────────────────────────────── */
 .eq-skel-title { width: 180px; height: 26px; margin: 0 0 16px; }
 .eq-skel-person { height: 124px; }
 .eq-skel-row { height: 46px; margin: 8px 0; }
-.eq-state { display: flex; align-items: center; justify-content: center; gap: 12px 16px; flex-wrap: wrap; min-height: 160px; padding: 24px; border: 1px dashed var(--faint); border-radius: 18px;
-  color: var(--muted); font-size: 14px; text-align: center; background: var(--card); }
-.eq-retry { padding: 7px 15px; border: 1px solid var(--line); border-radius: 11px; background: var(--card); color: var(--ink); font-size: 13px; font-weight: 500; transition: border-color .15s, background .15s; }
-.eq-retry:hover { background: var(--hover); border-color: var(--faint); }
 
-@keyframes eqShimmer { from { background-position: 120% 0; } to { background-position: -120% 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .eq-skel { animation: none; }
-  .eq-tab, .eq-person, .eq-srow, .eq-open, .eq-sticker .eq-ava { transition: none; }
-  a.eq-person:hover, a.eq-person:focus-visible, a.eq-person:hover .eq-sticker .eq-ava, .eq-tab:hover, .eq-tab[aria-pressed="true"] { transform: none; }
+  .eq-person, .eq-srow, .eq-open, .eq-sticker .eq-ava { transition: none; }
+  a.eq-person:hover, a.eq-person:focus-visible, a.eq-person:hover .eq-sticker .eq-ava { transform: none; }
 }
 
 @media (max-width: 900px) {
@@ -179,15 +105,6 @@ img.eq-ava { display: block; }
   .eq-srow .eq-open { opacity: 1; }
 }
 @media (max-width: 720px) {
-  .eq-page { padding: 16px 14px 40px; }
-  .eq-root { padding: 18px 14px 24px; border-radius: 20px; }
-  .is-inline .eq-root { padding: 0; }
-  .eq-head h1 { font-size: 30px; }
-  .eq-summary { padding: 14px 4px 12px; row-gap: 14px; }
-  .eq-fig { flex: 1 1 140px; padding: 2px 16px; }
-  .eq-fig:nth-child(odd) { border-left: 0; }
-  .eq-fig-value { font-size: 32px; }
-  .eq-card { padding: 22px 14px 16px; border-radius: 18px; }
-  .eq-card-head h2 { font-size: 18px; }
+  .sx-card.eq-table { padding: 22px 14px 16px; }
   .eq-people { grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 14px 10px; }
 }
