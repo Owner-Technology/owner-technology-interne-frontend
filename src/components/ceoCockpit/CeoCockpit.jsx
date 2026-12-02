@@ -487,23 +487,6 @@ function SpendDrawer({ open, title, state, onClose }) {
   );
 }
 
-// Budgets Ads jour par jour (dev 02/12/2026) : un jour choisi (aujourd'hui par défaut, relu toutes les 2 min) et le
-// mois jour par jour. Le budget d'un jour se corrige depuis ce jour-là ; tout reste en historique côté serveur.
-function useBudgetDay(day, range, today) {
-  const [state, setState] = useState({ key: '', data: null, error: '' });
-  const key = `${day}|${range.from}|${range.to}`;
-  const load = useCallback(() => apiClient.get(`/api/v1/lead-statistics/cockpit/budgets?day=${day}&since=${range.from}&until=${range.to}`)
-    .then((data) => setState({ key, data, error: '' }))
-    .catch(() => setState((s) => ({ ...s, key, error: 'Budgets indisponibles.' }))), [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    load();
-    if (day !== today) return undefined;
-    const t = setInterval(() => { if (!document.hidden) load(); }, 120000);
-    return () => clearInterval(t);
-  }, [load, day, today]);
-  return { ...state, fresh: state.key === key, load };
-}
-
 const num = (v) => (v == null ? null : Number(v));
 const dayShort = (d) => `${Number(d.slice(8, 10)) === 1 ? '1er' : Number(d.slice(8, 10))} ${monthName(d)}`;
 
@@ -530,7 +513,7 @@ function BudgetPill({ spend, budget, isToday }) {
 }
 
 // Le total : un grand chiffre, puis la dépense en traits, une couleur par budget, et le repère du budget prévu.
-function BudgetHero({ t, lines, isToday }) {
+function BudgetHero({ t, lines, isToday, liveAt }) {
   const spend = num(t.spend_eur), budget = num(t.daily_budget_eur), other = num(t.other_spend_eur) || 0;
   const scale = Math.max(spend, budget || 0, 1);
   const parts = [...lines.map((l) => ({ key: l.key, label: l.label, hue: l.hue, v: num(l.spend_eur) || 0 })),
@@ -546,9 +529,12 @@ function BudgetHero({ t, lines, isToday }) {
   const pct = budget ? Math.round((spend / budget) * 100) : null;
   return (
     <div className="cp-bud-hero">
-      <span className="cp-bud-kicker">{isToday ? "Dépensé aujourd'hui" : 'Dépensé ce jour-là'}</span>
+      <div className="cp-bud-kicker">
+        <span>{isToday ? "Dépensé aujourd'hui" : 'Dépensé ce jour-là'}</span>
+        {liveAt && <span className="cp-bud-live"><i />En direct · {clock(liveAt)}</span>}
+      </div>
       <div className="cp-bud-hero-num fst-num">
-        <b>{euros(spend)}</b>
+        <b><Num value={spend} format={euros} duration={700} /></b>
         <BudgetPill spend={spend} budget={budget} isToday={isToday} />
       </div>
       <span className="cp-bud-hero-sub fst-num">
@@ -586,6 +572,7 @@ function BudgetLine({ b, day, isToday, onSaved }) {
   const [edit, setEdit] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  useEffect(() => { setEdit(null); setError(''); }, [day]);
   const spend = num(b.spend_eur) || 0, budget = num(b.daily_budget_eur), cplMax = num(b.cpl_max_eur);
   const scale = Math.max(spend, budget || 0, 1);
   const save = async (e) => {
@@ -626,7 +613,7 @@ function BudgetLine({ b, day, isToday, onSaved }) {
       ) : (
         <>
           <div className="cp-bud-line-num fst-num">
-            <b>{euros(spend)}</b>
+            <b><Num value={spend} format={euros} duration={700} /></b>
             {budget != null && <span>sur {euros(budget)}</span>}
             <BudgetPill spend={spend} budget={budget} isToday={isToday} />
           </div>
@@ -648,46 +635,79 @@ function BudgetLine({ b, day, isToday, onSaved }) {
   );
 }
 
-// Le mois, jour par jour : la dépense empilée par budget (le jour choisi plein, les autres hachurés) et le budget prévu.
-function BudgetMonth({ history, hues, month, day, today, onPick }) {
+// Le mois en ruban : un jour par case. Au-dessus du budget, la case rougit et dit de combien ; dessous, elle dit la
+// part du budget dépensée. Un point par budget (sa teinte, rouge s'il a dépassé). Survol : le détail du jour.
+const wholeNum = (n) => count(Math.round(Math.abs(n)));
+
+function DayTip({ d, h, hues, align }) {
+  const spend = num(h.spend_eur) || 0, budget = num(h.daily_budget_eur);
+  return (
+    <Motion.span className={`cp-bud-tip is-${align}`} role="tooltip"
+      initial={{ opacity: 0, y: 6, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 4, scale: 0.98 }}
+      transition={{ duration: 0.18, ease: EASE }}>
+      <b className="cp-bud-tip-head">{dayShort(d)}<span className="fst-num">{euros(spend)}{budget != null && <> / {euros(budget)}</>}</span></b>
+      {(h.budgets || []).map((x) => {
+        const s = num(x.spend_eur) || 0, b = num(x.daily_budget_eur);
+        return (
+          <span key={x.key} className={`cp-bud-tip-row${x.over_budget ? ' is-over' : ''}`}>
+            <i style={{ background: hues.get(x.key)?.hue }} />{hues.get(x.key)?.label}
+            <span className="fst-num">{euros(s)}{b != null && <> / {euros(b)}</>}</span>
+          </span>
+        );
+      })}
+    </Motion.span>
+  );
+}
+
+function BudgetMonth({ history, hues, month, day, today, onPick, onMonth, canNext }) {
+  const [hover, setHover] = useState(null);
   const byDay = new Map(history.map((h) => [h.day, h]));
   const last = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate();
   const days = Array.from({ length: last }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`);
-  const top = Math.max(1, ...history.map((h) => Math.max(num(h.spend_eur) || 0, num(h.daily_budget_eur) || 0))) * 1.05;
-  const overDays = history.filter((h) => h.daily_budget_eur != null && num(h.spend_eur) > num(h.daily_budget_eur)).length;
+  const closed = history.filter((h) => h.day < today && h.daily_budget_eur != null);
+  const over = closed.filter((h) => num(h.spend_eur) > num(h.daily_budget_eur));
+  const overSum = over.reduce((t, h) => t + num(h.spend_eur) - num(h.daily_budget_eur), 0);
   return (
     <div className="cp-bud-month">
       <div className="cp-bud-month-head">
-        <span><b>{monthName(month)[0].toUpperCase()}{monthName(month).slice(1)}</b>, jour par jour
-          {overDays > 0 && <em className="fst-num"> · {plural(overDays, 'jour')} au-dessus du budget</em>}
+        <span className="cp-bud-month-title">
+          <button type="button" className="cp-bud-mnav" onClick={() => onMonth(-1)} aria-label="Mois précédent"><ChevronLeft size={14} /></button>
+          <b>{monthName(month)[0].toUpperCase()}{monthName(month).slice(1)} {month.slice(0, 4)}</b>
+          <button type="button" className="cp-bud-mnav" onClick={() => onMonth(1)} disabled={!canNext} aria-label="Mois suivant"><ChevronRight size={14} /></button>
+          {closed.length > 0 && (over.length
+            ? <em className="fst-num"> · {plural(over.length, 'jour')} sur {closed.length} au-dessus, +{euros(overSum)} en tout</em>
+            : <span className="fst-num"> · aucun jour au-dessus sur {closed.length}</span>)}
         </span>
         <span className="cp-bud-legend">
           {[...hues].map(([key, v]) => <span key={key}><i style={{ background: v.hue }} />{v.label}</span>)}
-          <span><i className="is-line" />budget</span>
+          <span><i className="is-over" />au-dessus</span>
         </span>
       </div>
-      <div className="cp-bud-cols" style={{ gridTemplateColumns: `repeat(${last}, minmax(0, 1fr))` }}>
-        {days.map((d) => {
+      <div className="cp-bud-cal" style={{ gridTemplateColumns: `repeat(${last}, minmax(0, 1fr))` }} onMouseLeave={() => setHover(null)}>
+        {days.map((d, i) => {
           const h = byDay.get(d);
           const spend = num(h?.spend_eur) || 0, budget = num(h?.daily_budget_eur);
-          const outPart = budget == null ? 0 : Math.max(0, spend - budget);
-          const label = h ? `${dayShort(d)} : ${euros(spend)}${budget != null ? ` pour ${euros(budget)} prévus${outPart ? `, ${euros(outPart)} au-dessus` : ''}` : ''}` : dayShort(d);
-          let base = 0;
-          const stack = (h?.budgets || []).map((x) => { const v = num(x.spend_eur) || 0; const s = { key: x.key, v, from: base }; base += v; return s; });
-          const rest = Math.max(0, spend - base);
+          const state = d > today ? 'future' : !h || budget == null ? 'none' : spend > budget ? 'over' : d === today ? 'live' : 'ok';
+          const value = !h ? null : budget == null ? (spend ? wholeNum(spend) : null)
+            : state === 'over' ? `+${wholeNum(spend - budget)}` : `${Math.round((spend / budget) * 100)} %`;
+          const label = h ? `${dayShort(d)} : ${euros(spend)}${budget != null ? ` pour ${euros(budget)} prévus` : ''}` : dayShort(d);
           return (
-            <button key={d} type="button" className={`cp-bud-col${d === day ? ' is-on' : ''}${outPart ? ' is-over' : ''}`} disabled={!h || d > today}
-              onClick={() => onPick(d)} title={label} aria-label={label} aria-pressed={d === day}>
-              <span className="cp-bud-bar">
-                {stack.map((s) => s.v > 0 && (
-                  <i key={s.key} className="cp-bud-seg" style={{ '--hue': hues.get(s.key)?.hue, bottom: `${(s.from / top) * 100}%`, height: `${(s.v / top) * 100}%` }} />
-                ))}
-                {rest > 0 && <i className="cp-bud-seg" style={{ '--hue': OTHER_HUE, bottom: `${(base / top) * 100}%`, height: `${(rest / top) * 100}%` }} />}
-                {outPart > 0 && <i className="cp-bud-over" style={{ bottom: `${(budget / top) * 100}%`, height: `${(outPart / top) * 100}%` }} />}
-                {budget != null && <i className="cp-bud-limit" style={{ bottom: `${(budget / top) * 100}%` }} />}
-              </span>
+            <Motion.button key={d} type="button" className={`cp-bud-day is-${state}${d === day ? ' is-on' : ''}`}
+              disabled={!h || d > today} onClick={() => onPick(d)} aria-label={label} aria-pressed={d === day}
+              onMouseEnter={() => setHover(h ? d : null)} onFocus={() => setHover(h ? d : null)} onBlur={() => setHover(null)}
+              initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.014, duration: 0.35, ease: EASE }}>
+              {d === day && <Motion.span layoutId="cp-bud-day-on" className="cp-bud-day-on" transition={{ type: 'spring', stiffness: 520, damping: 40 }} />}
               <small className="fst-num">{Number(d.slice(8, 10))}</small>
-            </button>
+              <b className="fst-num">{value || ''}</b>
+              <span className="cp-bud-day-dots">
+                {(h?.budgets || []).map((x) => (
+                  <i key={x.key} className={x.over_budget ? 'is-over' : ''} style={{ '--hue': hues.get(x.key)?.hue }} />
+                ))}
+              </span>
+              <AnimatePresence>
+                {hover === d && h && <DayTip d={d} h={h} hues={hues} align={i < 3 ? 'start' : i > last - 4 ? 'end' : 'mid'} />}
+              </AnimatePresence>
+            </Motion.button>
           );
         })}
       </div>
@@ -695,32 +715,114 @@ function BudgetMonth({ history, hues, month, day, today, onPick }) {
   );
 }
 
-// Budgets Ads : toutes les régies (Meta aujourd'hui ; Google Ads et ChatGPT Ads viendront), un jour choisi et le mois.
-function BudgetsCard({ month, range }) {
+// Budgets Ads : un mois se lit en une fois et reste gardé pour la session (un jour passé ne bouge plus) ; passer d'un
+// jour à l'autre ne relit rien. Seul le jour en cours se relit, chaque minute tant que la page est visible, et dès
+// qu'on y revient. Le mois d'avant se lit en avance pour s'ouvrir aussitôt.
+const BUDGET_MONTHS = new Map();
+const LIVE_MS = 60000;
+const budgetsUrl = (since, until) => `/api/v1/lead-statistics/cockpit/budgets?since=${since}&until=${until}`;
+
+function fetchBudgetMonth(month, today) {
+  const { from, to } = monthRange(month, today);
+  const key = `${month}|${to}`;
+  if (!BUDGET_MONTHS.has(key)) {
+    BUDGET_MONTHS.set(key, apiClient.get(budgetsUrl(from, to)).catch((e) => { BUDGET_MONTHS.delete(key); throw e; }));
+  }
+  return BUDGET_MONTHS.get(key);
+}
+
+function useBudgetMonth(month, today) {
+  const [state, setState] = useState({ month: null, data: null, error: '', liveAt: null });
+  const { from, to } = monthRange(month, today);
+  const live = from <= today && today <= to;
+  const key = `${month}|${to}`;
+  const loadToday = useCallback(() => apiClient.get(budgetsUrl(today, today)).then((res) => {
+    const entry = res?.history?.[0];
+    if (!entry) return;
+    setState((s) => {
+      if (s.month !== month || !s.data) return s;
+      const history = s.data.history.some((h) => h.day === today)
+        ? s.data.history.map((h) => (h.day === today ? entry : h)) : [...s.data.history, entry];
+      const data = { ...s.data, history };
+      BUDGET_MONTHS.set(key, Promise.resolve(data));
+      return { ...s, data, liveAt: new Date() };
+    });
+  }).catch(() => {}), [month, today, key]);
+  const reload = useCallback(() => {
+    BUDGET_MONTHS.delete(key);
+    return fetchBudgetMonth(month, today).then((data) => setState({ month, data, error: '', liveAt: live ? new Date() : null }));
+  }, [key, month, today, live]);
+  useEffect(() => {
+    let gone = false;
+    fetchBudgetMonth(month, today)
+      .then((data) => {
+        if (gone) return;
+        setState({ month, data, error: '', liveAt: live ? new Date() : null });
+        if (live) loadToday();
+        setTimeout(() => { fetchBudgetMonth(shiftMonth(month, -1), today).catch(() => {}); }, 1500);
+      })
+      .catch(() => { if (!gone) setState((s) => ({ ...s, error: 'Budgets indisponibles.' })); });
+    if (!live) return () => { gone = true; };
+    const t = setInterval(() => { if (!document.hidden) loadToday(); }, LIVE_MS);
+    const back = () => { if (!document.hidden) loadToday(); };
+    document.addEventListener('visibilitychange', back);
+    return () => { gone = true; clearInterval(t); document.removeEventListener('visibilitychange', back); };
+  }, [month, today, live, loadToday]);
+  return { ...state, fresh: state.month === month, live, reload };
+}
+
+const lastOfMonth = (m, today) => monthRange(m, today).to;
+const clock = (d) => d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });
+
+function BudgetsCard({ month: pageMonth }) {
   const today = parisToday();
-  const [day, setDay] = useState(range.to);
-  useEffect(() => { setDay(range.to); }, [range.to]);
-  const { data, error, fresh, load } = useBudgetDay(day, range, today);
-  const shown = data?.day || day;              // le jour des chiffres affichés (le précédent tant que le nouveau charge)
+  const [month, setMonth] = useState(pageMonth);
+  const [day, setDay] = useState(() => lastOfMonth(pageMonth, today));
+  useEffect(() => { setMonth(pageMonth); setDay(lastOfMonth(pageMonth, today)); }, [pageMonth]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { data, error, fresh, liveAt, reload } = useBudgetMonth(month, today);
+  const goTo = useCallback((d) => {
+    if (d > today) return;
+    if (d.slice(0, 7) !== month) setMonth(d.slice(0, 7));
+    setDay(d);
+  }, [month, today]);
+  const goMonth = (by) => {
+    const m = shiftMonth(month, by);
+    if (`${m}-01` > today) return;
+    setMonth(m);
+    setDay(lastOfMonth(m, today));
+  };
+  const history = data?.history || [];
+  const entry = (fresh && history.find((h) => h.day === day)) || history[history.length - 1];
+  const shown = entry?.day || day;
   const isToday = shown === today;
-  const hues = useMemo(() => new Map((data?.budgets || []).map((b, i) => [b.key, { hue: BUDGET_HUES[i % BUDGET_HUES.length], label: b.label }])),
-    [data?.budgets]);
-  const lines = (data?.budgets || []).map((b) => ({ ...b, hue: hues.get(b.key)?.hue }));
+  const keys = useMemo(() => {
+    const out = new Map();
+    for (const h of data?.history || []) for (const b of h.budgets || []) if (!out.has(b.key)) out.set(b.key, b.label);
+    return out;
+  }, [data]);
+  const hues = useMemo(() => new Map([...keys].map(([k, label], i) => [k, { hue: BUDGET_HUES[i % BUDGET_HUES.length], label }])), [keys]);
+  const lines = (entry?.budgets || []).map((b) => ({ ...b, hue: hues.get(b.key)?.hue }));
+  const dataMonth = fresh ? month : (data?.since || month).slice(0, 7);
   return (
     <Box title="Budgets Ads" Icon={Wallet} className="cp-bud-box"
       aside={(
-        <div className="cp-day-nav is-inline">
-          <button type="button" className="cp-round" disabled={day <= range.from} onClick={() => setDay(shiftDay(day, -1))} aria-label="Jour précédent"><ChevronLeft size={15} /></button>
-          <span className="fst-num">{dayTitle(day, today)}</span>
-          <button type="button" className="cp-round" disabled={day >= range.to} onClick={() => setDay(shiftDay(day, 1))} aria-label="Jour suivant"><ChevronRight size={15} /></button>
+        <div className="cp-bud-nav">
+          {!isToday && (
+            <button type="button" className="cp-bud-today" onClick={() => { setMonth(today.slice(0, 7)); setDay(today); }}>Aujourd'hui</button>
+          )}
+          <div className="cp-day-nav is-inline">
+            <button type="button" className="cp-round" disabled={day <= '2026-01-01'} onClick={() => goTo(shiftDay(day, -1))} aria-label="Jour précédent"><ChevronLeft size={15} /></button>
+            <span className="fst-num">{dayTitle(day, today)}</span>
+            <button type="button" className="cp-round" disabled={day >= today} onClick={() => goTo(shiftDay(day, 1))} aria-label="Jour suivant"><ChevronRight size={15} /></button>
+          </div>
         </div>
       )}>
-      {!data ? <div className="cp-loading">{error || 'Lecture des budgets…'}</div> : (
+      {!entry ? <div className="cp-loading">{error || 'Lecture des budgets…'}</div> : (
         <div className={`cp-bud-body${fresh ? '' : ' is-stale'}`}>
           <div className="cp-bud-main">
-            <BudgetHero t={data.total} lines={lines} isToday={isToday} />
+            <BudgetHero t={entry.total} lines={lines} isToday={isToday} liveAt={isToday ? liveAt : null} />
             <div className="cp-bud-side">
-              {(data.platforms || []).map((p) => (
+              {(entry.platforms || []).map((p) => (
                 <section key={p.platform} className="cp-bud-plat">
                   <header className="cp-bud-plat-head">
                     <span className="cp-bud-plat-mark"><PlatformMark platform={p.platform} size={20} /></span>
@@ -728,13 +830,14 @@ function BudgetsCard({ month, range }) {
                     <span className="fst-num">{euros(num(p.spend_eur))}{p.daily_budget_eur != null && ` sur ${euros(num(p.daily_budget_eur))}`}</span>
                   </header>
                   {lines.filter((b) => b.platform === p.platform).map((b) => (
-                    <BudgetLine key={`${b.key}-${shown}`} b={b} day={shown} isToday={isToday} onSaved={load} />
+                    <BudgetLine key={b.key} b={b} day={shown} isToday={isToday} onSaved={reload} />
                   ))}
                 </section>
               ))}
             </div>
           </div>
-          <BudgetMonth history={data.history} hues={hues} month={month} day={shown} today={today} onPick={setDay} />
+          <BudgetMonth key={dataMonth} history={history} hues={hues} month={dataMonth} day={shown} today={today} onPick={goTo}
+            onMonth={goMonth} canNext={`${shiftMonth(dataMonth, 1)}-01` <= today} />
         </div>
       )}
     </Box>
@@ -996,7 +1099,7 @@ export default function CeoCockpit() {
         <div className={`cp-grid${loading ? ' is-stale' : ''}`}>
           <SalesHero d={d} month={month} onOpen={setOpen} />
           <AdsCard key={month} ads={d.ads} month={month} range={range} />
-          <BudgetsCard key={`b-${month}`} month={month} range={range} />
+          <BudgetsCard key={`b-${month}`} month={month} />
           <PresenceCard rdv={d.rdv} />
           <ActivityCard a={d.activity} />
         </div>
