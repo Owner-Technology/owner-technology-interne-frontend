@@ -482,6 +482,9 @@ export default function CeoCockpit() {
   const [month, setMonth] = useState(today.slice(0, 7));
   const range = useMemo(() => monthRange(month, today), [month, today]);
   const { data: d, loading, error } = useCockpit(range);
+  // Leads du mois choisi, signés jusqu'à aujourd'hui : la rentabilité Meta par cohorte (même lecture pour le mois en cours).
+  const cohortRange = useMemo(() => ({ from: range.from, to: today }), [range.from, today]);
+  const { data: cohort } = useCockpit(cohortRange);
   const [open, setOpen] = useState(null);
   const [tab, setTab] = useState('overview');
   const close = useCallback(() => setOpen(null), []);
@@ -502,7 +505,7 @@ export default function CeoCockpit() {
       {/* Monté dès l'ouverture et seulement caché : les chiffres Meta se lisent pendant qu'on regarde la vue d'ensemble. */}
       <div hidden={tab !== 'meta'}>
         <Suspense fallback={tab === 'meta' ? <div className="cp-loading">Chargement de Meta Ads…</div> : null}>
-          <MetaAds cockpit={{ since: range.from, until: range.to, label: monthLabel(month) }} />
+          <MetaAds cockpit={{ since: range.from, until: range.to, label: monthLabel(month), crm: d, cohort }} />
         </Suspense>
       </div>
       {d && !['overview', 'meta'].includes(tab) && <div className="cp-soon">{TABS.find((t) => t.key === tab).label} : à venir.</div>}

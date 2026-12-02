@@ -75,32 +75,57 @@ function SpendCard({ ov, values, prev, label, portfolio }) {
   );
 }
 
-// Sans le webinaire : il a sa propre partie (ses ventes sont retirées en amont, voir withoutWebinar).
-const ORIGINS = [['meta', 'Via une créa', '#3f9d4f'], ['hors_meta', 'Hors Meta', '#b9d9ae'], ['sans_client', 'Sans client', '#e3b4ae']];
+const monthWord = (m) => new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1, 1).toLocaleDateString('fr-FR', { month: 'long' });
 
-function SalesCard({ ov, values, label }) {
-  const s = ov?.sales || {};
+// Mêmes ventes que la vue d'ensemble : signées dans le mois (date de signature), hors webinaire. Les ventes déclarées
+// créa par créa restent dans le détail (onglet Ventes). La rentabilité suit la cohorte : la dépense du mois face aux
+// ventes des leads reçus ce mois-là, signées jusqu'à aujourd'hui, jamais face aux ventes de leads plus anciens.
+function SalesCard({ ov, crm, label }) {
+  const d = crm?.d;
+  const month = crm?.month;
+  const channels = d?.channels || [];
+  const metaNet = channels.find((c) => c.key === 'meta_ads')?.net || 0;
+  const total = channels.filter((c) => c.key !== 'webinar').reduce((a, c) => a + (c.net || 0), 0);
+  const lines = d?.ads?.lines || [];
+  const fresh = lines.filter((l) => l.arrived === month).length;
+  const olderMonths = [...new Set(lines.filter((l) => l.arrived !== month).map((l) => l.arrived))];
+  const parts = [
+    ['fresh', `Leads de ${month ? monthWord(month) : ''}`, '#3f9d4f', fresh],
+    ['older', olderMonths.length === 1 ? `Leads de ${monthWord(olderMonths[0])}` : "Leads d'avant", '#b9d9ae', lines.length - fresh],
+  ];
+  const cohort = (crm?.cohort?.ads?.lines || []).filter((l) => l.arrived === month);
+  const ca = cohort.reduce((a, l) => a + (l.amount_eur || 0), 0);
   const spend = ov?.totals?.spend;
-  const parts = ORIGINS.filter(([k]) => s[k]);
   return (
-    <Box title="Ventes rattachées aux créas" Icon={Trophy} tone="ads">
-      <div className="cp-lead">
-        <div className="cp-big is-ink fst-num"><Num value={s.meta || 0} format={(n) => fmtInt(n)} duration={900} /><span className="cp-big-unit">{s.meta > 1 ? 'ventes' : 'vente'} via une créa</span></div>
-        <span className="cp-lead-sub fst-num">sur {fmtInt(s.total)} ventes de {label}, hors webinaire</span>
-      </div>
-      <Kpis items={[
-        { label: 'Coût par vente', value: s.meta ? roundEur(spend / s.meta) : '–' },
-        { label: 'CA rattaché', value: roundEur(s.ca_attributed) },
-        { label: 'Retour sur dépense', value: times(values?.roas) },
-      ]} />
-      <div className="cp-foot">
-        <div className="cp-stack is-thin" aria-hidden="true">
-          {parts.map(([k, , color]) => <i key={k} style={{ flexGrow: s[k], background: color }} />)}
-        </div>
-        <div className="cp-legend fst-num">
-          {ORIGINS.map(([k, name, color]) => <span key={k}><i style={{ background: color }} />{name}<b>{fmtInt(s[k] || 0)}</b></span>)}
-        </div>
-      </div>
+    <Box title="Ventes Meta" Icon={Trophy} tone="ads">
+      {!d ? <div className="cp-loading">Lecture des ventes…</div> : (
+        <>
+          <div className="cp-lead">
+            <div className="cp-big is-ink fst-num"><Num value={metaNet} format={(n) => fmtInt(n)} duration={900} /><span className="cp-big-unit">{metaNet > 1 ? 'ventes signées' : 'vente signée'}</span></div>
+            <span className="cp-lead-sub fst-num">sur {fmtInt(total)} ventes de {label}, hors webinaire</span>
+          </div>
+          <div className="cp-kpis-block">
+            <span className="cp-kpis-head fst-num">
+              Leads de {monthWord(month)} : {crm?.cohort ? `${fmtInt(cohort.length)} ${cohort.length > 1 ? 'ventes signées' : 'vente signée'} à ce jour` : 'lecture…'}
+            </span>
+            <Kpis items={[
+              { label: 'Coût par vente', value: cohort.length && spend ? roundEur(spend / cohort.length) : '–' },
+              { label: 'CA signé', value: crm?.cohort ? roundEur(ca) : '–' },
+              { label: 'Retour sur dépense', value: spend && crm?.cohort ? times(ca / spend) : '–' },
+            ]} />
+          </div>
+          <div className="cp-foot">
+            {lines.length > 0 && (
+              <div className="cp-stack is-thin" aria-hidden="true">
+                {parts.filter((p) => p[3]).map(([k, , color, n]) => <i key={k} style={{ flexGrow: n, background: color }} />)}
+              </div>
+            )}
+            <div className="cp-legend fst-num">
+              {parts.map(([k, name, color, n]) => <span key={k}><i style={{ background: color }} />{name}<b>{fmtInt(n)}</b></span>)}
+            </div>
+          </div>
+        </>
+      )}
     </Box>
   );
 }
@@ -215,13 +240,13 @@ function BudgetCard({ ov }) {
   );
 }
 
-export default function MetaBoard({ T, label, portfolio, ov, loading, error, values, prev, metrics, selected, onToggle, days, leaderboard, onOpen, onSeeAll, bar, detail }) {
+export default function MetaBoard({ T, label, portfolio, ov, loading, error, values, prev, metrics, selected, onToggle, days, leaderboard, onOpen, onSeeAll, bar, detail, crm }) {
   return (
     <div className="cp-meta">
       {bar}
       <div className={`cp-grid${loading ? ' is-stale' : ''}`}>
         <SpendCard ov={ov} values={values} prev={prev} label={label} portfolio={portfolio} />
-        <SalesCard ov={ov} values={values} label={label} />
+        <SalesCard ov={ov} crm={crm} label={label} />
         <CurveCard T={T} metrics={metrics} selected={selected} onToggle={onToggle} days={days} loading={loading && !ov} error={error} />
         <TopCreas T={T} rows={leaderboard.data?.rows} loading={leaderboard.loading} onOpen={onOpen} onSeeAll={onSeeAll} />
         <BudgetCard ov={ov} />

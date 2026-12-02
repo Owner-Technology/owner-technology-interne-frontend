@@ -231,13 +231,10 @@ export default function MetaAds({ embedded = false, darkMode: parentDark = false
         <MetaBoard T={T} label={cockpit.label} portfolio={portfolio} ov={ovData} loading={overview.loading} error={overview.error}
           values={values} prev={prevValues} metrics={METRICS} selected={selected} onToggle={onToggle} days={days}
           leaderboard={leaderboardForPanel} onOpen={setPanel} onSeeAll={seeAll}
+          crm={{ d: cockpit.crm, cohort: cockpit.cohort, month: cockpit.since.slice(0, 7) }}
           bar={(
             <div className="cp-meta-bar">
               <Filters T={T} periods={[]} periodKey={periodKey} range={range} onPeriod={onPeriod} portfolio={portfolio} onPortfolio={setPortfolio} />
-              <span className="cp-meta-status">
-                {synced && <span>Mise à jour {syncLabel(synced)}</span>}
-                {jevLabel && <span className={jevMeta.status === 'ready' ? 'is-ready' : undefined}><i />{jevLabel}</span>}
-              </span>
             </div>
           )}
           detail={(
