@@ -274,9 +274,13 @@ function ActivityCard({ a }) {
           <PerDay who="sales" v={c.sales} people={c.sales ? `moyenne de ${c.sales.people} sales suivis sur Allo` : 'Allo indisponible'} />
           <div className="cp-act">
             <span className="cp-rdv-title">Leads chauds traités en 6 min</span>
-            <span className="cp-act-big fst-num">{pct1(r.rate)}</span>
+            <span className="cp-act-big is-large fst-num">{pct1(r.rate)}</span>
             <div className="cp-split is-react" aria-hidden="true"><i style={{ flexGrow: r.on_time }} /><i className="is-off" style={{ flexGrow: r.missed }} /></div>
-            <span className="cp-act-sub fst-num">{r.missed} ratés sur {count(r.on_time + r.missed)}</span>
+            <div className="cp-act-legend fst-num">
+              <span><i className="is-on" />{count(r.on_time)} à temps</span>
+              <span><i className="is-off" />{count(r.missed)} ratés</span>
+              <span className="is-total">sur {count(r.on_time + r.missed)} leads chauds</span>
+            </div>
           </div>
         </div>
         <div className="cp-act-col">
@@ -285,8 +289,11 @@ function ActivityCard({ a }) {
           <div className="cp-act">
             <span className="cp-rdv-title"><Ticket channel="setters" label="Cold call setter" small /></span>
             <div className="cp-ccs fst-num">
-              {[['Fiches créées', k.created], ['R1', k.r1], ['Ventes', k.sales]].map(([label, v]) => (
-                <span key={label}><b>{v}</b>{label}</span>
+              {[['Fiches créées', k.created], ['R1', k.r1], ['Ventes', k.sales]].map(([label, v], i, rows) => (
+                <div key={label} className="cp-ccs-row">
+                  <span>{label}<b>{v}{i > 0 && rows[i - 1][1] > 0 && <small>{Math.round((v / rows[i - 1][1]) * 100)} %</small>}</b></span>
+                  <div className="cp-ccs-bar"><i style={{ width: `${k.created ? (v / k.created) * 100 : 0}%` }} /></div>
+                </div>
               ))}
             </div>
             <span className="cp-act-sub fst-num">{plural(l.lists || 0, 'liste')} · {count(l.companies || 0)} sociétés · {l.worked || 0} traitées</span>

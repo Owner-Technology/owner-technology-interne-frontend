@@ -274,13 +274,23 @@
 .cp-perday .cp-rdv-title, .cp-perday .cp-act-sub { color: rgba(255, 255, 255, .7); }
 .cp-perday .cp-act-big { font-size: 40px; }
 .cp-act-big small { font-size: 13px; letter-spacing: 0; margin-left: 6px; color: inherit; opacity: .7; font-weight: 400; }
-.cp-act { display: flex; flex-direction: column; gap: 8px; background: #faf9f7; border: 1px solid var(--line-soft); border-radius: 18px; padding: 12px 14px; min-width: 0; flex: 1; justify-content: space-between; }
+.cp-act { display: flex; flex-direction: column; gap: 10px; background: #faf9f7; border: 1px solid var(--line-soft); border-radius: 18px; padding: 12px 14px; min-width: 0; flex: 1; }
+.cp-act-big.is-large { font-size: 40px; }
 .cp-act-big { font-size: 30px; font-weight: 450; letter-spacing: -.03em; line-height: 1; }
 .cp-act-sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cp-split.is-react i { background: #4cc96f; }
 .cp-split.is-react i.is-off { background: #f0a3a0; }
-.cp-ccs { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 4px; }
-.cp-ccs span { display: flex; flex-direction: column; font-size: 11.5px; color: var(--muted); }
-.cp-ccs b { font-size: 26px; font-weight: 450; color: var(--ink); letter-spacing: -.02em; line-height: 1.1; }
+.cp-act-legend { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--ink); }
+.cp-act-legend span { display: flex; align-items: center; gap: 7px; }
+.cp-act-legend i { width: 8px; height: 8px; border-radius: 50%; background: #4cc96f; }
+.cp-act-legend i.is-off { background: #f0a3a0; }
+.cp-act-legend .is-total { color: var(--muted); padding-left: 15px; }
+.cp-ccs { display: flex; flex-direction: column; gap: 9px; }
+.cp-ccs-row { display: flex; flex-direction: column; gap: 4px; }
+.cp-ccs-row > span { display: flex; justify-content: space-between; align-items: baseline; font-size: 12.5px; color: var(--muted); }
+.cp-ccs-row b { font-size: 18px; font-weight: 450; color: var(--ink); letter-spacing: -.02em; }
+.cp-ccs-row b small { font-size: 11px; color: var(--muted); font-weight: 400; margin-left: 6px; letter-spacing: 0; }
+.cp-ccs-bar { height: 6px; border-radius: 99px; background: #efece7; overflow: hidden; }
+.cp-ccs-bar i { display: block; height: 100%; border-radius: 99px; background: #e8a855; }
 .cp-act-foot { font-size: 12px; color: var(--muted); }
 .cp-act-foot.is-warn { color: #a0522d; }
