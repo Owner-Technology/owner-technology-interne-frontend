@@ -25,7 +25,7 @@ const STATUSES = ['active', 'paused', 'cancelled'];
 // ── MEDIA URL RESOLVER ───────────────────────────────────────────────────────
 // Backend retourne des paths relatifs (`/uploads/images/<uuid>.webp`).
 // Préfixe par API base URL pour les rendre absolus dans les <img>/<video>.
-const mediaUrl = (path) => {
+export const mediaUrl = (path) => {
   if (!path) return '';
   if (/^https?:\/\//i.test(path)) return path;
   return `${apiClient.baseUrl}${path}`;
@@ -889,7 +889,7 @@ function AdCard({ ad, index, C, darkMode, onClick }) {
 // AdEnrichModal — modal d'enrichissement d'une pub par ad_name
 // ═══════════════════════════════════════════════════════════════════════════════
 // `readOnly` (rôles en lecture seule) : la pub se consulte ; texte, médias et enregistrement visibles, désactivés.
-function AdEnrichModal({ ad, C, darkMode, inputStyle, labelStyle, onClose, onSaved, readOnly = false }) {
+export function AdEnrichModal({ ad, C, darkMode, inputStyle, labelStyle, onClose, onSaved, readOnly = false }) {
   const existing = ad.campaign?.creative || null;
   const isEdit = !!ad.campaign;
 

@@ -23,6 +23,7 @@ import Pict from './icons.jsx';
 import { getTheme, cockpitTheme, fmtInt, fmtCompact, fmtEur, fmtEur2, fmtRoas } from './theme.js';
 import { Segmented } from '../TrackingSheetFinance/components/PageKit.jsx';
 import MetaBoard from '../../components/ceoCockpit/MetaBoard.jsx';
+import MetaEnrich, { useActiveAds } from '../../components/ceoCockpit/MetaEnrich.jsx';
 
 const ALLOWED_ROLES = ['admin', 'ceo', 'marketing', 'acquisition_director', 'head_of_acquisition', 'finance_director', 'hr'];
 const MAX_SELECTED = 4;
@@ -192,6 +193,7 @@ export default function MetaAds({ embedded = false, darkMode: parentDark = false
     return () => clearTimeout(id);
   }, [jevStatus, jevReload]);
   useEffect(() => { jevTries.current = 0; }, [range.since, range.until, portfolio]);
+  const activeAds = useActiveAds(!!cockpit); // enrichissement des créas (page Campagnes) dans le détail
   if (!authChecked) return null;
   const synced = overview.data?.synced_at;
   const jevLabel = !jevMeta ? null
@@ -245,7 +247,10 @@ export default function MetaAds({ embedded = false, darkMode: parentDark = false
             </>
           )} />
         <AnimatePresence>
-          {panel && <CreativePanel key={panel.name} row={panel} sales={overview.data?.sales} period={range} T={T} jev={jevMeta} onClose={() => setPanel(null)} />}
+          {panel && (
+            <CreativePanel key={panel.name} row={panel} sales={overview.data?.sales} period={range} T={T} jev={jevMeta} onClose={() => setPanel(null)}
+              enrichment={<MetaEnrich name={panel.name} ads={activeAds.ads} error={activeAds.error} onSaved={activeAds.reload} />} />
+          )}
         </AnimatePresence>
       </>
     );

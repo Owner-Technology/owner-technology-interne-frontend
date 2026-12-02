@@ -253,7 +253,7 @@ function JevBasis({ T, decision, tone, reduce }) {
   );
 }
 
-export default function CreativePanel({ row, sales, period, T, jev, onClose }) {
+export default function CreativePanel({ row, sales, period, T, jev, onClose, enrichment = null }) {
   const reduce = useReducedMotion();
   const [full, setFull] = useState(row);
   const [lookup, setLookup] = useState(false);
@@ -325,6 +325,8 @@ export default function CreativePanel({ row, sales, period, T, jev, onClose }) {
           </Pill>
           {r.confidence && <Pill T={T}>confiance {r.confidence}</Pill>}
         </div>
+
+        {enrichment}
 
         {(r.score != null || lookup) && (
           <Block T={T} icon="score" title={decision ? 'Score Jev' : 'Score'} sub={decision ? `décidé par Jev ${agoLabel(decision.decided_at)}` : (r.score_source === 'rules' && jevStatus === 'ready' ? 'score de repli (règles) : créa non analysée par Jev' : '0 à 100, lissé sur la période')}>
