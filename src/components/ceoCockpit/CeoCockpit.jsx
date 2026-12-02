@@ -310,23 +310,24 @@ function Trend({ t }) {
   );
 }
 
-// Un jour de la carte « Ads Meta » (dev 02/12/2026) : lecture légère, gardée pour la session.
-const ADS_DAY_CACHE = new Map();
-function useAdsDay(day) {
-  const [state, setState] = useState({ day: null, data: null, error: '' });
+// La carte « Ads Meta » sur un jour, et le détail de la dépense (dev 02/12/2026) : lecture légère, gardée pour la session.
+const ADS_SPAN_CACHE = new Map();
+function useAdsSpan(from, to) {
+  const key = from ? `${from}|${to}` : '';
+  const [state, setState] = useState({ key: '', data: null, error: '' });
   useEffect(() => {
-    if (!day) return undefined;
+    if (!key) return undefined;
     let alive = true;
-    if (!ADS_DAY_CACHE.has(day)) {
-      const url = `/api/v1/lead-statistics/cockpit/ads?date_from=${day}&date_to=${day}`;
-      ADS_DAY_CACHE.set(day, apiClient.get(url).catch((e) => { ADS_DAY_CACHE.delete(day); throw e; }));
+    if (!ADS_SPAN_CACHE.has(key)) {
+      const url = `/api/v1/lead-statistics/cockpit/ads?date_from=${from}&date_to=${to}`;
+      ADS_SPAN_CACHE.set(key, apiClient.get(url).catch((e) => { ADS_SPAN_CACHE.delete(key); throw e; }));
     }
-    ADS_DAY_CACHE.get(day)
-      .then((data) => { if (alive) setState({ day, data, error: '' }); })
-      .catch(() => { if (alive) setState({ day, data: null, error: 'Chiffres du jour indisponibles.' }); });
+    ADS_SPAN_CACHE.get(key)
+      .then((data) => { if (alive) setState({ key, data, error: '' }); })
+      .catch(() => { if (alive) setState({ key, data: null, error: 'Chiffres indisponibles.' }); });
     return () => { alive = false; };
-  }, [day]);
-  return state.day === day ? state : { day, data: null, error: '' };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return state.key === key ? state : { key, data: null, error: '' };
 }
 const shiftDay = (d, by) => {
   const x = new Date(`${d}T12:00:00Z`);
@@ -336,10 +337,89 @@ const shiftDay = (d, by) => {
 const dayName = (day, today) => (day === today ? "Aujourd'hui" : day === shiftDay(today, -1) ? 'Hier'
   : `${Number(day.slice(8, 10))} ${monthName(day)}`);
 
+const eur2 = (n) => (n == null ? '–' : eur(n, 2));
+
+// Dépense Meta de la période, comme le Gestionnaire de publicités : campagne, ensemble de publicités, publicité.
+function SpendDrawer({ open, title, state, onClose }) {
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+  const d = state.data;
+  const camps = d?.spend_detail || [];
+  const webinar = camps.flatMap((c) => c.adsets.flatMap((a) => a.ads.filter((x) => x.webinar)));
+  return createPortal(
+    <AnimatePresence>
+      {open && (
+        <>
+          <Motion.div key="scrim" className="cp-scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
+          <Motion.aside key="drawer" className="cp-drawer" role="dialog" aria-label="Dépense Meta"
+            initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ duration: 0.34, ease: EASE }}>
+            <header className="cp-drawer-head">
+              <div>
+                <h3 className="cp-drawer-title">Dépense Meta · {title}</h3>
+                {d && <p className="cp-drawer-sub fst-num">{eur2(d.spend_total_eur)} · {plural(d.meta_leads || 0, 'lead')} Meta</p>}
+              </div>
+              <button type="button" className="cp-close" onClick={onClose} aria-label="Fermer"><X size={17} /></button>
+            </header>
+            <div className="cp-drawer-body">
+              {!d ? <div className="cp-loading">{state.error || 'Lecture de la dépense…'}</div> : (
+                <>
+                  <div className="cp-spend-sum fst-num">
+                    <div><span>Total Meta</span><b>{eur2(d.spend_total_eur)}</b></div>
+                    {webinar.length > 0 && (
+                      <div className="is-minus"><span>Compté au webinaire · {webinar.map((x) => x.ad).join(', ')}</span><b>− {eur2(webinar.reduce((t, x) => t + x.spend_eur, 0))}</b></div>
+                    )}
+                    <div className="is-total"><span>Hors webinaire</span><b>{eur2(d.spend_eur)}</b></div>
+                  </div>
+                  {camps.map((c) => (
+                    <section key={`${c.account_id}-${c.campaign}`} className="cp-spend-camp">
+                      <div className="cp-spend-row is-camp fst-num">
+                        <span><b>{c.campaign}</b><small>Compte {c.account_id} · {c.portfolio}</small></span>
+                        <span className="cp-spend-n">{plural(c.leads, 'lead')}</span>
+                        <b className="cp-spend-eur">{eur2(c.spend_eur)}</b>
+                      </div>
+                      {c.adsets.map((a) => (
+                        <div key={a.adset} className="cp-spend-set">
+                          <div className="cp-spend-row is-set fst-num">
+                            <span>{a.adset}</span>
+                            <span className="cp-spend-n">{plural(a.leads, 'lead')}{a.leads ? ` · ${eur2(a.spend_eur / a.leads)}` : ''}</span>
+                            <b className="cp-spend-eur">{eur2(a.spend_eur)}</b>
+                          </div>
+                          {a.ads.map((x) => (
+                            <div key={x.ad} className="cp-spend-row is-ad fst-num">
+                              <span>{x.ad}{x.webinar && <em className="cp-spend-tag">webinaire</em>}</span>
+                              <span className="cp-spend-n">{x.leads || ''}</span>
+                              <span className="cp-spend-eur">{eur2(x.spend_eur)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      ))}
+                    </section>
+                  ))}
+                  {!camps.length && <div className="cp-drawer-empty">Aucune dépense.</div>}
+                </>
+              )}
+            </div>
+          </Motion.aside>
+        </>
+      )}
+    </AnimatePresence>,
+    document.querySelector('.fst-root') || document.body,
+  );
+}
+
 function AdsCard({ ads, month, range }) {
   const today = parisToday();
   const [day, setDay] = useState(null);           // null : le mois entier
-  const daily = useAdsDay(day);
+  const daily = useAdsSpan(day, day);
+  const [detail, setDetail] = useState(false);
+  const closeDetail = useCallback(() => setDetail(false), []);
+  const spanFrom = day || range.from;
+  const spanTo = day || range.to;
+  const spend = useAdsSpan(detail ? spanFrom : null, spanTo);
   const a = day ? daily.data : ads;
   const months = ads.by_month || [];
   const max = Math.max(1, ...months.map((m) => m.sales));
@@ -391,9 +471,13 @@ function AdsCard({ ads, month, range }) {
             <Mini label="Affectés à un sales" value={count(intake.assigned || 0)} />
             <Mini label="Non affectés" value={count(intake.not_assigned || 0)} sub={reasons} />
             <Mini label="Coût par lead" value={a.cpl_eur == null ? '–' : eur(a.cpl_eur, 2)} sub={metaLate ? 'Meta pas encore à jour' : null} />
-            <Mini label="Budget" value={euros(a.spend_eur)} />
+            <button type="button" className="cp-mini-link" onClick={() => setDetail(true)} aria-label="Détail de la dépense">
+              <Mini label="Budget" value={euros(a.spend_eur)} sub="Détail" />
+            </button>
           </div>
           <AdsSectors s={a.sectors} />
+          <SpendDrawer open={detail} title={day ? dayName(day, today) : `${monthName(month)[0].toUpperCase()}${monthName(month).slice(1)}`}
+            state={spend} onClose={closeDetail} />
           {!day && (
             <div className="cp-ads-return">
               <div className="cp-ads-return-head">
