@@ -54,6 +54,24 @@ function valuesFrom(ov) {
   };
 }
 
+// Onglet Meta Ads du tableau de bord : le webinaire a sa propre partie, ses ventes sont retirées partout (cartes, courbe,
+// tableau). Une vente est du webinaire si Meta la classe ainsi ou si son origine est un webinaire (« Webinaire Lamia »…).
+const isWebinarSale = (x) => x.bucket === 'webinaire' || /webinaire/i.test(x.origin || '');
+function withoutWebinar(ov) {
+  if (!ov?.sales?.detail) return ov;
+  const detail = ov.sales.detail.filter((x) => !isWebinarSale(x));
+  const n = (bucket) => detail.filter((x) => x.bucket === bucket).length;
+  const sum = (list) => list.reduce((a, x) => a + (x.amount || 0), 0);
+  return {
+    ...ov,
+    sales: {
+      ...ov.sales, detail, total: detail.length, meta: n('meta'), webinaire: 0, hors_meta: n('hors_meta'), sans_client: n('sans_client'),
+      ca: sum(detail), ca_attributed: sum(detail.filter((x) => x.attributed_to)),
+      by_origin: (ov.sales.by_origin || []).filter(([origin]) => !/webinaire/i.test(origin || '')),
+    },
+  };
+}
+
 // jours de la période, enrichis des ventes déclarées et de leur CA par jour
 function daysFrom(ov) {
   if (!ov?.daily) return [];
@@ -163,17 +181,19 @@ export default function MetaAds({ embedded = false, darkMode: parentDark = false
   const tableSource = useSource(tabDef.source, range, portfolio, authChecked && tabDef.source !== 'overview');
   const leaderboardForPanel = useSource('leaderboard', range, portfolio, authChecked); // préchargé : onglet par défaut + détail
 
-  const values = useMemo(() => valuesFrom(overview.data), [overview.data]);
-  const prevValues = useMemo(() => valuesFrom(previous.data), [previous.data]);
-  const days = useMemo(() => daysFrom(overview.data), [overview.data]);
+  const ovData = useMemo(() => (cockpit ? withoutWebinar(overview.data) : overview.data), [cockpit, overview.data]);
+  const prevData = useMemo(() => (cockpit ? withoutWebinar(previous.data) : previous.data), [cockpit, previous.data]);
+  const values = useMemo(() => valuesFrom(ovData), [ovData]);
+  const prevValues = useMemo(() => valuesFrom(prevData), [prevData]);
+  const days = useMemo(() => daysFrom(ovData), [ovData]);
 
-  const tabData = tabDef.source === 'overview' ? { ...overview.data, days } : (tabDef.source === 'leaderboard' ? leaderboardForPanel.data : tableSource.data);
+  const tabData = tabDef.source === 'overview' ? { ...ovData, days } : (tabDef.source === 'leaderboard' ? leaderboardForPanel.data : tableSource.data);
   const tabLoading = tabDef.source === 'overview' ? overview.loading : (tabDef.source === 'leaderboard' ? leaderboardForPanel.loading : tableSource.loading);
   const tabError = tabDef.source === 'overview' ? overview.error : (tabDef.source === 'leaderboard' ? leaderboardForPanel.error : tableSource.error);
   const rows = useMemo(() => tabDef.rows(tabData), [tabDef, tabData]);
   const columns = useMemo(() => (typeof tabDef.columns === 'function' ? tabDef.columns(rows) : tabDef.columns), [tabDef, rows]);
   const reconciliation = tab === 'campaigns' ? tableSource.data?.reconciliation : null;
-  const salesSummary = tab === 'sales' ? overview.data?.sales : null;
+  const salesSummary = tab === 'sales' ? ovData?.sales : null;
   // ?open=<nom de créa> : ouvre le détail dès que le leaderboard est là (liens profonds, contrôle visuel)
   useEffect(() => {
     const name = params.get('open');
@@ -208,7 +228,7 @@ export default function MetaAds({ embedded = false, darkMode: parentDark = false
     };
     return (
       <>
-        <MetaBoard T={T} label={cockpit.label} portfolio={portfolio} ov={overview.data} loading={overview.loading} error={overview.error}
+        <MetaBoard T={T} label={cockpit.label} portfolio={portfolio} ov={ovData} loading={overview.loading} error={overview.error}
           values={values} prev={prevValues} metrics={METRICS} selected={selected} onToggle={onToggle} days={days}
           leaderboard={leaderboardForPanel} onOpen={setPanel} onSeeAll={seeAll}
           bar={(
@@ -234,9 +254,9 @@ export default function MetaAds({ embedded = false, darkMode: parentDark = false
               )}
               {salesSummary && (
                 <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', padding: '10px 22px', fontSize: 12.5, color: T.textMuted, borderBottom: `1px solid ${T.borderSoft}`, background: T.surfaceAlt }}>
-                  <span><strong style={{ color: T.text }}>{fmtInt(salesSummary.total)}</strong> ventes déclarées, même total que le Suivi des ventes</span>
+                  <span><strong style={{ color: T.text }}>{fmtInt(salesSummary.total)}</strong> {cockpit ? 'ventes déclarées hors webinaire' : 'ventes déclarées, même total que le Suivi des ventes'}</span>
                   <span>via une créa <strong style={{ color: T.text }}>{fmtInt(salesSummary.meta)}</strong></span>
-                  <span>webinaire <strong style={{ color: T.text }}>{fmtInt(salesSummary.webinaire)}</strong></span>
+                  {!cockpit && <span>webinaire <strong style={{ color: T.text }}>{fmtInt(salesSummary.webinaire)}</strong></span>}
                   <span>hors Meta <strong style={{ color: T.text }}>{fmtInt(salesSummary.hors_meta)}</strong></span>
                   {salesSummary.sans_client > 0 && <span>sans client <strong style={{ color: T.red }}>{fmtInt(salesSummary.sans_client)}</strong></span>}
                   <span>CA déclaré <strong style={{ color: T.text }}>{fmtEur(salesSummary.ca)}</strong>, rattaché aux créas <strong style={{ color: T.text }}>{fmtEur(salesSummary.ca_attributed)}</strong></span>
@@ -248,7 +268,7 @@ export default function MetaAds({ embedded = false, darkMode: parentDark = false
           )} />
         <AnimatePresence>
           {panel && (
-            <CreativePanel key={panel.name} row={panel} sales={overview.data?.sales} period={range} T={T} jev={jevMeta} onClose={() => setPanel(null)}
+            <CreativePanel key={panel.name} row={panel} sales={ovData?.sales} period={range} T={T} jev={jevMeta} onClose={() => setPanel(null)}
               enrichment={<MetaEnrich name={panel.name} ads={activeAds.ads} error={activeAds.error} onSaved={activeAds.reload} />} />
           )}
         </AnimatePresence>
@@ -300,7 +320,7 @@ export default function MetaAds({ embedded = false, darkMode: parentDark = false
             <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', padding: '10px 16px', fontSize: 12.5, color: T.textMuted, borderBottom: `1px solid ${T.borderSoft}`, background: T.surfaceAlt }}>
               <span><strong style={{ color: T.text }}>{fmtInt(salesSummary.total)}</strong> ventes déclarées, même total que le Suivi des ventes</span>
               <span>via une créa <strong style={{ color: T.text }}>{fmtInt(salesSummary.meta)}</strong></span>
-              <span>webinaire <strong style={{ color: T.text }}>{fmtInt(salesSummary.webinaire)}</strong></span>
+              {!cockpit && <span>webinaire <strong style={{ color: T.text }}>{fmtInt(salesSummary.webinaire)}</strong></span>}
               <span>hors Meta <strong style={{ color: T.text }}>{fmtInt(salesSummary.hors_meta)}</strong></span>
               {salesSummary.sans_client > 0 && <span>sans client <strong style={{ color: T.red }}>{fmtInt(salesSummary.sans_client)}</strong></span>}
               <span>CA déclaré <strong style={{ color: T.text }}>{fmtEur(salesSummary.ca)}</strong>, rattaché aux créas <strong style={{ color: T.text }}>{fmtEur(salesSummary.ca_attributed)}</strong></span>

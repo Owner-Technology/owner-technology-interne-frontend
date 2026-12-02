@@ -57,7 +57,8 @@ function SpendCard({ ov, values, prev, label, portfolio }) {
   );
 }
 
-const ORIGINS = [['meta', 'Via une créa'], ['webinaire', 'Webinaire'], ['hors_meta', 'Hors Meta'], ['sans_client', 'Sans client']];
+// Sans le webinaire : il a sa propre partie (ses ventes sont retirées en amont, voir withoutWebinar).
+const ORIGINS = [['meta', 'Via une créa'], ['hors_meta', 'Hors Meta'], ['sans_client', 'Sans client']];
 
 function SalesCard({ ov, values, label }) {
   const s = ov?.sales || {};
@@ -65,7 +66,7 @@ function SalesCard({ ov, values, label }) {
   const max = Math.max(1, ...ORIGINS.map(([k]) => s[k] || 0));
   return (
     <Box title="Ventes rattachées aux créas" Icon={Trophy} tone="ads">
-      <div className="cp-big is-ink fst-num"><Num value={s.meta || 0} format={(n) => fmtInt(n)} duration={900} /><span className="cp-big-unit">sur {fmtInt(s.total)} ventes de {label}</span></div>
+      <div className="cp-big is-ink fst-num"><Num value={s.meta || 0} format={(n) => fmtInt(n)} duration={900} /><span className="cp-big-unit">sur {fmtInt(s.total)} ventes hors webinaire de {label}</span></div>
       <div className="cp-tiles">
         <Mini label="CA rattaché" value={roundEur(s.ca_attributed)} />
         <Mini label="Coût par vente" value={s.meta ? roundEur(spend / s.meta) : '–'} />

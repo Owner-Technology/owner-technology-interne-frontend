@@ -2,7 +2,7 @@
 // ventes, les ads Meta et leur closing (leads du mois et des mois d'avant), la présence aux RDV et la paie des
 // setters. Le serveur compte (/api/v1/lead-statistics/cockpit), la page montre.
 // Style Owner (kit Finance) ; les canaux en étiquettes « ticket » aux couleurs des canaux d'acquisition.
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion as Motion } from 'framer-motion';
 import {
@@ -49,18 +49,32 @@ function monthRange(m, today) {
   return { from: `${m}-01`, to: to > today ? today : to };
 }
 
+// Chiffres par mois, gardés pour la session : revenir sur un mois déjà vu est immédiat, et l'écran ne montre jamais les
+// chiffres d'un autre mois que celui choisi (un échec n'affiche pas l'ancien mois sous le nouveau titre).
+const COCKPIT_CACHE = new Map();
+function fetchCockpit(range) {
+  const key = `${range.from}|${range.to}`;
+  if (!COCKPIT_CACHE.has(key)) {
+    const url = `/api/v1/lead-statistics/cockpit?date_from=${range.from}&date_to=${range.to}`;
+    const p = apiClient.get(url).catch(() => apiClient.get(url)) // un second essai avant d'afficher une erreur
+      .catch((e) => { COCKPIT_CACHE.delete(key); throw e; });
+    COCKPIT_CACHE.set(key, p);
+  }
+  return COCKPIT_CACHE.get(key);
+}
+
 function useCockpit(range) {
-  const [state, setState] = useState({ data: null, loading: true, error: '' });
-  const latest = useRef(0);
-  const load = useCallback(() => {
-    const id = ++latest.current;
-    setState((s) => ({ ...s, loading: true, error: '' }));
-    apiClient.get(`/api/v1/lead-statistics/cockpit?date_from=${range.from}&date_to=${range.to}`)
-      .then((data) => { if (id === latest.current) setState({ data, loading: false, error: '' }); })
-      .catch((e) => { if (id === latest.current) setState((s) => ({ ...s, loading: false, error: e?.data?.detail || 'Chiffres indisponibles.' })); });
-  }, [range.from, range.to]);
-  useEffect(load, [load]);
-  return state;
+  const [state, setState] = useState({ key: '', data: null, error: '' });
+  const key = `${range.from}|${range.to}`;
+  useEffect(() => {
+    let alive = true;
+    fetchCockpit(range)
+      .then((data) => { if (alive) setState({ key, data, error: '' }); })
+      .catch((e) => { if (alive) setState({ key, data: null, error: e?.data?.detail || 'Chiffres indisponibles.' }); });
+    return () => { alive = false; };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const current = state.key === key;
+  return { data: current ? state.data : null, loading: !current, error: current ? state.error : '' };
 }
 
 // Étiquette « ticket » d'un canal : le bloc du picto et le bloc du nom, de la même couleur, séparés par une encoche.
@@ -485,11 +499,12 @@ export default function CeoCockpit() {
       <div className="cp-tabs"><Segmented value={tab} onChange={setTab} label="Vue" options={TABS} /></div>
       {error && tab !== 'meta' && <div className="cp-error">{error}</div>}
       {!d && loading && tab !== 'meta' && <div className="cp-loading">Chargement des chiffres de {monthLabel(month)}…</div>}
-      {tab === 'meta' && (
-        <Suspense fallback={<div className="cp-loading">Chargement de Meta Ads…</div>}>
+      {/* Monté dès l'ouverture et seulement caché : les chiffres Meta se lisent pendant qu'on regarde la vue d'ensemble. */}
+      <div hidden={tab !== 'meta'}>
+        <Suspense fallback={tab === 'meta' ? <div className="cp-loading">Chargement de Meta Ads…</div> : null}>
           <MetaAds cockpit={{ since: range.from, until: range.to, label: monthLabel(month) }} />
         </Suspense>
-      )}
+      </div>
       {d && !['overview', 'meta'].includes(tab) && <div className="cp-soon">{TABS.find((t) => t.key === tab).label} : à venir.</div>}
       {d && tab === 'overview' && (
         <div className={`cp-grid${loading ? ' is-stale' : ''}`}>
