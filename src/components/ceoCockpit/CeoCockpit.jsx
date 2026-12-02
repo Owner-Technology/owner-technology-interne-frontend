@@ -152,7 +152,13 @@ function AdsSectors({ s }) {
   );
 }
 
-function AdsCard({ ads, month }) {
+// Leads par jour : tous les jours comptent, du lundi au dimanche (les ads tournent le week-end) ; sur le mois en cours,
+// jusqu'à aujourd'hui inclus.
+function daysIn(range) {
+  return Math.round((Date.parse(range.to) - Date.parse(range.from)) / 86400000) + 1;
+}
+
+function AdsCard({ ads, month, range }) {
   const months = ads.by_month || [];
   const max = Math.max(1, ...months.map((m) => m.sales));
   const intake = ads.intake || {};
@@ -164,7 +170,10 @@ function AdsCard({ ads, month }) {
   const last = ads.window?.months?.[ads.window.months.length - 1];
   return (
     <Box title="Ads Meta" Icon={Megaphone} tone="ads" aside={<span className="cp-pill">hors webinaire</span>}>
-      <div className="cp-big is-ink fst-num"><Num value={ads.leads} format={whole} duration={900} /><span className="cp-big-unit">leads reçus en {monthName(month)}</span></div>
+      <div className="cp-big is-ink fst-num">
+        <Num value={ads.leads} format={whole} duration={900} /><span className="cp-big-unit">leads reçus en {monthName(month)}</span>
+        <span className="cp-per-day"><b>{String(Math.round((ads.leads / daysIn(range)) * 10) / 10).replace('.', ',')}</b>par jour</span>
+      </div>
       <div className="cp-split" aria-hidden="true">
         <i style={{ flexGrow: intake.assigned || 0 }} />
         <i className="is-off" style={{ flexGrow: intake.not_assigned || 0 }} />
@@ -327,7 +336,7 @@ export default function CeoCockpit() {
       {d && (
         <div className={`cp-grid${loading ? ' is-stale' : ''}`}>
           <SalesHero d={d} month={month} />
-          <AdsCard ads={d.ads} month={month} />
+          <AdsCard ads={d.ads} month={month} range={range} />
           <PresenceCard rdv={d.rdv} />
           <ActivityCard a={d.activity} />
         </div>
