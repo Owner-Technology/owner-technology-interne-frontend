@@ -310,52 +310,107 @@ function Trend({ t }) {
   );
 }
 
+// Un jour de la carte « Ads Meta » (dev 02/12/2026) : lecture légère, gardée pour la session.
+const ADS_DAY_CACHE = new Map();
+function useAdsDay(day) {
+  const [state, setState] = useState({ day: null, data: null, error: '' });
+  useEffect(() => {
+    if (!day) return undefined;
+    let alive = true;
+    if (!ADS_DAY_CACHE.has(day)) {
+      const url = `/api/v1/lead-statistics/cockpit/ads?date_from=${day}&date_to=${day}`;
+      ADS_DAY_CACHE.set(day, apiClient.get(url).catch((e) => { ADS_DAY_CACHE.delete(day); throw e; }));
+    }
+    ADS_DAY_CACHE.get(day)
+      .then((data) => { if (alive) setState({ day, data, error: '' }); })
+      .catch(() => { if (alive) setState({ day, data: null, error: 'Chiffres du jour indisponibles.' }); });
+    return () => { alive = false; };
+  }, [day]);
+  return state.day === day ? state : { day, data: null, error: '' };
+}
+const shiftDay = (d, by) => {
+  const x = new Date(`${d}T12:00:00Z`);
+  x.setUTCDate(x.getUTCDate() + by);
+  return x.toISOString().slice(0, 10);
+};
+const dayName = (day, today) => (day === today ? "Aujourd'hui" : day === shiftDay(today, -1) ? 'Hier'
+  : `${Number(day.slice(8, 10))} ${monthName(day)}`);
+
 function AdsCard({ ads, month, range }) {
+  const today = parisToday();
+  const [day, setDay] = useState(null);           // null : le mois entier
+  const daily = useAdsDay(day);
+  const a = day ? daily.data : ads;
   const months = ads.by_month || [];
   const max = Math.max(1, ...months.map((m) => m.sales));
-  const intake = ads.intake || {};
+  const intake = a?.intake || {};
   const reasons = [
     intake.small_revenue ? `${intake.small_revenue} CA sous 100 000 €` : null,
     intake.duplicate ? plural(intake.duplicate, 'doublon') : null,
     intake.other ? `${intake.other} autres` : null,
   ].filter(Boolean).join(' · ');
   const last = ads.window?.months?.[ads.window.months.length - 1];
+  const metaLate = day && a && a.meta_status !== 'ok';
   return (
-    <Box title="Ads Meta" Icon={Megaphone} tone="ads" aside={<span className="cp-pill">hors webinaire</span>}>
-      <div className="cp-big is-ink fst-num">
-        <Num value={ads.leads} format={whole} duration={900} /><span className="cp-big-unit">leads reçus en {monthName(month)}</span>
-        <span className="cp-per-day">
-          <b>
-            {String(Math.round((ads.leads / daysIn(range)) * 10) / 10).replace('.', ',')}
-            <Trend t={ads.trend} />
-          </b>
-          par jour
-        </span>
-      </div>
-      <div className="cp-split" aria-hidden="true">
-        <i style={{ flexGrow: intake.assigned || 0 }} />
-        <i className="is-off" style={{ flexGrow: intake.not_assigned || 0 }} />
-      </div>
-      <div className="cp-tiles">
-        <Mini label="Affectés à un sales" value={count(intake.assigned || 0)} />
-        <Mini label="Non affectés" value={count(intake.not_assigned || 0)} sub={reasons} />
-        <Mini label="Coût par lead" value={ads.cpl_eur == null ? '–' : eur(ads.cpl_eur, 2)} />
-        <Mini label="Budget" value={euros(ads.spend_eur)} />
-      </div>
-      <AdsSectors s={ads.sectors} />
-      <div className="cp-ads-return">
-        <div className="cp-ads-return-head">
-          <span>Rentabilité, leads de {monthName(last)} à {monthName(month)}</span>
-          <b className="fst-num">{plural(ads.window?.sales || 0, 'vente')} · {pct1(ads.closing_pct)}</b>
-        </div>
-        {months.map((m) => (
-          <div key={m.month} className="cp-month-row">
-            <span className="cp-month-name">{monthName(m.month)}</span>
-            <span className="cp-month-track"><i style={{ width: `${(m.sales / max) * 100}%` }} data-now={m.month === month || undefined} /></span>
-            <b className="fst-num">{m.sales}</b>
+    <Box title="Ads Meta" Icon={Megaphone} tone="ads"
+      aside={(
+        <div className="cp-when">
+          <span className="cp-pill">hors webinaire</span>
+          <div className="cp-when-switch" role="group" aria-label="Période de la carte">
+            <button type="button" className={day ? '' : 'is-on'} aria-pressed={!day} onClick={() => setDay(null)}>Mois</button>
+            <button type="button" className={day ? 'is-on' : ''} aria-pressed={!!day} onClick={() => setDay(day || range.to)}>Jour</button>
           </div>
-        ))}
-      </div>
+        </div>
+      )}>
+      {day && (
+        <div className="cp-day-nav">
+          <button type="button" className="cp-round" disabled={day <= range.from} onClick={() => setDay(shiftDay(day, -1))} aria-label="Jour précédent"><ChevronLeft size={15} /></button>
+          <span className="fst-num">{dayName(day, today)}</span>
+          <button type="button" className="cp-round" disabled={day >= range.to} onClick={() => setDay(shiftDay(day, 1))} aria-label="Jour suivant"><ChevronRight size={15} /></button>
+        </div>
+      )}
+      {day && !a ? <div className="cp-loading">{daily.error || 'Lecture du jour…'}</div> : (
+        <>
+          <div className="cp-big is-ink fst-num">
+            <Num value={a.leads} format={whole} duration={600} /><span className="cp-big-unit">{day ? 'leads reçus' : `leads reçus en ${monthName(month)}`}</span>
+            {!day && (
+              <span className="cp-per-day">
+                <b>
+                  {String(Math.round((ads.leads / daysIn(range)) * 10) / 10).replace('.', ',')}
+                  <Trend t={ads.trend} />
+                </b>
+                par jour
+              </span>
+            )}
+          </div>
+          <div className="cp-split" aria-hidden="true">
+            <i style={{ flexGrow: intake.assigned || 0 }} />
+            <i className="is-off" style={{ flexGrow: intake.not_assigned || 0 }} />
+          </div>
+          <div className="cp-tiles">
+            <Mini label="Affectés à un sales" value={count(intake.assigned || 0)} />
+            <Mini label="Non affectés" value={count(intake.not_assigned || 0)} sub={reasons} />
+            <Mini label="Coût par lead" value={a.cpl_eur == null ? '–' : eur(a.cpl_eur, 2)} sub={metaLate ? 'Meta pas encore à jour' : null} />
+            <Mini label="Budget" value={euros(a.spend_eur)} />
+          </div>
+          <AdsSectors s={a.sectors} />
+          {!day && (
+            <div className="cp-ads-return">
+              <div className="cp-ads-return-head">
+                <span>Rentabilité, leads de {monthName(last)} à {monthName(month)}</span>
+                <b className="fst-num">{plural(ads.window?.sales || 0, 'vente')} · {pct1(ads.closing_pct)}</b>
+              </div>
+              {months.map((m) => (
+                <div key={m.month} className="cp-month-row">
+                  <span className="cp-month-name">{monthName(m.month)}</span>
+                  <span className="cp-month-track"><i style={{ width: `${(m.sales / max) * 100}%` }} data-now={m.month === month || undefined} /></span>
+                  <b className="fst-num">{m.sales}</b>
+                </div>
+              ))}
+            </div>
+          )}
+        </>
+      )}
     </Box>
   );
 }
@@ -512,7 +567,7 @@ export default function CeoCockpit() {
       {d && tab === 'overview' && (
         <div className={`cp-grid${loading ? ' is-stale' : ''}`}>
           <SalesHero d={d} month={month} onOpen={setOpen} />
-          <AdsCard ads={d.ads} month={month} range={range} />
+          <AdsCard key={month} ads={d.ads} month={month} range={range} />
           <PresenceCard rdv={d.rdv} />
           <ActivityCard a={d.activity} />
         </div>

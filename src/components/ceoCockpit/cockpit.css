@@ -482,3 +482,10 @@
 .cp-kpis-block { display: flex; flex-direction: column; gap: 10px; }
 .cp-kpis-head { font-size: 12.5px; color: var(--muted); }
 .is-ads .cp-kpis-head { color: #5f7f57; }
+/* Carte Ads Meta : le mois ou un jour */
+.cp-when { display: inline-flex; align-items: center; gap: 8px; }
+.cp-when-switch { display: inline-flex; padding: 3px; border-radius: 999px; background: #fff; border: 1px solid #d6ecce; }
+.cp-when-switch button { font: inherit; font-size: 12.5px; padding: 3px 11px; border: 0; border-radius: 999px; background: none; color: #5f7f57; cursor: pointer; }
+.cp-when-switch button.is-on { background: #3f7a32; color: #fff; }
+.cp-day-nav { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 500; color: #1f4a17; }
+.cp-day-nav .cp-round { width: 28px; height: 28px; }
