@@ -339,7 +339,34 @@ const dayName = (day, today) => (day === today ? "Aujourd'hui" : day === shiftDa
 
 const eur2 = (n) => (n == null ? '–' : eur(n, 2));
 
-// Dépense Meta de la période, comme le Gestionnaire de publicités : campagne, ensemble de publicités, publicité.
+// Dépense Meta de la période, lisible d'un coup d'œil : combien, où est allé l'argent, puis pub par pub comme le
+// Gestionnaire de publicités (campagne, ensemble de publicités, publicité).
+const SMALL_AD_EUR = 1;
+const perLead = (spend, leads) => (leads ? `${eur2(spend / leads)} par lead` : 'aucun lead');
+
+function SpendAds({ ads }) {
+  const shown = ads.filter((x) => x.spend_eur >= SMALL_AD_EUR);
+  const small = ads.filter((x) => x.spend_eur < SMALL_AD_EUR);
+  return (
+    <>
+      {shown.map((x) => (
+        <div key={x.ad} className="cp-spend-ad fst-num">
+          <span className="cp-spend-ad-name">{x.ad}{x.webinar && <em className="cp-spend-tag">webinaire</em>}</span>
+          <span className="cp-spend-n">{x.leads ? plural(x.leads, 'lead') : '–'}</span>
+          <span className="cp-spend-eur">{eur2(x.spend_eur)}</span>
+        </div>
+      ))}
+      {small.length > 0 && (
+        <div className="cp-spend-ad is-small fst-num" title={small.map((x) => x.ad).join(', ')}>
+          <span className="cp-spend-ad-name">{plural(small.length, 'autre pub')} à moins de 1 €</span>
+          <span className="cp-spend-n" />
+          <span className="cp-spend-eur">{eur2(small.reduce((t, x) => t + x.spend_eur, 0))}</span>
+        </div>
+      )}
+    </>
+  );
+}
+
 function SpendDrawer({ open, title, state, onClose }) {
   useEffect(() => {
     if (!open) return undefined;
@@ -349,7 +376,10 @@ function SpendDrawer({ open, title, state, onClose }) {
   }, [open, onClose]);
   const d = state.data;
   const camps = d?.spend_detail || [];
+  const total = d?.spend_total_eur || 0;
+  const leads = camps.reduce((t, c) => t + c.leads, 0);
   const webinar = camps.flatMap((c) => c.adsets.flatMap((a) => a.ads.filter((x) => x.webinar)));
+  const webinarEur = webinar.reduce((t, x) => t + x.spend_eur, 0);
   return createPortal(
     <AnimatePresence>
       {open && (
@@ -358,43 +388,52 @@ function SpendDrawer({ open, title, state, onClose }) {
           <Motion.aside key="drawer" className="cp-drawer" role="dialog" aria-label="Dépense Meta"
             initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ duration: 0.34, ease: EASE }}>
             <header className="cp-drawer-head">
-              <div>
-                <h3 className="cp-drawer-title">Dépense Meta · {title}</h3>
-                {d && <p className="cp-drawer-sub fst-num">{eur2(d.spend_total_eur)} · {plural(d.meta_leads || 0, 'lead')} Meta</p>}
-              </div>
+              <h3 className="cp-drawer-title">Dépense Meta · {title}</h3>
               <button type="button" className="cp-close" onClick={onClose} aria-label="Fermer"><X size={17} /></button>
             </header>
             <div className="cp-drawer-body">
               {!d ? <div className="cp-loading">{state.error || 'Lecture de la dépense…'}</div> : (
                 <>
-                  <div className="cp-spend-sum fst-num">
-                    <div><span>Total Meta</span><b>{eur2(d.spend_total_eur)}</b></div>
-                    {webinar.length > 0 && (
-                      <div className="is-minus"><span>Compté au webinaire · {webinar.map((x) => x.ad).join(', ')}</span><b>− {eur2(webinar.reduce((t, x) => t + x.spend_eur, 0))}</b></div>
+                  <div className="cp-spend-hero fst-num">
+                    <div className="cp-spend-big">{eur2(total)}<span>dépensés</span></div>
+                    <div className="cp-spend-facts">
+                      <span><b>{whole(leads)}</b> leads Meta</span>
+                      <span><b>{leads ? eur2(total / leads) : '–'}</b> par lead</span>
+                    </div>
+                    {webinarEur > 0 && (
+                      <p className="cp-spend-note">
+                        Dont {eur2(webinarEur)} sur {webinar.map((x) => x.ad).join(', ')}, dont les leads arrivent sur l'inscription au
+                        webinaire : la carte compte {eur2(d.spend_eur)} hors webinaire.
+                      </p>
                     )}
-                    <div className="is-total"><span>Hors webinaire</span><b>{eur2(d.spend_eur)}</b></div>
                   </div>
+
+                  <span className="cp-drawer-eyebrow">Où est allé l'argent</span>
+                  <div className="cp-spend-split fst-num">
+                    {camps.map((c) => (
+                      <div key={`${c.account_id}-${c.campaign}`} className="cp-spend-share">
+                        <div className="cp-spend-share-top">
+                          <span><b>{c.campaign}</b><small>{c.account || `Compte ${c.account_id}`}</small></span>
+                          <span className="cp-spend-share-eur"><b>{eur2(c.spend_eur)}</b><small>{total ? Math.round((c.spend_eur / total) * 100) : 0} %</small></span>
+                        </div>
+                        <span className="cp-spend-track"><i style={{ width: `${total ? (c.spend_eur / total) * 100 : 0}%` }} /></span>
+                        <span className="cp-spend-share-sub">{plural(c.leads, 'lead')} · {perLead(c.spend_eur, c.leads)}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <span className="cp-drawer-eyebrow">Pub par pub</span>
                   {camps.map((c) => (
                     <section key={`${c.account_id}-${c.campaign}`} className="cp-spend-camp">
-                      <div className="cp-spend-row is-camp fst-num">
-                        <span><b>{c.campaign}</b><small>Compte {c.account_id} · {c.portfolio}</small></span>
-                        <span className="cp-spend-n">{plural(c.leads, 'lead')}</span>
-                        <b className="cp-spend-eur">{eur2(c.spend_eur)}</b>
-                      </div>
+                      <div className="cp-spend-camp-head"><b>{c.campaign}</b><small>{c.account || `Compte ${c.account_id}`}</small></div>
                       {c.adsets.map((a) => (
                         <div key={a.adset} className="cp-spend-set">
-                          <div className="cp-spend-row is-set fst-num">
-                            <span>{a.adset}</span>
-                            <span className="cp-spend-n">{plural(a.leads, 'lead')}{a.leads ? ` · ${eur2(a.spend_eur / a.leads)}` : ''}</span>
+                          <div className="cp-spend-set-head fst-num">
+                            <span className="cp-spend-ad-name">{a.adset}</span>
+                            <span className="cp-spend-n">{plural(a.leads, 'lead')} · {perLead(a.spend_eur, a.leads)}</span>
                             <b className="cp-spend-eur">{eur2(a.spend_eur)}</b>
                           </div>
-                          {a.ads.map((x) => (
-                            <div key={x.ad} className="cp-spend-row is-ad fst-num">
-                              <span>{x.ad}{x.webinar && <em className="cp-spend-tag">webinaire</em>}</span>
-                              <span className="cp-spend-n">{x.leads || ''}</span>
-                              <span className="cp-spend-eur">{eur2(x.spend_eur)}</span>
-                            </div>
-                          ))}
+                          <SpendAds ads={a.ads} />
                         </div>
                       ))}
                     </section>
@@ -410,6 +449,12 @@ function SpendDrawer({ open, title, state, onClose }) {
     document.querySelector('.fst-root') || document.body,
   );
 }
+
+const dayTitle = (day, today) => {
+  const name = dayName(day, today);
+  const date = `${Number(day.slice(8, 10)) === 1 ? '1er' : Number(day.slice(8, 10))} ${monthName(day)}`;
+  return name === "Aujourd'hui" || name === 'Hier' ? `${name}, ${date}` : date;
+};
 
 function AdsCard({ ads, month, range }) {
   const today = parisToday();
@@ -476,7 +521,7 @@ function AdsCard({ ads, month, range }) {
             </button>
           </div>
           <AdsSectors s={a.sectors} />
-          <SpendDrawer open={detail} title={day ? dayName(day, today) : `${monthName(month)[0].toUpperCase()}${monthName(month).slice(1)}`}
+          <SpendDrawer open={detail} title={day ? dayTitle(day, today) : `${monthName(month)[0].toUpperCase()}${monthName(month).slice(1)}`}
             state={spend} onClose={closeDetail} />
           {!day && (
             <div className="cp-ads-return">
