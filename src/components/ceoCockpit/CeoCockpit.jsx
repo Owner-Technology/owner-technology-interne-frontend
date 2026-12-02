@@ -3,13 +3,16 @@
 // setters. Le serveur compte (/api/v1/lead-statistics/cockpit), la page montre.
 // Style Owner (kit Finance) ; les canaux en étiquettes « ticket » aux couleurs des canaux d'acquisition.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { AnimatePresence, motion as Motion } from 'framer-motion';
 import {
   ArrowUpRight, CalendarCheck, ChevronLeft, ChevronRight, Briefcase, Gift, Globe, Handshake, Megaphone, Phone, PhoneOutgoing,
   Presentation, Trophy, Users, UtensilsCrossed, HardHat, Ambulance, Baby, Pill, Truck, HandHeart, Laptop, Building2, KeyRound, Store,
   Shapes,
-  TrendingUp, TrendingDown,
+  TrendingUp, TrendingDown, ChevronRight as Chevron, X,
 } from 'lucide-react';
 import apiClient from '../../services/apiClient';
+import { EASE } from '../perfSales/motion.jsx';
 import { Num, Page, Reveal } from '../../pages/TrackingSheetFinance/components/PageKit.jsx';
 import { count, eur, plural } from '../../pages/TrackingSheetFinance/statistics/model.js';
 import { acquisitionColor, acquisitionFamily } from '../../utils/acquisitionColors.js';
@@ -22,6 +25,7 @@ const monthLabel = (m) => `${monthName(m)} ${m.slice(0, 4)}`;
 const euros = (n) => (n == null ? '–' : eur(Math.round(n)));
 const pct1 = (n) => (n == null ? '–' : `${String(n).replace('.', ',')} %`);
 const whole = (n) => count(Math.round(n || 0));
+const decimal = (n) => String(n).replace('.', ',');
 
 const CHANNEL_ICON = {
   meta_ads: Megaphone, cold_call: Phone, webinar: Presentation, setters: PhoneOutgoing, organic: Globe, partners: Handshake,
@@ -87,9 +91,34 @@ const Mini = ({ label, value, sub }) => (
   </div>
 );
 
-function SalesHero({ d, month }) {
+// Rentable ou pas : seulement les canaux payants (Ads Meta, webinaires) ; les autres sont de l'organique.
+function profitText(p) {
+  if (!p) return null;
+  return p.margin_eur >= 0 ? 'Rentable' : 'Pas rentable';
+}
+
+function ChannelTip({ c, p }) {
+  return (
+    <span className="cp-tip" role="presentation">
+      {p ? (
+        <>
+          <b>{profitText(p)}</b> · {p.ratio == null ? '–' : decimal(p.ratio)} € d'ARR pour 1 € dépensé<br />
+          <span>{euros(p.arr_eur)} d'ARR · {euros(p.cost_eur)} de coûts</span>
+        </>
+      ) : (
+        <>
+          <b>{plural(c.net || 0, 'vente')}</b> · {euros(c.arr_eur)} d'ARR<br />
+          <span>{c.leads ? `${count(c.leads)} leads · ` : ''}cliquer pour le détail</span>
+        </>
+      )}
+    </span>
+  );
+}
+
+function SalesHero({ d, month, onOpen }) {
   const s = d.sales;
   const total = d.channels.reduce((a, c) => a + (c.net || 0), 0) || 1;
+  const profit = d.profit || {};
   return (
     <Box title={`Ventes de ${monthName(month)}`} Icon={Trophy} className="cp-hero">
       <div className="cp-big fst-num"><Num value={s.net ?? s.count} format={whole} duration={900} /><span className="cp-big-unit">ventes</span></div>
@@ -104,17 +133,116 @@ function SalesHero({ d, month }) {
         ))}
       </div>
       <div className="cp-channels">
-        {d.channels.map((c) => (
-          <div key={c.key} className="cp-channel">
-            <Ticket channel={c.key} label={c.label} small />
-            <span className="cp-channel-n fst-num"><b>{plural(c.net || 0, 'vente')}</b><small>{c.leads ? `${count(c.leads)} leads` : ''}</small></span>
-            <span className="cp-channel-share fst-num">{Math.round(((c.net || 0) / total) * 100)} %</span>
-          </div>
-        ))}
+        {d.channels.map((c) => {
+          const p = profit[c.key];
+          return (
+            <button key={c.key} type="button" className="cp-channel is-link" onClick={() => onOpen(c.key)}>
+              <ChannelTip c={c} p={p} />
+              <span className="cp-channel-name">
+                <Ticket channel={c.key} label={c.label} small />
+                {p && <span className={`cp-profit-pill${p.margin_eur >= 0 ? '' : ' is-loss'}`}>{profitText(p)}</span>}
+              </span>
+              <span className="cp-channel-n fst-num"><b>{plural(c.net || 0, 'vente')}</b><small>{c.leads ? `${count(c.leads)} leads` : ''}</small></span>
+              <span className="cp-channel-share fst-num">{Math.round(((c.net || 0) / total) * 100)} %</span>
+              <Chevron className="cp-channel-go" size={15} />
+            </button>
+          );
+        })}
       </div>
     </Box>
   );
 }
+
+const COST_ROWS = [
+  ['ads', 'Pub Meta'],
+  ['commissions', 'Variable des ventes'],
+  ['sales_team', 'Fixes et primes des sales'],
+  ['setters', 'Primes des setters'],
+];
+
+function ProfitBlock({ p }) {
+  const largest = Math.max(1, ...COST_ROWS.map(([k]) => p.costs[k] || 0));
+  const note = {
+    sales_team: `${decimal(p.sales_share_pct)} % des ventes du mois`,
+    setters: `${count(p.setters_rdv_held)} RDV webinaire honorés`,
+    commissions: 'commission du sales et part du head',
+  };
+  return (
+    <section className="cp-drawer-profit">
+      <div className={`cp-profit-hero${p.margin_eur >= 0 ? '' : ' is-loss'}`}>
+        <span className="cp-profit-label">{profitText(p)}</span>
+        <span className="cp-profit-margin fst-num">{p.margin_eur >= 0 ? '+' : ''}{euros(p.margin_eur)}</span>
+        <span className="cp-profit-sub fst-num">{p.ratio == null ? '–' : decimal(p.ratio)} € d'ARR pour 1 € dépensé</span>
+      </div>
+      <div className="cp-profit-lines fst-num">
+        <div className="cp-profit-line is-total"><span>ARR Owner signé</span><b>{euros(p.arr_eur)}</b></div>
+        {COST_ROWS.filter(([k]) => p.costs[k] != null).map(([k, label]) => (
+          <div key={k} className="cp-profit-line">
+            <span>{label}{note[k] && <small>{note[k]}</small>}</span>
+            <div className="cp-profit-bar"><i style={{ width: `${((p.costs[k] || 0) / largest) * 100}%` }} /></div>
+            <b>{euros(p.costs[k])}</b>
+          </div>
+        ))}
+        <div className="cp-profit-line is-total"><span>Coûts du mois</span><b>{euros(p.cost_eur)}</b></div>
+      </div>
+    </section>
+  );
+}
+
+function ChannelDrawer({ d, channel, month, onClose }) {
+  useEffect(() => {
+    if (!channel) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [channel, onClose]);
+  const c = d.channels.find((x) => x.key === channel);
+  const p = (d.profit || {})[channel];
+  const rows = (d.channel_sales || {})[channel] || [];
+  return createPortal(
+    <AnimatePresence>
+      {c && (
+        <>
+          <Motion.div key="scrim" className="cp-scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
+          <Motion.aside key="drawer" className="cp-drawer" role="dialog" aria-label={`Ventes ${c.label}`}
+            initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ duration: 0.34, ease: EASE }}>
+            <header className="cp-drawer-head">
+              <div>
+                <Ticket channel={c.key} label={c.label} />
+                <p className="cp-drawer-sub fst-num">{plural(c.net || 0, 'vente')} en {monthName(month)} · {euros(c.arr_eur)} d'ARR</p>
+              </div>
+              <button type="button" className="cp-close" onClick={onClose} aria-label="Fermer"><X size={17} /></button>
+            </header>
+            <div className="cp-drawer-body">
+              {p && <ProfitBlock p={p} />}
+              <span className="cp-drawer-eyebrow">Ventes signées</span>
+              {rows.map((r) => (
+                <div key={`${r.signed_at}-${r.client}`} className={`cp-sale${r.retracted ? ' is-retracted' : ''}`}>
+                  <div className="cp-sale-main">
+                    <b>{r.client}</b>
+                    <span>{r.sales_person} · {dayLabel(r.signed_at)}{r.headcount ? ` · ${r.headcount} salariés` : ''}{r.part_label ? ` · ${r.part_label}` : ''}</span>
+                    {(r.retracted || r.finance_status) && <span className="cp-sale-state">{r.retracted ? 'Rétractée' : r.finance_status}</span>}
+                  </div>
+                  <div className="cp-sale-amount fst-num">
+                    <b>{euros(r.arr_eur)}</b>
+                    <span>{euros(r.commission_eur)} de variable</span>
+                  </div>
+                </div>
+              ))}
+              {!rows.length && <div className="cp-drawer-empty">Aucune vente signée.</div>}
+            </div>
+          </Motion.aside>
+        </>
+      )}
+    </AnimatePresence>,
+    document.querySelector('.fst-root') || document.body,   // dans la page : sa police et ses couleurs
+  );
+}
+
+const dayLabel = (iso) => {
+  const d = new Date(iso);
+  return `${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'Europe/Paris' })}`;
+};
 
 // Un picto par secteur (taxonomie Owner, la même que les préférences des sales).
 const SECTOR_ICON = {
@@ -158,8 +286,6 @@ function AdsSectors({ s }) {
 function daysIn(range) {
   return Math.round((Date.parse(range.to) - Date.parse(range.from)) / 86400000) + 1;
 }
-
-const decimal = (n) => String(n).replace('.', ',');
 
 function Trend({ t }) {
   if (!t || t.direction === 'flat') return null;
@@ -339,6 +465,8 @@ export default function CeoCockpit() {
   const [month, setMonth] = useState(today.slice(0, 7));
   const range = useMemo(() => monthRange(month, today), [month, today]);
   const { data: d, loading, error } = useCockpit(range);
+  const [open, setOpen] = useState(null);
+  const close = useCallback(() => setOpen(null), []);
   const isCurrent = month === today.slice(0, 7);
 
   return (
@@ -354,12 +482,13 @@ export default function CeoCockpit() {
       {!d && loading && <div className="cp-loading">Chargement des chiffres de {monthLabel(month)}…</div>}
       {d && (
         <div className={`cp-grid${loading ? ' is-stale' : ''}`}>
-          <SalesHero d={d} month={month} />
+          <SalesHero d={d} month={month} onOpen={setOpen} />
           <AdsCard ads={d.ads} month={month} range={range} />
           <PresenceCard rdv={d.rdv} />
           <ActivityCard a={d.activity} />
         </div>
       )}
+      {d && <ChannelDrawer d={d} channel={open} month={month} onClose={close} />}
     </Page>
   );
 }
