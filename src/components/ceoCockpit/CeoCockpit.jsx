@@ -21,6 +21,7 @@ import { Box, Mini } from './parts.jsx';
 import CreativeThumb from '../../pages/MetaAds/CreativeThumb.jsx';
 import { cockpitTheme } from '../../pages/MetaAds/theme.js';
 import AdSwitch from './AdSwitch.jsx';
+import { MetaLogo, PLATFORM_NAME, PlatformMark } from './AdsMark.jsx';
 import './cockpit.css';
 
 // La page Meta Ads, chargée seulement à l'ouverture de son onglet.
@@ -494,7 +495,7 @@ function SpendDrawer({ open, title, state, onClose }) {
   );
 }
 
-// Budgets Meta jour par jour (dev 02/12/2026) : un jour choisi (aujourd'hui par défaut, relu toutes les 2 min) et le
+// Budgets Ads jour par jour (dev 02/12/2026) : un jour choisi (aujourd'hui par défaut, relu toutes les 2 min) et le
 // mois jour par jour. Le budget d'un jour se corrige depuis ce jour-là ; tout reste en historique côté serveur.
 function useBudgetDay(day, range, today) {
   const [state, setState] = useState({ key: '', data: null, error: '' });
@@ -520,21 +521,81 @@ function budgetState(spend, budget, isToday) {
   return { tone: 'ok', text: isToday ? `Reste ${euros(budget - spend)}` : `${euros(budget - spend)} sous le budget`, pct: Math.round((spend / budget) * 100) };
 }
 
-function BudgetFigure({ spend, budget, isToday }) {
+// Une teinte par budget, gardée d'une vue à l'autre (le total, la ligne du budget, le mois).
+const BUDGET_HUES = ['#4f7cf0', '#1fa597', '#e0962e', '#9a7ae0', '#d0668e'];
+const OTHER_HUE = '#c9c3b8';
+const signed = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${euros(Math.abs(n))}`;
+
+function BudgetPill({ spend, budget, isToday }) {
   const st = budgetState(spend, budget, isToday);
+  if (st.tone === 'none') return <span className="cp-bud-pill is-none">Pas de budget</span>;
   return (
-    <>
-      <div className="cp-bud-num fst-num"><b>{euros(spend)}</b>{budget != null && <span>sur {euros(budget)}</span>}</div>
-      <span className={`cp-bud-state is-${st.tone}`}>{st.text}{st.pct != null && <i className="fst-num">{st.pct} %</i>}</span>
-    </>
+    <span className={`cp-bud-pill is-${st.tone}`}>
+      {st.tone === 'over' ? <TrendingUp size={13} strokeWidth={2.2} /> : null}
+      {st.tone === 'over' ? `${signed(spend - budget)} au-dessus` : isToday ? `Reste ${euros(budget - spend)}` : `${euros(budget - spend)} sous le budget`}
+    </span>
   );
 }
 
-function BudgetTile({ b, day, isToday, onSaved }) {
+// Le total : un grand chiffre, puis la dépense en traits, une couleur par budget, et le repère du budget prévu.
+function BudgetHero({ t, lines, isToday }) {
+  const spend = num(t.spend_eur), budget = num(t.daily_budget_eur), other = num(t.other_spend_eur) || 0;
+  const scale = Math.max(spend, budget || 0, 1);
+  const parts = [...lines.map((l) => ({ key: l.key, label: l.label, hue: l.hue, v: num(l.spend_eur) || 0 })),
+    ...(other > 0 ? [{ key: 'other', label: 'Hors budget', hue: OTHER_HUE, v: other }] : [])];
+  let at = 0;
+  const segs = parts.map((p) => { const s = { ...p, from: at, to: at + p.v }; at += p.v; return s; });
+  const TICKS = 72;
+  const ticks = Array.from({ length: TICKS }, (_, i) => {
+    const pos = ((i + 0.5) / TICKS) * scale;
+    const seg = segs.find((s) => pos >= s.from && pos < s.to);
+    return { hue: seg?.hue, past: budget != null && pos > budget && pos <= spend };
+  });
+  const pct = budget ? Math.round((spend / budget) * 100) : null;
+  return (
+    <div className="cp-bud-hero">
+      <span className="cp-bud-kicker">{isToday ? "Dépensé aujourd'hui" : 'Dépensé ce jour-là'}</span>
+      <div className="cp-bud-hero-num fst-num">
+        <b>{euros(spend)}</b>
+        <BudgetPill spend={spend} budget={budget} isToday={isToday} />
+      </div>
+      <span className="cp-bud-hero-sub fst-num">
+        {budget == null ? 'Aucun budget fixé ce jour-là' : <>sur <b>{euros(budget)}</b> prévus · {pct} %</>}
+      </span>
+      <div className="cp-bud-snap" aria-hidden="true">
+        <div className="cp-bud-snap-pins">
+          {segs.filter((s) => s.v > 0).map((s) => (
+            <span key={s.key} className="cp-bud-pin" style={{ left: `${(s.from / scale) * 100}%`, '--hue': s.hue }}>
+              <b className="fst-num">{euros(s.v)}</b><small>{s.label}</small>
+            </span>
+          ))}
+        </div>
+        <div className="cp-bud-ticks" style={{ gridTemplateColumns: `repeat(${TICKS}, minmax(0, 1fr))` }}>
+          {ticks.map((k, i) => <i key={i} className={k.hue ? (k.past ? 'is-past' : '') : 'is-empty'} style={k.hue ? { '--hue': k.hue } : undefined} />)}
+          {budget != null && (
+            <span className={`cp-bud-mark${budget / scale > 0.7 ? ' is-end' : ''}`} style={{ left: `${(budget / scale) * 100}%` }}>
+              <small className="fst-num">Budget {euros(budget)}</small>
+            </span>
+          )}
+        </div>
+      </div>
+      <dl className="cp-bud-rows fst-num">
+        <div><dt>Leads</dt><dd>{count(t.leads || 0)}</dd></div>
+        <div><dt>Coût par lead</dt><dd>{cpl(spend, t.leads)}</dd></div>
+        {budget != null && spend > budget && <div className="is-over"><dt>Au-dessus du budget</dt><dd>{euros(spend - budget)}</dd></div>}
+        {other > 0 && <div><dt>Hors budget</dt><dd>{euros(other)}</dd></div>}
+      </dl>
+    </div>
+  );
+}
+
+// Un budget : sa teinte, sa dépense contre le prévu (repère au budget, dépassement hachuré), son coût par lead.
+function BudgetLine({ b, day, isToday, onSaved }) {
   const [edit, setEdit] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const spend = num(b.spend_eur), budget = num(b.daily_budget_eur), cplMax = num(b.cpl_max_eur);
+  const spend = num(b.spend_eur) || 0, budget = num(b.daily_budget_eur), cplMax = num(b.cpl_max_eur);
+  const scale = Math.max(spend, budget || 0, 1);
   const save = async (e) => {
     e.preventDefault();
     const daily = Number(String(edit.budget).replace(',', '.')), max = Number(String(edit.cpl).replace(',', '.'));
@@ -549,11 +610,12 @@ function BudgetTile({ b, day, isToday, onSaved }) {
       setError(err?.data?.detail || 'Pas enregistré.');
     } finally { setBusy(false); }
   };
+  const inPart = budget == null ? spend : Math.min(spend, budget);
   const over = budget != null && spend > budget;
   return (
-    <div className={`cp-bud${over ? ' is-over' : ''}${edit ? ' is-editing' : ''}`}>
-      <div className="cp-bud-top">
-        <span className="cp-bud-name">{b.label}</span>
+    <div className={`cp-bud-line${over ? ' is-over' : ''}`} style={{ '--hue': b.hue }}>
+      <div className="cp-bud-line-head">
+        <span className="cp-bud-line-name"><i />{b.label}</span>
         {!edit && (
           <button type="button" className="cp-bud-pen" onClick={() => setEdit({ budget: budget == null ? '' : String(budget), cpl: cplMax == null ? '' : String(cplMax) })}
             aria-label={`Modifier le budget ${b.label}`}><Pencil size={14} /></button>
@@ -571,11 +633,22 @@ function BudgetTile({ b, day, isToday, onSaved }) {
         </form>
       ) : (
         <>
-          <BudgetFigure spend={spend} budget={budget} isToday={isToday} />
-          <div className="cp-bud-facts fst-num">
-            <span>{plural(b.leads, 'lead')}</span>
-            <span className={b.over_cpl ? 'is-over' : ''}>{b.cpl_eur == null ? 'aucun lead' : `${eur2(num(b.cpl_eur))} / lead`}</span>
-            {cplMax != null && <span>max {euros(cplMax)}</span>}
+          <div className="cp-bud-line-num fst-num">
+            <b>{euros(spend)}</b>
+            {budget != null && <span>sur {euros(budget)}</span>}
+            <BudgetPill spend={spend} budget={budget} isToday={isToday} />
+          </div>
+          <div className="cp-bud-gauge" aria-hidden="true">
+            <i className="cp-bud-gauge-in" style={{ width: `${(inPart / scale) * 100}%` }} />
+            {over && <i className="cp-bud-gauge-out" style={{ left: `${(budget / scale) * 100}%`, width: `${((spend - budget) / scale) * 100}%` }} />}
+            {budget != null && <i className="cp-bud-gauge-mark" style={{ left: `${(budget / scale) * 100}%` }} />}
+          </div>
+          <div className="cp-bud-line-facts fst-num">
+            {b.leads ? <span>{plural(b.leads, 'lead')}</span> : <span className={spend > 0 ? 'is-over' : ''}>aucun lead</span>}
+            {b.cpl_eur != null && (
+              <span className={cplMax != null && num(b.cpl_eur) > cplMax ? 'is-over' : ''}>{eur2(num(b.cpl_eur))} / lead</span>
+            )}
+            {cplMax != null && <span>max {euros(cplMax)} / lead</span>}
           </div>
         </>
       )}
@@ -583,31 +656,44 @@ function BudgetTile({ b, day, isToday, onSaved }) {
   );
 }
 
-function BudgetStrip({ history, month, day, today, onPick }) {
+// Le mois, jour par jour : la dépense empilée par budget (le jour choisi plein, les autres hachurés) et le budget prévu.
+function BudgetMonth({ history, hues, month, day, today, onPick }) {
   const byDay = new Map(history.map((h) => [h.day, h]));
   const last = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate();
   const days = Array.from({ length: last }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`);
-  const top = Math.max(1, ...history.map((h) => Math.max(num(h.spend_eur) || 0, num(h.daily_budget_eur) || 0))) * 1.08;
+  const top = Math.max(1, ...history.map((h) => Math.max(num(h.spend_eur) || 0, num(h.daily_budget_eur) || 0))) * 1.3;
+  const overDays = history.filter((h) => h.daily_budget_eur != null && num(h.spend_eur) > num(h.daily_budget_eur)).length;
   return (
-    <div className="cp-bud-strip">
-      <div className="cp-bud-strip-head">
-        <span>{monthName(month)[0].toUpperCase()}{monthName(month).slice(1)}, jour par jour</span>
-        <span className="cp-bud-legend"><i className="is-in" />dans le budget<i className="is-out" />dépassement<i className="is-line" />budget</span>
+    <div className="cp-bud-month">
+      <div className="cp-bud-month-head">
+        <span><b>{monthName(month)[0].toUpperCase()}{monthName(month).slice(1)}</b>, jour par jour
+          {overDays > 0 && <em className="fst-num"> · {plural(overDays, 'jour')} au-dessus du budget</em>}
+        </span>
+        <span className="cp-bud-legend">
+          {[...hues].map(([key, v]) => <span key={key}><i style={{ background: v.hue }} />{v.label}</span>)}
+          <span><i className="is-line" />budget</span>
+        </span>
       </div>
       <div className="cp-bud-cols" style={{ gridTemplateColumns: `repeat(${last}, minmax(0, 1fr))` }}>
         {days.map((d) => {
           const h = byDay.get(d);
           const spend = num(h?.spend_eur) || 0, budget = num(h?.daily_budget_eur);
-          const inPart = budget == null ? spend : Math.min(spend, budget);
           const outPart = budget == null ? 0 : Math.max(0, spend - budget);
-          const label = h ? `${dayShort(d)} : ${euros(spend)}${budget != null ? ` pour ${euros(budget)} prévus${outPart ? `, dépassé de ${euros(outPart)}` : ''}` : ''}` : dayShort(d);
+          const label = h ? `${dayShort(d)} : ${euros(spend)}${budget != null ? ` pour ${euros(budget)} prévus${outPart ? `, ${euros(outPart)} au-dessus` : ''}` : ''}` : dayShort(d);
+          let base = 0;
+          const stack = (h?.budgets || []).map((x) => { const v = num(x.spend_eur) || 0; const s = { key: x.key, v, from: base }; base += v; return s; });
+          const rest = Math.max(0, spend - base);
           return (
             <button key={d} type="button" className={`cp-bud-col${d === day ? ' is-on' : ''}${outPart ? ' is-over' : ''}`} disabled={!h || d > today}
               onClick={() => onPick(d)} title={label} aria-label={label} aria-pressed={d === day}>
               <span className="cp-bud-bar">
-                {budget != null && <i className="cp-bud-line" style={{ bottom: `${(budget / top) * 100}%` }} />}
-                <i className="cp-bud-in" style={{ height: `${(inPart / top) * 100}%` }} />
-                {outPart > 0 && <i className="cp-bud-out" style={{ bottom: `${(inPart / top) * 100}%`, height: `${(outPart / top) * 100}%` }} />}
+                {d === day && spend > 0 && <em className="cp-bud-bar-val fst-num" style={{ bottom: `calc(${(spend / top) * 100}% + 6px)` }}>{euros(spend)}</em>}
+                {stack.map((s) => s.v > 0 && (
+                  <i key={s.key} className="cp-bud-seg" style={{ '--hue': hues.get(s.key)?.hue, bottom: `${(s.from / top) * 100}%`, height: `${(s.v / top) * 100}%` }} />
+                ))}
+                {rest > 0 && <i className="cp-bud-seg" style={{ '--hue': OTHER_HUE, bottom: `${(base / top) * 100}%`, height: `${(rest / top) * 100}%` }} />}
+                {outPart > 0 && <i className="cp-bud-over" style={{ bottom: `${(budget / top) * 100}%`, height: `${(outPart / top) * 100}%` }} />}
+                {budget != null && <i className="cp-bud-limit" style={{ bottom: `${(budget / top) * 100}%` }} />}
               </span>
               <small className="fst-num">{Number(d.slice(8, 10))}</small>
             </button>
@@ -618,15 +704,19 @@ function BudgetStrip({ history, month, day, today, onPick }) {
   );
 }
 
+// Budgets Ads : toutes les régies (Meta aujourd'hui ; Google Ads et ChatGPT Ads viendront), un jour choisi et le mois.
 function BudgetsCard({ month, range }) {
   const today = parisToday();
   const [day, setDay] = useState(range.to);
   useEffect(() => { setDay(range.to); }, [range.to]);
   const { data, error, fresh, load } = useBudgetDay(day, range, today);
-  const isToday = day === today;
-  const t = data?.total;
+  const shown = data?.day || day;              // le jour des chiffres affichés (le précédent tant que le nouveau charge)
+  const isToday = shown === today;
+  const hues = useMemo(() => new Map((data?.budgets || []).map((b, i) => [b.key, { hue: BUDGET_HUES[i % BUDGET_HUES.length], label: b.label }])),
+    [data?.budgets]);
+  const lines = (data?.budgets || []).map((b) => ({ ...b, hue: hues.get(b.key)?.hue }));
   return (
-    <Box title="Budgets Meta" Icon={Wallet} className="cp-bud-box"
+    <Box title="Budgets Ads" Icon={Wallet} className="cp-bud-box"
       aside={(
         <div className="cp-day-nav is-inline">
           <button type="button" className="cp-round" disabled={day <= range.from} onClick={() => setDay(shiftDay(day, -1))} aria-label="Jour précédent"><ChevronLeft size={15} /></button>
@@ -636,19 +726,24 @@ function BudgetsCard({ month, range }) {
       )}>
       {!data ? <div className="cp-loading">{error || 'Lecture des budgets…'}</div> : (
         <div className={`cp-bud-body${fresh ? '' : ' is-stale'}`}>
-          <div className="cp-bud-grid">
-            <div className={`cp-bud is-total${t.daily_budget_eur != null && num(t.budgeted_spend_eur) > num(t.daily_budget_eur) ? ' is-over' : ''}`}>
-              <div className="cp-bud-top"><span className="cp-bud-name">{isToday ? 'Total du jour' : 'Total'}</span></div>
-              <BudgetFigure spend={num(t.spend_eur)} budget={num(t.daily_budget_eur)} isToday={isToday} />
-              <div className="cp-bud-facts fst-num">
-                <span>{plural(t.leads, 'lead')}</span>
-                <span>{cpl(num(t.spend_eur), t.leads)} / lead</span>
-                {num(data.other.spend_eur) > 0 && <span>dont {euros(num(data.other.spend_eur))} hors budget</span>}
-              </div>
+          <div className="cp-bud-main">
+            <BudgetHero t={data.total} lines={lines} isToday={isToday} />
+            <div className="cp-bud-side">
+              {(data.platforms || []).map((p) => (
+                <section key={p.platform} className="cp-bud-plat">
+                  <header className="cp-bud-plat-head">
+                    <span className="cp-bud-plat-mark"><PlatformMark platform={p.platform} size={20} /></span>
+                    <b>{p.label || PLATFORM_NAME[p.platform]}</b>
+                    <span className="fst-num">{euros(num(p.spend_eur))}{p.daily_budget_eur != null && ` sur ${euros(num(p.daily_budget_eur))}`}</span>
+                  </header>
+                  {lines.filter((b) => b.platform === p.platform).map((b) => (
+                    <BudgetLine key={`${b.key}-${shown}`} b={b} day={shown} isToday={isToday} onSaved={load} />
+                  ))}
+                </section>
+              ))}
             </div>
-            {data.budgets.map((b) => <BudgetTile key={`${b.key}-${day}`} b={b} day={day} isToday={isToday} onSaved={load} />)}
           </div>
-          <BudgetStrip history={data.history} month={month} day={day} today={today} onPick={setDay} />
+          <BudgetMonth history={data.history} hues={hues} month={month} day={shown} today={today} onPick={setDay} />
         </div>
       )}
     </Box>
@@ -684,7 +779,7 @@ function AdsCard({ ads, month, range }) {
   const last = ads.window?.months?.[ads.window.months.length - 1];
   const metaLate = day && a && a.meta_status !== 'ok';
   return (
-    <Box title="Ads Meta" Icon={Megaphone} tone="ads"
+    <Box title="Ads Meta" Icon={MetaLogo} tone="ads"
       aside={(
         <div className="cp-when">
           <span className="cp-pill">hors webinaire</span>
