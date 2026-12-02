@@ -1,0 +1,7 @@
+/* Couper / relancer une pub */
+.cp-ad-state { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 11px; color: var(--faint, #a29d94); text-align: right; }
+.cp-ad-switch { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border: 1px solid #cfe5c6; border-radius: 999px; background: #fff; font: inherit; font-size: 11.5px; color: #2f6b25; cursor: pointer; white-space: nowrap; }
+.cp-ad-switch.is-live { border-color: #ebe6de; color: var(--muted, #7c776f); }
+.cp-ad-switch.is-live:hover { border-color: #f0d2ce; color: #a2554e; background: #fbefed; }
+.cp-ad-switch.is-confirm { border-color: #a2554e; background: #a2554e; color: #fff; }
+.cp-ad-switch:disabled { opacity: .6; cursor: default; }

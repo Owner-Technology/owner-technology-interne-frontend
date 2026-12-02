@@ -572,11 +572,5 @@
 .cp-budget-facts .is-over { color: #a2554e; }
 .cp-budget-facts em { margin-left: auto; font-style: normal; color: #a2554e; font-weight: 500; }
 .cp-budget-other { display: flex; justify-content: space-between; padding: 0 12px; font-size: 12px; color: var(--muted); }
-/* Couper / relancer une pub */
+/* Colonne couper / relancer du détail */
 .cp-spend-ad { grid-template-columns: 34px minmax(0, 1fr) 62px 62px 76px 84px; }
-.cp-ad-state { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 11px; color: var(--faint); text-align: right; }
-.cp-ad-switch { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border: 1px solid #cfe5c6; border-radius: 999px; background: #fff; font: inherit; font-size: 11.5px; color: #2f6b25; cursor: pointer; white-space: nowrap; }
-.cp-ad-switch.is-live { border-color: #ebe6de; color: var(--muted); }
-.cp-ad-switch.is-live:hover { border-color: #f0d2ce; color: #a2554e; background: #fbefed; }
-.cp-ad-switch.is-confirm { border-color: #a2554e; background: #a2554e; color: #fff; }
-.cp-ad-switch:disabled { opacity: .6; cursor: default; }

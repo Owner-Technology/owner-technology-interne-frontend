@@ -11,6 +11,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import apiClient from '../../services/apiClient.js';
+import AdSwitch from '../../components/ceoCockpit/AdSwitch.jsx';
 import CreativeThumb from './CreativeThumb.jsx';
 import Pict from './icons.jsx';
 import { Ring, Funnel, Pill, EASE } from './motion.jsx';
@@ -253,6 +254,36 @@ function JevBasis({ T, decision, tone, reduce }) {
   );
 }
 
+// Les pubs Meta qui portent cette créa, chacune avec son ensemble, son compte et un bouton couper / relancer.
+// Rien n'apparaît pour un rôle qui n'a pas la main sur les pubs.
+function MetaAdsBlock({ T, name, campaign }) {
+  const [ads, setAds] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    setAds(null);
+    apiClient.get(`/api/v1/lead-statistics/cockpit/ads/instances?name=${encodeURIComponent(name)}&campaign=${encodeURIComponent(campaign || '')}`)
+      .then((r) => { if (alive) setAds(r?.ads || []); })
+      .catch(() => { if (alive) setAds([]); });
+    return () => { alive = false; };
+  }, [name, campaign]);
+  if (!ads?.length) return null;
+  return (
+    <Block T={T} icon="spend" title="Dans Meta" sub={`${ads.length} pub${ads.length > 1 ? 's' : ''}`}>
+      <div style={{ display: 'grid', border: `1px solid ${T.border}`, borderRadius: T.radiusSm, overflow: 'hidden' }}>
+        {ads.map((a, i) => (
+          <div key={a.ad_id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: 12, alignItems: 'center', padding: '9px 12px', borderTop: i ? `1px solid ${T.border}` : 0 }}>
+            <span style={{ minWidth: 0, display: 'grid', gap: 2 }}>
+              <span style={{ fontSize: 12.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.adset_name}</span>
+              <span style={{ fontSize: 11, color: T.textFaint, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.account || `Compte ${a.account_id}`}</span>
+            </span>
+            <AdSwitch id={a.ad_id} status={a.effective_status} />
+          </div>
+        ))}
+      </div>
+    </Block>
+  );
+}
+
 export default function CreativePanel({ row, sales, period, T, jev, onClose, enrichment = null }) {
   const reduce = useReducedMotion();
   const [full, setFull] = useState(row);
@@ -327,6 +358,8 @@ export default function CreativePanel({ row, sales, period, T, jev, onClose, enr
         </div>
 
         {enrichment}
+
+        <MetaAdsBlock T={T} name={r.name} campaign={r.campaign_name} />
 
         {(r.score != null || lookup) && (
           <Block T={T} icon="score" title={decision ? 'Score Jev' : 'Score'} sub={decision ? `décidé par Jev ${agoLabel(decision.decided_at)}` : (r.score_source === 'rules' && jevStatus === 'ready' ? 'score de repli (règles) : créa non analysée par Jev' : '0 à 100, lissé sur la période')}>
