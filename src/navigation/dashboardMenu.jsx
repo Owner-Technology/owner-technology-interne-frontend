@@ -28,15 +28,15 @@ export const SIDEBAR_TABS = [
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
   )},
   { section: 'ACQUISITION', heading: 'Acquisition', icon: (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 4h18l-7 8.5V19l-4 2v-8.5z"/></svg>) },
-  // Gestion des ads (dev 03/12/2026) : ventes et rentabilité des ads, budgets, Meta Ads. La seule icône en couleur du menu,
-  // choisie par le dev parmi quatre (« cible touchée ») : une cible et la flèche qui la touche, ce que fait une pub.
+  // Gestion des ads (dev 03/12/2026) : ventes et rentabilité des ads, budgets, Meta Ads. Une cible et la flèche plantée en
+  // son centre, ce que fait une pub ; sans couleur, comme les autres icônes du menu.
   { key: 'ads_management', label: 'Gestion des ads', icon: (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <circle cx="11" cy="13" r="9.5" fill="#FF5A36" />
-      <circle cx="11" cy="13" r="6.2" fill="#fff" />
-      <circle cx="11" cy="13" r="3.2" fill="#FF5A36" />
-      <path d="M11 13 20.5 3.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-      <path d="M17.2 3.2h3.6v3.6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="1" />
+      <path d="M12 7a5 5 0 1 0 5 5" />
+      <path d="M13 3.055a9 9 0 1 0 7.941 7.945" />
+      <path d="M15 6v3h3l3-3h-3V3z" />
+      <path d="M15 9l-3 3" />
     </svg>
   )},
   // Dashboard Leads (dev 18/11/2026) : les leads reçus par canal, jour par jour, le travail des setters, Meta.
