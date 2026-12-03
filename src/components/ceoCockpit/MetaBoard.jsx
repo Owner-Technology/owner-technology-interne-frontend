@@ -2,7 +2,7 @@
 // Dépense et ventes d'abord, puis la courbe jour par jour, les meilleures créas, où part le budget, et le tableau détaillé.
 // Les données et les calculs restent ceux de la page Meta Ads (src/pages/MetaAds) : ici, seulement la lecture.
 import {
-  Clapperboard, GalleryHorizontal, Image as ImageIcon, Images, LineChart, Megaphone, MonitorPlay, PanelsTopLeft, PieChart, Rows3, Search,
+  ChevronDown, Clapperboard, GalleryHorizontal, Image as ImageIcon, Images, LineChart, Megaphone, MonitorPlay, PanelsTopLeft, PieChart, Rows3, Search,
   Smartphone, Store, Table2, Trophy, Video,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -103,12 +103,54 @@ function useAdsReturn(month) {
   return state.month === month ? state : { month, data: null, error: false };
 }
 
-// La carte se lit par cohorte, jamais par date de signature : le chiffre clé, ce que les leads du mois ont signé à ce
-// jour ; puis la rentabilité des 3 mois (coût par vente, CA, retour sur dépense) et sa répartition par mois d'arrivée.
+// La carte répond à une question (dev 03/12/2026) : les leads des derniers mois rapportent-ils encore ce mois-ci ? Le
+// chiffre clé : les leads du mois signés dans le mois. Puis les ventes signées dans le mois sur des leads de ce mois-ci
+// ou des 2 mois d'avant, rangées par mois d'arrivée (même lecture que la rentabilité de la vue d'ensemble), et le
+// détail du calcul à l'ouverture.
+const signedDay = (iso) => (iso ? new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '–');
+
+function ReturnDetail({ r, monthLabel }) {
+  return (
+    <div className="cp-ret-detail fst-num">
+      <div className="cp-ret-formula">
+        <span>CA signé</span><b>{fmtEur2(r.ca_eur)}</b>
+        <small>somme des {fmtInt(r.sales)} {r.sales > 1 ? 'contrats signés' : 'contrat signé'} en {monthLabel}, ci-dessous</small>
+      </div>
+      <div className="cp-ret-formula">
+        <span>Retour sur dépense</span><b>{r.roas_month == null ? '–' : times(r.roas_month)}</b>
+        <small>{fmtEur2(r.ca_eur)} ÷ {fmtEur2(r.spend_month_eur)} dépensés en {monthLabel}</small>
+      </div>
+      <div className="cp-ret-formula is-alt">
+        <span>Sur la dépense des 3 mois</span><b>{r.roas_window == null ? '–' : times(r.roas_window)}</b>
+        <small>{fmtEur2(r.ca_eur)} ÷ {fmtEur2(r.spend_window_eur)}</small>
+      </div>
+      <div className="cp-ret-formula">
+        <span>Coût par vente</span><b>{r.cost_per_sale_month_eur == null ? '–' : roundEur(r.cost_per_sale_month_eur)}</b>
+        <small>{fmtEur2(r.spend_month_eur)} ÷ {fmtInt(r.sales)} {r.sales > 1 ? 'ventes' : 'vente'}</small>
+      </div>
+      {r.lines.length > 0 && (
+        <ul className="cp-ret-sales">
+          <li className="is-head"><span>Client</span><span>Lead de</span><span>Signé le</span><span>Montant</span></li>
+          {r.lines.map((x) => (
+            <li key={`${x.client}-${x.signed_at}`}>
+              <span title={x.sales_person || undefined}>{x.client || '–'}</span>
+              <span>{monthWord(x.arrived)}</span>
+              <span>{signedDay(x.signed_at)}</span>
+              <b>{roundEur(x.amount_eur)}</b>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function SalesCard({ month }) {
   const { data: r, error } = useAdsReturn(month);
+  const [open, setOpen] = useState(false);
   const rows = r?.by_month || [];
   const own = rows.find((x) => x.month === month)?.sales || 0;
+  const label = month ? monthWord(month) : '';
   const span = rows.length ? `${monthWord(rows[rows.length - 1].month)} à ${monthWord(rows[0].month)}` : '';
   return (
     <Box title="Ventes Meta" Icon={Trophy} tone="ads">
@@ -116,27 +158,29 @@ function SalesCard({ month }) {
         <>
           <div className="cp-lead">
             <div className="cp-big is-ink fst-num"><Num value={own} format={(n) => fmtInt(n)} duration={900} /><span className="cp-big-unit">{salesWord(own)}</span></div>
-            <span className="cp-lead-sub fst-num">sur les leads {ofMonth(monthWord(month))}, à ce jour · hors webinaire</span>
+            <span className="cp-lead-sub fst-num">leads {ofMonth(label)} signés en {label} · hors webinaire</span>
           </div>
           <div className="cp-kpis-block">
-            <span className="cp-kpis-head fst-num">Leads {ofMonth(span)} : {fmtInt(r.sales)} {salesWord(r.sales)}{r.spend_eur == null ? '' : ` pour ${roundEur(r.spend_eur)} dépensés`}</span>
-            <Kpis items={[
-              { label: 'Coût par vente', value: r.cost_per_sale_eur == null ? '–' : roundEur(r.cost_per_sale_eur) },
-              { label: 'CA signé', value: roundEur(r.ca_eur) },
-              { label: 'Retour sur dépense', value: r.roas == null ? '–' : times(r.roas) },
-            ]} />
+            <span className="cp-kpis-head fst-num">Signées en {label}, leads {ofMonth(span)} : {fmtInt(r.sales)} {r.sales > 1 ? 'ventes' : 'vente'}</span>
+            <button type="button" className="cp-ret-open" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+              <Kpis items={[
+                { label: 'Coût par vente', value: r.cost_per_sale_month_eur == null ? '–' : roundEur(r.cost_per_sale_month_eur) },
+                { label: 'CA signé', value: roundEur(r.ca_eur) },
+                { label: 'Retour sur dépense', value: r.roas_month == null ? '–' : times(r.roas_month) },
+              ]} />
+              <span className="cp-ret-toggle">{open ? 'Masquer le calcul' : 'Voir le calcul'}<ChevronDown size={13} /></span>
+            </button>
+            {open && <ReturnDetail r={r} monthLabel={label} />}
           </div>
-          <div className="cp-foot">
-            {r.sales > 0 && (
-              <div className="cp-stack is-thin" aria-hidden="true">
-                {rows.filter((x) => x.sales).map((x) => <i key={x.month} style={{ flexGrow: x.sales, background: MONTH_HUES[rows.indexOf(x)] }} />)}
+          <div className="cp-ret-table fst-num">
+            <div className="is-head"><span>Mois du lead</span><span>Leads reçus</span><span>Signés en {label}</span></div>
+            {rows.map((x, i) => (
+              <div key={x.month}>
+                <span><i style={{ background: MONTH_HUES[i] }} />{monthWord(x.month)[0].toUpperCase()}{monthWord(x.month).slice(1)}</span>
+                <span>{x.leads == null ? '–' : fmtInt(x.leads)}</span>
+                <b>{fmtInt(x.sales)}</b>
               </div>
-            )}
-            <div className="cp-legend fst-num">
-              {rows.map((x, i) => (
-                <span key={x.month}><i style={{ background: MONTH_HUES[i] }} />Leads {ofMonth(monthWord(x.month))}<b>{fmtInt(x.sales)}</b></span>
-              ))}
-            </div>
+            ))}
           </div>
         </>
       )}
