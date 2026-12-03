@@ -23,6 +23,7 @@ import BudgetsCard from './BudgetsCard.jsx';
 import CreativeThumb from '../../pages/MetaAds/CreativeThumb.jsx';
 import { cockpitTheme } from '../../pages/MetaAds/theme.js';
 import AdSwitch from './AdSwitch.jsx';
+import { AdsRights } from './adsRights.js';
 import { MetaLogo } from './AdsMark.jsx';
 import './cockpit.css';
 
@@ -765,7 +766,8 @@ export default function CeoCockpit() {
   const isCurrent = month === today.slice(0, 7);
 
   return (
-    <Page title="Tableau de bord"
+    <AdsRights.Provider value={!!d?.can_edit}>
+    <Page title="Gestion des ads"
       actions={(
         <div className="cp-month-pick">
           <button type="button" className="cp-round" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Mois précédent"><ChevronLeft size={16} /></button>
@@ -800,5 +802,6 @@ export default function CeoCockpit() {
       )}
       {d && <ChannelDrawer d={d} channel={open} month={month} onClose={close} />}
     </Page>
+    </AdsRights.Provider>
   );
 }

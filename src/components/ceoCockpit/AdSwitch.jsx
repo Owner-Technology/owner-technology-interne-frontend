@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion as Motion } from 'framer-motion';
 import { Pause, Play, X } from 'lucide-react';
 import apiClient from '../../services/apiClient';
+import { useCanEditAds } from './adsRights.js';
 import './adSwitch.css';
 
 const LIVE_STATUS = new Set(['ACTIVE', 'PENDING_REVIEW', 'IN_PROCESS', 'WITH_ISSUES', 'PREAPPROVED']);
@@ -57,9 +58,11 @@ export default function AdSwitch({ id, status, name, where }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const canEdit = useCanEditAds();
   useEffect(() => { setSt(status); }, [status]);
   if (!id || !st) return <span className="cp-ad-state" />;
   const live = LIVE_STATUS.has(st);
+  if (!canEdit) return <span className="cp-ad-state">{live ? '' : STATUS_WORD[st] || 'en pause'}</span>;
   if (!live && st !== 'PAUSED') return <span className="cp-ad-state">{STATUS_WORD[st] || ''}</span>;
   const close = () => { setOpen(false); setError(''); };
   const send = async () => {

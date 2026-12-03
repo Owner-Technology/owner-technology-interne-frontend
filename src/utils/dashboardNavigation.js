@@ -46,6 +46,7 @@ export const CEO_TAB_ROUTES = {
   optilex_automation: "/ceo/automatisation-missions",
   leads_dashboard: "/ceo/leads",
   webinar_leads: "/ceo/leads-webinaire",
+  ads_management: "/ceo/gestion-ads",
 };
 
 export function navigateBackToDashboard(navigate, role, ceoTabId = null) {

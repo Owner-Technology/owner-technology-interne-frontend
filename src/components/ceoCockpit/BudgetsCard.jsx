@@ -485,7 +485,7 @@ export default function BudgetsCard({ month: pageMonth }) {
   const isToday = shown === today;
   const current = history.find((h) => h.day === today);
   // Le plafond se pose pour la période en cours : le crayon s'offre quand le jour montré en fait partie.
-  const editable = !!current && (entry?.period ? entry.period.until >= today : isToday);
+  const editable = !!data?.can_edit && !!current && (entry?.period ? entry.period.until >= today : isToday);
   // Les campagnes du mois, de la plus dépensière à la moins : les premières ont leur teinte, les autres le gris.
   const hues = useMemo(() => {
     const sums = new Map();
