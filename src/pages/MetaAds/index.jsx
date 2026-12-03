@@ -20,7 +20,10 @@ import DataTable, { DimensionTabs } from './DataTable.jsx';
 import CreativePanel from './CreativePanel.jsx';
 import { TABS } from './tabs.jsx';
 import Pict from './icons.jsx';
-import { getTheme, fmtInt, fmtCompact, fmtEur, fmtEur2, fmtRoas } from './theme.js';
+import { getTheme, cockpitTheme, fmtInt, fmtCompact, fmtEur, fmtEur2, fmtRoas } from './theme.js';
+import { Segmented } from '../TrackingSheetFinance/components/PageKit.jsx';
+import MetaBoard from '../../components/ceoCockpit/MetaBoard.jsx';
+import MetaEnrich, { useActiveAds } from '../../components/ceoCockpit/MetaEnrich.jsx';
 
 const ALLOWED_ROLES = ['admin', 'ceo', 'marketing', 'acquisition_director', 'head_of_acquisition', 'finance_director', 'hr'];
 const MAX_SELECTED = 4;
@@ -51,6 +54,24 @@ function valuesFrom(ov) {
   };
 }
 
+// Onglet Meta Ads du tableau de bord : le webinaire a sa propre partie, ses ventes sont retirées partout (cartes, courbe,
+// tableau). Une vente est du webinaire si Meta la classe ainsi ou si son origine est un webinaire (« Webinaire Lamia »…).
+const isWebinarSale = (x) => x.bucket === 'webinaire' || /webinaire/i.test(x.origin || '');
+function withoutWebinar(ov) {
+  if (!ov?.sales?.detail) return ov;
+  const detail = ov.sales.detail.filter((x) => !isWebinarSale(x));
+  const n = (bucket) => detail.filter((x) => x.bucket === bucket).length;
+  const sum = (list) => list.reduce((a, x) => a + (x.amount || 0), 0);
+  return {
+    ...ov,
+    sales: {
+      ...ov.sales, detail, total: detail.length, meta: n('meta'), webinaire: 0, hors_meta: n('hors_meta'), sans_client: n('sans_client'),
+      ca: sum(detail), ca_attributed: sum(detail.filter((x) => x.attributed_to)),
+      by_origin: (ov.sales.by_origin || []).filter(([origin]) => !/webinaire/i.test(origin || '')),
+    },
+  };
+}
+
 // jours de la période, enrichis des ventes déclarées et de leur CA par jour
 function daysFrom(ov) {
   if (!ov?.daily) return [];
@@ -70,17 +91,22 @@ function previousWindow(since, until) {
 }
 
 // ── chargement avec mémoire par clé (les onglets ne rechargent pas) ─────────
-function urlFor(source, range, portfolio) {
+// `scope` « ads » : sans le webinaire (onglet Meta Ads du tableau de bord CEO, mêmes dépense et coût par lead que sa
+// vue d'ensemble).
+function urlFor(source, range, portfolio, scope) {
   const q = `since=${range.since}&until=${range.until}`;
-  if (source === 'overview') return `/api/v1/marketing/meta-ads/overview?${q}&portfolio=${portfolio}`;
+  if (source === 'overview') return `/api/v1/marketing/meta-ads/overview?${q}&portfolio=${portfolio}${scope ? `&scope=${scope}` : ''}`;
   if (source === 'leaderboard') return `/api/v1/marketing/meta-ads/leaderboard?${q}`;
   const level = source.replace('table_', '');
   return `/api/v1/marketing/meta-ads?level=${level}&${q}`;
 }
 
-function useSource(source, range, portfolio, enabled = true) {
+const LIVE_MS = 60000;
+const parisDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+
+function useSource(source, range, portfolio, enabled = true, scope = null) {
   const cache = useRef(new Map());
-  const url = urlFor(source, range, portfolio);
+  const url = urlFor(source, range, portfolio, scope);
   const [state, setState] = useState({ url: null, data: null, loading: enabled, error: null });
   // `reload` : relit le serveur en oubliant la mémoire de cette URL (Jev qui finit son analyse).
   const [tick, setTick] = useState(0);
@@ -96,6 +122,22 @@ function useSource(source, range, portfolio, enabled = true) {
       .catch((e) => { if (alive) setState({ url, data: null, loading: false, error: e?.status === 503 ? 'Configuration Meta en attente sur le serveur.' : (e?.data?.detail || e?.message || 'Erreur de chargement') }); });
     return () => { alive = false; };
   }, [url, enabled, tick]);
+  // Une période qui contient aujourd'hui se relit chaque minute (page visible) et au retour sur l'onglet, sans
+  // repasser par « chargement » : les montants du jour restent ceux de Meta, comme sur la vue d'ensemble.
+  useEffect(() => {
+    if (!enabled || range.until < parisDay()) return undefined;
+    let alive = true;
+    const tick = () => {
+      if (document.hidden) return;
+      apiClient.get(url).then((d) => {
+        cache.current.set(url, d);
+        if (alive) setState((s) => (s.url === url ? { ...s, data: d, error: null } : s));
+      }).catch(() => {});
+    };
+    const t = setInterval(tick, LIVE_MS);
+    document.addEventListener('visibilitychange', tick);
+    return () => { alive = false; clearInterval(t); document.removeEventListener('visibilitychange', tick); };
+  }, [url, enabled, range.until]);
   return { ...state, reload };
 }
 
@@ -109,30 +151,41 @@ function syncLabel(iso) {
 
 // `embedded` : rendue dans /ceo/meta-ads (CeoMetaAdsView), qui fournit la
 // barre latérale, la navbar et le mode sombre.
-export default function MetaAds({ embedded = false, darkMode: parentDark = false }) {
+// `cockpit` ({ since, until, label }) : la page rendue dans l'onglet « Meta Ads » du tableau de bord CEO (02/12/2026),
+// à la peau du style Owner ; la période est le mois choisi en haut du tableau de bord (pas de puces de période), l'accès
+// est gardé par celui-ci.
+export default function MetaAds({ embedded = false, darkMode: parentDark = false, cockpit = null }) {
   const navigate = useNavigate();
-  const [authChecked, setAuthChecked] = useState(false);
+  const [authChecked, setAuthChecked] = useState(!!cockpit);
   useEffect(() => {
+    if (cockpit) return;
     const token = apiClient.getToken();
     const user = apiClient.getUser();
     if (!token || !user) { navigate('/login'); return; }
     if (!ALLOWED_ROLES.includes(user.role)) { navigate('/'); return; }
     setAuthChecked(true);
-  }, [navigate]);
+  }, [navigate, cockpit]);
 
   const [ownDark, setDarkMode] = useState(() => localStorage.getItem('darkMode') === 'true');
   const darkMode = embedded ? parentDark : ownDark;
   useEffect(() => {
-    if (embedded) return;
+    if (embedded || cockpit) return;
     localStorage.setItem('darkMode', darkMode);
     document.body.classList.toggle('dark-mode', darkMode);
     document.documentElement.classList.toggle('dark-mode', darkMode);
-  }, [darkMode, embedded]);
-  const T = useMemo(() => getTheme(darkMode), [darkMode]);
+  }, [darkMode, embedded, cockpit]);
+  const T = useMemo(() => (cockpit ? cockpitTheme() : getTheme(darkMode)), [darkMode, cockpit]);
   const METRICS = useMemo(() => metricsFor(T), [T]);
 
-  const [periodKey, setPeriodKey] = useState('month');
-  const [range, setRange] = useState(() => PERIODS.find((p) => p.key === 'month').range());
+  const cockpitSince = cockpit?.since;
+  const cockpitUntil = cockpit?.until;
+  const [periodKey, setPeriodKey] = useState(cockpit ? 'cockpit' : 'month');
+  const [range, setRange] = useState(() => (cockpit ? { since: cockpit.since, until: cockpit.until } : PERIODS.find((p) => p.key === 'month').range()));
+  useEffect(() => {
+    if (!cockpitSince || !cockpitUntil) return;
+    setPeriodKey('cockpit');
+    setRange({ since: cockpitSince, until: cockpitUntil });
+  }, [cockpitSince, cockpitUntil]);
   const [portfolio, setPortfolio] = useState('all');
   const [selected, setSelected] = useState(['spend', 'leads', 'sales']);
   const params = useMemo(() => new URLSearchParams(window.location.search), []);
@@ -143,23 +196,26 @@ export default function MetaAds({ embedded = false, darkMode: parentDark = false
   const onToggle = useCallback((key) => setSelected((cur) => (cur.includes(key) ? cur.filter((k) => k !== key) : cur.length >= MAX_SELECTED ? [...cur.slice(1), key] : [...cur, key])), []);
 
   const prevRange = useMemo(() => previousWindow(range.since, range.until), [range]);
-  const overview = useSource('overview', range, portfolio, authChecked);
-  const previous = useSource('overview', prevRange || range, portfolio, authChecked && !!prevRange);
+  const scope = cockpit ? 'ads' : null;
+  const overview = useSource('overview', range, portfolio, authChecked, scope);
+  const previous = useSource('overview', prevRange || range, portfolio, authChecked && !!prevRange, scope);
   const tabDef = TABS.find((t) => t.key === tab) || TABS[0];
   const tableSource = useSource(tabDef.source, range, portfolio, authChecked && tabDef.source !== 'overview');
   const leaderboardForPanel = useSource('leaderboard', range, portfolio, authChecked); // préchargé : onglet par défaut + détail
 
-  const values = useMemo(() => valuesFrom(overview.data), [overview.data]);
-  const prevValues = useMemo(() => valuesFrom(previous.data), [previous.data]);
-  const days = useMemo(() => daysFrom(overview.data), [overview.data]);
+  const ovData = useMemo(() => (cockpit ? withoutWebinar(overview.data) : overview.data), [cockpit, overview.data]);
+  const prevData = useMemo(() => (cockpit ? withoutWebinar(previous.data) : previous.data), [cockpit, previous.data]);
+  const values = useMemo(() => valuesFrom(ovData), [ovData]);
+  const prevValues = useMemo(() => valuesFrom(prevData), [prevData]);
+  const days = useMemo(() => daysFrom(ovData), [ovData]);
 
-  const tabData = tabDef.source === 'overview' ? { ...overview.data, days } : (tabDef.source === 'leaderboard' ? leaderboardForPanel.data : tableSource.data);
+  const tabData = tabDef.source === 'overview' ? { ...ovData, days } : (tabDef.source === 'leaderboard' ? leaderboardForPanel.data : tableSource.data);
   const tabLoading = tabDef.source === 'overview' ? overview.loading : (tabDef.source === 'leaderboard' ? leaderboardForPanel.loading : tableSource.loading);
   const tabError = tabDef.source === 'overview' ? overview.error : (tabDef.source === 'leaderboard' ? leaderboardForPanel.error : tableSource.error);
   const rows = useMemo(() => tabDef.rows(tabData), [tabDef, tabData]);
   const columns = useMemo(() => (typeof tabDef.columns === 'function' ? tabDef.columns(rows) : tabDef.columns), [tabDef, rows]);
   const reconciliation = tab === 'campaigns' ? tableSource.data?.reconciliation : null;
-  const salesSummary = tab === 'sales' ? overview.data?.sales : null;
+  const salesSummary = tab === 'sales' ? ovData?.sales : null;
   // ?open=<nom de créa> : ouvre le détail dès que le leaderboard est là (liens profonds, contrôle visuel)
   useEffect(() => {
     const name = params.get('open');
@@ -179,12 +235,65 @@ export default function MetaAds({ embedded = false, darkMode: parentDark = false
     return () => clearTimeout(id);
   }, [jevStatus, jevReload]);
   useEffect(() => { jevTries.current = 0; }, [range.since, range.until, portfolio]);
+  const activeAds = useActiveAds(!!cockpit); // enrichissement des créas (page Campagnes) dans le détail
   if (!authChecked) return null;
   const synced = overview.data?.synced_at;
   const jevLabel = !jevMeta ? null
     : jevMeta.status === 'ready' ? `Scores Jev ${syncLabel(jevMeta.analysed_at)}${jevMeta.stale ? ' · actualisation en cours' : ''}`
       : jevMeta.status === 'pending' ? 'Jev analyse les créas de cette période…'
         : jevMeta.status === 'unconfigured' ? 'Jev non configuré : scores par règles' : 'Jev indisponible : scores par règles';
+
+  if (cockpit) {
+    const seeAll = () => {
+      setTab('creatives');
+      document.getElementById('cp-meta-detail')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    return (
+      <>
+        <MetaBoard T={T} label={cockpit.label} portfolio={portfolio} ov={ovData} loading={overview.loading} error={overview.error}
+          values={values} prev={prevValues} metrics={METRICS} selected={selected} onToggle={onToggle} days={days}
+          leaderboard={leaderboardForPanel} onOpen={setPanel} onSeeAll={seeAll}
+          crm={{ month: cockpit.since.slice(0, 7) }} span={range}
+          bar={(
+            <div className="cp-meta-bar">
+              <Filters T={T} periods={[]} periodKey={periodKey} range={range} onPeriod={onPeriod} portfolio={portfolio} onPortfolio={setPortfolio} />
+            </div>
+          )}
+          detail={(
+            <>
+              <div className="cp-meta-dims"><Segmented value={tab} onChange={setTab} label="Dimension" options={TABS} /></div>
+              {reconciliation && (
+                <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', padding: '10px 22px', fontSize: 12.5, color: T.textMuted, borderBottom: `1px solid ${T.borderSoft}`, background: T.surfaceAlt }}>
+                  <span>Leads facturés par Meta <strong style={{ color: T.text }}>{fmtInt(reconciliation.meta_leads)}</strong></span>
+                  <span>Reçus au CRM <strong style={{ color: T.text }}>{fmtInt(reconciliation.received)}</strong>{reconciliation.recovery_rate != null && <span> ({Math.round(reconciliation.recovery_rate * 100)} %)</span>}</span>
+                  <span>Doublons écartés <strong style={{ color: T.text }}>{fmtInt(reconciliation.duplicates)}</strong></span>
+                  <span>Écart inexpliqué <strong style={{ color: reconciliation.unexplained > 0 ? T.red : T.green }}>{fmtInt(reconciliation.unexplained)}</strong></span>
+                  {reconciliation.fresh_day && <span style={{ color: T.textFaint }}>aujourd'hui inclus, chiffres Meta du jour incomplets</span>}
+                </div>
+              )}
+              {salesSummary && (
+                <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', padding: '10px 22px', fontSize: 12.5, color: T.textMuted, borderBottom: `1px solid ${T.borderSoft}`, background: T.surfaceAlt }}>
+                  <span><strong style={{ color: T.text }}>{fmtInt(salesSummary.total)}</strong> {cockpit ? 'ventes déclarées hors webinaire' : 'ventes déclarées, même total que le Suivi des ventes'}</span>
+                  <span>via une créa <strong style={{ color: T.text }}>{fmtInt(salesSummary.meta)}</strong></span>
+                  {!cockpit && <span>webinaire <strong style={{ color: T.text }}>{fmtInt(salesSummary.webinaire)}</strong></span>}
+                  <span>hors Meta <strong style={{ color: T.text }}>{fmtInt(salesSummary.hors_meta)}</strong></span>
+                  {salesSummary.sans_client > 0 && <span>sans client <strong style={{ color: T.red }}>{fmtInt(salesSummary.sans_client)}</strong></span>}
+                  <span>CA déclaré <strong style={{ color: T.text }}>{fmtEur(salesSummary.ca)}</strong>, rattaché aux créas <strong style={{ color: T.text }}>{fmtEur(salesSummary.ca_attributed)}</strong></span>
+                </div>
+              )}
+              <DataTable key={tab} T={T} columns={columns} rows={rows} defaultSort={tabDef.defaultSort} rowKey={tabDef.rowKey}
+                loading={tabLoading} error={tabError} onRowClick={tabDef.clickable ? (r) => setPanel(r) : undefined} />
+            </>
+          )} />
+        <AnimatePresence>
+          {panel && (
+            <CreativePanel key={panel.name} row={panel} sales={ovData?.sales} period={range} T={T} jev={jevMeta} onClose={() => setPanel(null)}
+              enrichment={<MetaEnrich name={panel.name} ads={activeAds.ads} error={activeAds.error} onSaved={activeAds.reload} />} />
+          )}
+        </AnimatePresence>
+      </>
+    );
+  }
 
   return (
     <div style={{ minHeight: '100vh', background: T.pageBg, color: T.text, fontFamily: T.font }}>
@@ -230,7 +339,7 @@ export default function MetaAds({ embedded = false, darkMode: parentDark = false
             <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', padding: '10px 16px', fontSize: 12.5, color: T.textMuted, borderBottom: `1px solid ${T.borderSoft}`, background: T.surfaceAlt }}>
               <span><strong style={{ color: T.text }}>{fmtInt(salesSummary.total)}</strong> ventes déclarées, même total que le Suivi des ventes</span>
               <span>via une créa <strong style={{ color: T.text }}>{fmtInt(salesSummary.meta)}</strong></span>
-              <span>webinaire <strong style={{ color: T.text }}>{fmtInt(salesSummary.webinaire)}</strong></span>
+              {!cockpit && <span>webinaire <strong style={{ color: T.text }}>{fmtInt(salesSummary.webinaire)}</strong></span>}
               <span>hors Meta <strong style={{ color: T.text }}>{fmtInt(salesSummary.hors_meta)}</strong></span>
               {salesSummary.sans_client > 0 && <span>sans client <strong style={{ color: T.red }}>{fmtInt(salesSummary.sans_client)}</strong></span>}
               <span>CA déclaré <strong style={{ color: T.text }}>{fmtEur(salesSummary.ca)}</strong>, rattaché aux créas <strong style={{ color: T.text }}>{fmtEur(salesSummary.ca_attributed)}</strong></span>

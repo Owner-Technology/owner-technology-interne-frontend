@@ -39,12 +39,12 @@ export function Chip({ T, active, onClick, children, icon }) {
   );
 }
 
-export default function Filters({ T, periodKey, range, onPeriod, portfolio, onPortfolio }) {
+export default function Filters({ T, periodKey, range, onPeriod, portfolio, onPortfolio, periods = PERIODS }) {
   const [draft, setDraft] = useState({ since: range.since, until: range.until });
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: T.textFaint, marginRight: 2 }}><Pict name="calendar" size={14} /></span>
-      {PERIODS.map((p) => (
+      {periods.length > 0 && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: T.textFaint, marginRight: 2 }}><Pict name="calendar" size={14} /></span>}
+      {periods.map((p) => (
         <Chip key={p.key} T={T} active={periodKey === p.key} onClick={() => onPeriod(p.key, p.range ? p.range() : draft)}>{p.label}</Chip>
       ))}
       {periodKey === 'custom' && (
@@ -56,7 +56,7 @@ export default function Filters({ T, periodKey, range, onPeriod, portfolio, onPo
           ))}
         </span>
       )}
-      <span style={{ width: 1, height: 22, background: T.border, margin: '0 6px' }} />
+      {periods.length > 0 && <span style={{ width: 1, height: 22, background: T.border, margin: '0 6px' }} />}
       {PORTFOLIOS.map((p) => (
         <Chip key={p.key} T={T} active={portfolio === p.key} onClick={() => onPortfolio(p.key)} icon={p.key === 'all' ? 'portfolio' : undefined}>{p.label}</Chip>
       ))}

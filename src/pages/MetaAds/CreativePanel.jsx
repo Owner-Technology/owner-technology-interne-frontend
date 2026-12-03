@@ -11,6 +11,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import apiClient from '../../services/apiClient.js';
+import AdSwitch from '../../components/ceoCockpit/AdSwitch.jsx';
 import CreativeThumb from './CreativeThumb.jsx';
 import Pict from './icons.jsx';
 import { Ring, Funnel, Pill, EASE } from './motion.jsx';
@@ -253,7 +254,37 @@ function JevBasis({ T, decision, tone, reduce }) {
   );
 }
 
-export default function CreativePanel({ row, sales, period, T, jev, onClose }) {
+// Les pubs Meta qui portent cette créa, chacune avec son ensemble, son compte et un bouton couper / relancer.
+// Rien n'apparaît pour un rôle qui n'a pas la main sur les pubs.
+function MetaAdsBlock({ T, name, campaign }) {
+  const [ads, setAds] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    setAds(null);
+    apiClient.get(`/api/v1/lead-statistics/cockpit/ads/instances?name=${encodeURIComponent(name)}&campaign=${encodeURIComponent(campaign || '')}`)
+      .then((r) => { if (alive) setAds(r?.ads || []); })
+      .catch(() => { if (alive) setAds([]); });
+    return () => { alive = false; };
+  }, [name, campaign]);
+  if (!ads?.length) return null;
+  return (
+    <Block T={T} icon="spend" title="Dans Meta" sub={`${ads.length} pub${ads.length > 1 ? 's' : ''}`}>
+      <div style={{ display: 'grid', border: `1px solid ${T.border}`, borderRadius: T.radiusSm, overflow: 'hidden' }}>
+        {ads.map((a, i) => (
+          <div key={a.ad_id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: 12, alignItems: 'center', padding: '9px 12px', borderTop: i ? `1px solid ${T.border}` : 0 }}>
+            <span style={{ minWidth: 0, display: 'grid', gap: 2 }}>
+              <span style={{ fontSize: 12.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.adset_name}</span>
+              <span style={{ fontSize: 11, color: T.textFaint, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.account || `Compte ${a.account_id}`}</span>
+            </span>
+            <AdSwitch id={a.ad_id} status={a.effective_status} name={name} where={[a.adset_name, a.account || `Compte ${a.account_id}`].filter(Boolean).join(' · ')} />
+          </div>
+        ))}
+      </div>
+    </Block>
+  );
+}
+
+export default function CreativePanel({ row, sales, period, T, jev, onClose, enrichment = null }) {
   const reduce = useReducedMotion();
   const [full, setFull] = useState(row);
   const [lookup, setLookup] = useState(false);
@@ -301,12 +332,12 @@ export default function CreativePanel({ row, sales, period, T, jev, onClose }) {
   return (
     <>
       <motion.div onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}
-        style={{ position: 'fixed', inset: 0, background: 'rgba(18,27,53,0.34)', zIndex: 80, backdropFilter: 'blur(2px)' }} />
+        style={{ position: 'fixed', inset: 0, background: T.scrim || 'rgba(18,27,53,0.34)', zIndex: 80, backdropFilter: T.scrim ? undefined : 'blur(2px)' }} />
       <motion.aside role="dialog" aria-label={`Détail de la créa ${r.name}`}
         initial={reduce ? { x: 0, opacity: 1 } : { x: 56, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={reduce ? { opacity: 0 } : { x: 56, opacity: 0 }}
         transition={{ duration: 0.36, ease: EASE }}
         style={{ position: 'fixed', top: 0, right: 0, bottom: 0, width: 'min(460px, 100vw)', zIndex: 81, background: T.surface, color: T.text,
-          boxShadow: '-12px 0 40px rgba(18,27,53,0.18)', overflowY: 'auto', padding: '18px 22px 32px' }}>
+          boxShadow: T.panelShadow || '-12px 0 40px rgba(18,27,53,0.18)', borderRadius: T.panelRadius, overflowY: 'auto', padding: '18px 22px 32px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
           <span style={{ fontSize: 11.5, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: T.accent }}>Créa</span>
           <button onClick={onClose} aria-label="Fermer" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 32, height: 32, borderRadius: T.radiusSm, border: `1px solid ${T.border}`, background: T.surface, color: T.textMuted, cursor: 'pointer' }}>
@@ -325,6 +356,10 @@ export default function CreativePanel({ row, sales, period, T, jev, onClose }) {
           </Pill>
           {r.confidence && <Pill T={T}>confiance {r.confidence}</Pill>}
         </div>
+
+        {enrichment}
+
+        <MetaAdsBlock T={T} name={r.name} campaign={r.campaign_name} />
 
         {(r.score != null || lookup) && (
           <Block T={T} icon="score" title={decision ? 'Score Jev' : 'Score'} sub={decision ? `décidé par Jev ${agoLabel(decision.decided_at)}` : (r.score_source === 'rules' && jevStatus === 'ready' ? 'score de repli (règles) : créa non analysée par Jev' : '0 à 100, lissé sur la période')}>

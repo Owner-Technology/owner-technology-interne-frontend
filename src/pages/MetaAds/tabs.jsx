@@ -9,13 +9,13 @@ import React from 'react';
 import CreativeThumb from './CreativeThumb.jsx';
 import { Ring, Pill } from './motion.jsx';
 import { RECO_TONE, toneColors, scoreColor } from './CreativePanel.jsx';
-import { fmtInt, fmtCompact, fmtEur, fmtEur2, fmtRoas, fmtShare, fmtDay, fmtPct } from './theme.js';
+import { fmtInt, fmtCompact, fmtEur, fmtEur2, fmtShare, fmtDay, fmtPct } from './theme.js';
 import { fmtProfit, monthLabel } from './profit.js';
 
 const GENDER = { female: 'Femmes', male: 'Hommes', unknown: 'Non renseigné' };
-const FORMAT = { video: 'Vidéo', image: 'Image', carousel: 'Carrousel', other: 'Autre' };
-const PLATFORM = { facebook: 'Facebook', instagram: 'Instagram', audience_network: 'Audience Network', messenger: 'Messenger' };
-const POSITION = {
+export const FORMAT = { video: 'Vidéo', image: 'Image', carousel: 'Carrousel', other: 'Autre' };
+export const PLATFORM = { facebook: 'Facebook', instagram: 'Instagram', audience_network: 'Audience Network', messenger: 'Messenger' };
+export const POSITION = {
   feed: 'Fil', facebook_feed: 'Fil', instagram_feed: 'Fil', instagram_stories: 'Stories', facebook_stories: 'Stories', instagram_reels: 'Reels',
   facebook_reels: 'Reels', facebook_reels_overlay: 'Reels (bandeau)', instagram_explore: 'Explorer', right_hand_column: 'Colonne de droite',
   marketplace: 'Marketplace', search: 'Recherche', instream_video: 'Vidéo in-stream', instagram_profile_feed: 'Profil',
@@ -29,7 +29,6 @@ const money2 = (key, label, opts = {}) => ({ key, label, align: 'right', format:
 const int = (key, label, opts = {}) => ({ key, label, align: 'right', format: fmtInt, ...opts });
 const compact = (key, label, opts = {}) => ({ key, label, align: 'right', format: fmtCompact, ...opts });
 const share = (key, label, opts = {}) => ({ key, label, align: 'right', format: (v) => fmtShare(v, 1), ...opts });
-const roas = { key: 'roas', label: 'ROAS', align: 'right', format: fmtRoas, color: (r, T) => (r.roas == null ? T.textFaint : r.roas >= 1 ? T.green : T.red) };
 const ventes = { key: 'ventes', label: 'Ventes', align: 'right', format: fmtInt, strong: true, color: (r, T) => (r.ventes ? T.green : T.textFaint) };
 
 function NameCell({ name, sub, creative, status, T }) {
@@ -43,14 +42,6 @@ function NameCell({ name, sub, creative, status, T }) {
       </div>
     </div>
   );
-}
-
-// Décision Jev (TypeSafe) : action décidée par le modèle à partir des faits calculés côté serveur.
-function JevCell({ jev, T }) {
-  if (!jev) return <span style={{ color: T.textFaint }} title="Pas encore analysée par Jev">—</span>;
-  const tone = toneColors(T, jev.tone || RECO_TONE[jev.action] || 'muted');
-  const title = [(jev.facts || []).join('\n'), jev.confidence != null ? `Confiance ${Math.round(jev.confidence * 100)} %` : ''].filter(Boolean).join('\n');
-  return <Pill T={T} color={tone.color} bg={tone.bg} title={title}>{jev.action_label}</Pill>;
 }
 
 // Rentabilité depuis le lancement : montant (collecté ou contrats) comparé à toute la dépense de la créa.
@@ -98,14 +89,6 @@ export const TABS = [
         render: (r, T) => (r.webinar_session
           ? <span title={sessionTitle(r.webinar_session)} style={{ fontVariantNumeric: 'tabular-nums' }}>{fmtEur(r.webinar_session.cost_per_sale_eur)}<SessionTag T={T} /></span>
           : fmtEur(r.cac)) },
-      { ...roas, sortValue: (r) => (r.webinar_session ? r.webinar_session.roas_contract : r.roas),
-        render: (r, T) => {
-          const value = r.webinar_session ? r.webinar_session.roas_contract : r.roas;
-          const color = value == null ? T.textFaint : value >= 1 ? T.green : T.red;
-          return <span title={r.webinar_session ? sessionTitle(r.webinar_session) : undefined} style={{ color, fontVariantNumeric: 'tabular-nums' }}>{fmtRoas(value)}{r.webinar_session && <SessionTag T={T} />}</span>;
-        } },
-      { key: 'profit_today', label: 'Rentable aujourd’hui', align: 'right', sortValue: (r) => (r.lifetime || r.webinar_session)?.profit_pct_cash ?? null,
-        render: (r, T) => <ProfitCell lifetime={r.lifetime} session={r.webinar_session} kind="cash" T={T} /> },
       { key: 'ca_year', label: 'CA sur l’année', align: 'right', sortValue: (r) => (r.lifetime || r.webinar_session)?.contract_value_eur ?? null,
         render: (r, T) => {
           const src = r.lifetime || r.webinar_session;
@@ -118,7 +101,6 @@ export const TABS = [
         render: (r, T) => (r.company_size?.leads_with_headcount
           ? <span style={{ fontVariantNumeric: 'tabular-nums' }}>{fmtInt(r.company_size.big_leads)} <span style={{ color: T.textFaint }}>{fmtPct(r.company_size.big_leads_pct, 0)}</span></span>
           : <span style={{ color: T.textFaint }}>—</span>) },
-      { key: 'jev', label: 'Décision Jev', sortable: false, render: (r, T) => <JevCell jev={r.jev} T={T} /> },
     ],
   },
   {
@@ -126,21 +108,21 @@ export const TABS = [
     columns: [
       { key: 'name', label: 'Campagne', sortValue: (r) => r.name, render: (r, T) => <NameCell name={r.name} T={T} /> },
       money('spend', 'Dépense'), compact('impressions', 'Impressions'), int('clicks', 'Clics'), int('leads', 'Leads'), money2('cpl', 'Coût / lead'),
-      int('match', 'Retrouvés CRM'), ventes, money('ca', 'CA'), roas,
+      int('match', 'Retrouvés CRM'), ventes, money('ca', 'CA'),
     ],
   },
   {
     key: 'adsets', label: 'Ensembles', source: 'table_adset', rows: (d) => d?.rows || [], rowKey: (r) => r.name + (r.campaign_name || ''),
     columns: [
       { key: 'name', label: 'Ensemble de publicités', sortValue: (r) => r.name, render: (r, T) => <NameCell name={r.name} sub={r.campaign_name} T={T} /> },
-      money('spend', 'Dépense'), compact('impressions', 'Impressions'), int('leads', 'Leads'), money2('cpl', 'Coût / lead'), int('match', 'Retrouvés CRM'), ventes, roas,
+      money('spend', 'Dépense'), compact('impressions', 'Impressions'), int('leads', 'Leads'), money2('cpl', 'Coût / lead'), int('match', 'Retrouvés CRM'), ventes,
     ],
   },
   {
     key: 'ads', label: 'Publicités', source: 'table_ad', rows: (d) => d?.rows || [], clickable: true, rowKey: (r) => r.name,
     columns: [
       { key: 'name', label: 'Publicité', sortValue: (r) => r.name, render: (r, T) => <NameCell name={r.name} sub={r.campaign_name} creative={r.creative} status={r.status || 'active'} T={T} /> },
-      money('spend', 'Dépense'), compact('impressions', 'Impressions'), int('clicks', 'Clics'), money2('cpm', 'CPM'), int('leads', 'Leads'), money2('cpl', 'Coût / lead'), ventes, roas,
+      money('spend', 'Dépense'), compact('impressions', 'Impressions'), int('clicks', 'Clics'), money2('cpm', 'CPM'), int('leads', 'Leads'), money2('cpl', 'Coût / lead'), ventes,
     ],
   },
   {

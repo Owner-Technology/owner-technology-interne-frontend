@@ -28,6 +28,10 @@ export const SIDEBAR_TABS = [
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
   )},
   { section: 'ACQUISITION' },
+  // Gestion des ads (dev 03/12/2026) : ventes et rentabilité des ads, budgets, Meta Ads. Une pub, puis ce qu'elle rapporte.
+  { key: 'ads_management', label: 'Gestion des ads', icon: (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2.5 10.2v3.6h2.6l5.4 3.4V6.8L5.1 10.2H2.5z"/><path d="M14.5 17.5v-3"/><path d="M18 17.5v-6.5"/><path d="M21.5 17.5V7"/></svg>
+  )},
   // Dashboard Leads (dev 18/11/2026) : les leads reçus par canal, jour par jour, le travail des setters, Meta.
   { key: 'leads_dashboard', label: 'Leads', icon: (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
@@ -135,7 +139,7 @@ export const SIDEBAR_SECTIONS = (() => {
 // Onglets de la barre latérale qui sont des routes à part entière (vues /ceo/*).
 export const DASHBOARD_TAB_ROUTES = {
   dispatch: '/ceo/dispatch', leaderboard: '/ceo/leaderboard', perf_sales: '/ceo/perf-sales', lead_quality: '/ceo/lead-quality',
-  webinar: '/ceo/webinar', funnel_leads: '/ceo/funnel-leads', leads_management: '/ceo/leads-management', webinar_leads: '/ceo/leads-webinaire', small_leads: '/ceo/leads-moins-100k',
+  webinar: '/ceo/webinar', funnel_leads: '/ceo/funnel-leads', leads_management: '/ceo/leads-management', webinar_leads: '/ceo/leads-webinaire', ads_management: '/ceo/gestion-ads', small_leads: '/ceo/leads-moins-100k',
   setters_stats: '/ceo/setters', acquisition_agenda: '/ceo/agenda', autoassign: '/ceo/auto-affectation', sequences: '/ceo/sequences',
   variables: '/ceo/variables', conges: '/ceo/conges', work_hours: '/ceo/work-hours', campaigns: '/ceo/campaigns',
   my_tracking_sheet: '/tracking-sheet', optilex_board: '/ceo/optilex-board', sales_recordings: '/ceo/sales-recordings',
