@@ -11,6 +11,7 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
 import apiClient from "../services/apiClient.js";
 import { isReadOnlyViewer, READ_ONLY_PROPS } from "../utils/readOnlyRoles.js";
+import { isBoardReadGrantee } from "../utils/boardAccess.js";
 import "./BoardClientFiles.css";
 
 const HISTORY_ROLES = ["admin", "ceo", "finance_director", "finance_team", "customer_success_manager"];
@@ -49,10 +50,11 @@ function useObjectUrls() {
 
 // Dossier du client : une seule lecture partagée par les onglets Documents et Appels.
 // Options (page Finance) : `clientId` déjà connu, la recherche par numéro est sautée ; `viewers` ouvre le dossier
-// aux rôles en lecture seule, qui consultent et téléchargent sans rien ajouter (`readOnly`).
+// aux rôles en lecture seule, qui consultent et téléchargent sans rien ajouter (`readOnly`). L'accès nominatif en lecture
+// du board (utils/boardAccess.js) lit le dossier comme le Client Success, sans rien y ajouter.
 export function useClientFiles(numero, { clientId: knownId = null, viewers = false } = {}) {
   const role = apiClient.getUser()?.role;
-  const readOnly = viewers && isReadOnlyViewer(role);
+  const readOnly = (viewers && isReadOnlyViewer(role)) || isBoardReadGrantee(role);
   const allowed = HISTORY_ROLES.includes(role) || readOnly;
   const [clientId, setClientId] = useState(knownId);
   const [items, setItems] = useState([]);

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import apiClient from "../services/apiClient";
 import { parisInstantLabel } from "../utils/parisDates";
+import { READ_ONLY_PROPS } from "../utils/readOnlyRoles.js";
 import "./CabinetAlertBlock.css";
 
 // Enveloppe des boutons d'envoi : elle gigote au survol de son bouton (plus en boucle : animation permanente).
@@ -135,11 +136,11 @@ const deliveredTitle = (d, channels) => [
 
 // Bouton « Prévenir Lisa » de la barre : une petite fenêtre s'ouvre dessous (motif, un mot, envoyer). Ouvrir puis
 // « Envoyer à Lisa » = deux gestes explicites ; rien ne part au survol ni à la fermeture (incident n°763, 25/09).
-export function AlertCabinetButton({ numero, prefill }) {
+export function AlertCabinetButton({ numero, prefill, readOnly = false }) {
   const a = useCabinetAlert(numero, prefill);
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
-  useEffect(() => { if (prefill) setOpen(true); }, [prefill]);
+  useEffect(() => { if (prefill && !readOnly) setOpen(true); }, [prefill, readOnly]);
   useEffect(() => {
     if (!open) return undefined;
     const down = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
@@ -156,7 +157,9 @@ export function AlertCabinetButton({ numero, prefill }) {
         <span className={`ocv-last${a.allOk ? "" : " is-partial"}`} title={`Cabinet partenaire déjà prévenu :\n${deliveredTitle(d, a.channels)}`}
           aria-label={`Cabinet partenaire prévenu le ${parisInstantLabel(d.created_at)}`}>{CHECK}</span>
       )}
-      <button type="button" className="ocv-btn" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen((o) => !o)}>{PLANE}Prévenir le cabinet partenaire</button>
+      {/* Lecture seule : le bouton reste visible et désactivé ; le dernier avertissement se lit à côté. */}
+      <button type="button" className="ocv-btn" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen((o) => !o)}
+        {...(readOnly ? READ_ONLY_PROPS : {})}>{PLANE}Prévenir le cabinet partenaire</button>
       <AnimatePresence>
         {open && (
           <motion.div role="dialog" aria-label="Prévenir le cabinet partenaire" className="ocv-pop" initial={{ opacity: 0, y: -6, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }}
