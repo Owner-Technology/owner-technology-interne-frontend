@@ -465,3 +465,29 @@ test("un client en pause au board n'est pas dans la Caisse des mois d'avant (cal
   const carried = carriedOf({ entries }, { person: "Sales", period: "2026-11" }, model);
   assert.deepEqual([carried.count, carried.own.refs, carried.amount.toFixed(2)], [1, ["E2"], "75.00"]);
 });
+
+test("« ne pas compter » choisi sur une vente : statut à part, hors Caisse, hors manque à gagner, compté à part dans le brut", () => {
+  const entries = [
+    { amountCell: "E1", person: "Alice", counted: false, excluded: true, choice: { choice: "excluded" }, signedAt: "2026-10-05T10:00:00+00:00",
+      finance: { status: "paid" } },
+    { amountCell: "E2", person: "Alice", counted: false, signedAt: "2026-10-06T10:00:00+00:00", finance: { status: "first_due_unpaid" } },
+  ];
+  const statement = { id: "a", person: "Alice", period: "2026-10", entryRefs: ["E1", "E2"], countedRefs: [] };
+  const status = statusFor(statement);
+  assert.deepEqual(entries.map(status), ["excluded", "pending"]);
+  const calc = createCalculator({ E1: { input: "100" }, E2: { input: "40" } }, {});
+  const model = { calculator: calc };
+  const index = new Map(entries.map((e) => [e.amountCell, e]));
+  const missed = missedOf(statement, index, model, null, "2026-12");
+  assert.equal(missed.own.pending.count, 1);
+  assert.equal(missed.total.toFixed(2), "40.00", "la vente non comptée n'est pas un manque à gagner");
+  const gross = grossOf(statement, index, model);
+  assert.deepEqual([gross.groups.excluded.count, gross.groups.excluded.amount.toFixed(2)], [1, "100.00"]);
+  assert.equal(gross.later.amount.toFixed(2), "40.00", "ni dans la Caisse du mois");
+  const november = { id: "a11", person: "Alice", period: "2026-11", entryRefs: [], countedRefs: [] };
+  const carried = carriedOf({ entries }, november, model);
+  assert.deepEqual([carried.own.count, carried.own.amount.toFixed(2)], [1, "40.00"], "ni dans la Caisse des mois suivants");
+  const rows = entries.map((e) => ({ status: status(e), channel: "CC", amount: Rational.from("1") }));
+  assert.equal(saleCounts(rows, { status: "ALL", channel: "ALL", query: "" }).status.excluded, 1);
+  assert.deepEqual(sortSales(rows).map((r) => r.status), ["pending", "excluded"], "les non comptées en dernier");
+});

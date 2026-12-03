@@ -12,7 +12,7 @@ import { groupTotals, sortSales } from "./team.js";
 // autres, comme la carte : reportées (dans la paie du mois du paiement), clients pas encore payés, clients
 // perdus. Chaque part s'ouvre pour être modifiée.
 // Mouvement : comme les ventes, entrée en cascade quand la personne ou le mois change.
-export function TeamShareTable({ source, groups, period, total, missedTotal, settings, bodyKey, rowEntry, rowDelay, focus, onEdit, onRules }) {
+export function TeamShareTable({ source, groups, period, total, missedTotal, settings, bodyKey, rowEntry, rowDelay, focus, onEdit, onRules, tabs }) {
   const outside = groups.deferred.length + groups.pending.length + groups.lost.length;
   const coefficients = Object.entries(CHANNELS)
     .filter(([key]) => settings.acquisition?.[key]?.team != null)
@@ -21,7 +21,7 @@ export function TeamShareTable({ source, groups, period, total, missedTotal, set
   return (
     <section className="vr-sales vr-team-sales" aria-label="Part d’équipe">
       <div className="vr-sales-head">
-        <h3>Part d’équipe <span className="vr-count vr-num">{groups.counted.length}</span></h3>
+        {tabs}
         <InfoTip label="Calcul de la part d’équipe" align="start">
           <ul>
             <li>Sur chaque vente d’un membre de son équipe, au mois où le client paie sa 1re échéance Owner, comme ses propres ventes.</li>

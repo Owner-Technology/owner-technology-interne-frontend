@@ -25,7 +25,7 @@ function WorkbenchStatus({ title, detail, onRetry, busy = false, darkMode = fals
   return (
     <div className={`vr-app vr-embedded ${darkMode ? "vr-dark" : ""}`}>
       <div className="vr-workspace"><main className="vr-main">
-        <header className="vr-heading"><div><div className="vr-eyebrow">ÉQUIPE COMMERCIALE</div><h1>Variables & rémunérations</h1></div></header>
+        <header className="vr-heading"><div><h1>Variables & rémunérations</h1><p className="vr-sub">Équipe commerciale</p></div></header>
         <div className={`vr-status ${busy ? "busy" : ""}`} role={busy ? "status" : "alert"}>
           {busy && <span className="vr-status-spinner" aria-hidden="true" />}
           <h3>{title}</h3>
@@ -175,7 +175,7 @@ export default function CeoVariablesView() {
       style={{
         display: "flex",
         minHeight: "100vh",
-        background: darkMode ? "#13141b" : "#f7f8fa",
+        background: darkMode ? "#13141b" : "#f4f2ef",
         fontFamily: "Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif",
         WebkitFontSmoothing: "antialiased",
         MozOsxFontSmoothing: "grayscale",

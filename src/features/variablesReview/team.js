@@ -18,13 +18,16 @@ export const teamEntryIndex = (source) =>
 // Owner ; une même vente peut donc figurer au relevé de sa signature et à celui de son paiement.
 // - « counted » : dans les countedRefs du relevé (total du mois, y compris signée avant P) ;
 // - « deferred » : signée en P, comptée un autre mois (payée plus tard) ;
-// - « lost » : non comptée, client perdu ; « pending » : le reste (dont les ventes non déclarées).
+// - « lost » : non comptée, client perdu ; « pending » : le reste (dont les ventes non déclarées) ;
+// - « excluded » : « ne pas compter » choisi à la main sur la vente (entry.excluded, appliqué par le serveur à la
+//   commission, à la part d'équipe et au palier) : hors paie, hors Caisse, hors manque à gagner.
 // Relevé sans countedRefs (données d'avant le 26/10) : ancienne règle, entry.counted.
 // monthKey : mois où la ligne compte, « countedMonth » pour la commission (paiement, ou signature sous palier),
 // « teamCountedMonth » pour la part d'équipe (toujours le paiement du client, dev 28/10).
 export function statusFor(statement, monthKey = "countedMonth") {
   const counted = Array.isArray(statement?.countedRefs) ? new Set(statement.countedRefs) : null;
   return (entry) => {
+    if (entry?.excluded) return "excluded";
     if (counted ? counted.has(entry?.amountCell) : entry?.counted !== false) return "counted";
     const month = monthOf(entry, monthKey);
     if (counted && entry?.counted && month && month !== statement.period) return "deferred";
@@ -110,8 +113,9 @@ export function teamTotals(rows) {
 }
 
 // Groupes du tableau, dans l'ordre : comptées ce mois et signées dans le mois, comptées ce mois et signées
-// avant (row.signedBefore), reportées, pas encore payées, perdues.
-export const SALE_GROUPS = ["counted", "counted-before", "deferred", "pending", "lost"];
+// avant (row.signedBefore), reportées, pas encore payées, perdues, non comptées par choix.
+// « carried » : ventes des mois d'avant pas encore payées, montrées seulement sous leur filtre (pas dans « Toutes »).
+export const SALE_GROUPS = ["counted", "counted-before", "deferred", "pending", "carried", "lost", "excluded"];
 export const saleGroup = (row) => (row.status === "counted" && row.signedBefore ? "counted-before" : row.status);
 
 // Par groupe, puis par date de signature.
@@ -167,7 +171,7 @@ export function groupTotals(rows) {
 }
 
 const matches = (row, { status = "ALL", channel = "ALL", query = "" }, ignore) =>
-  (ignore === "status" || status === "ALL" || row.status === status) &&
+  (ignore === "status" || (status === "ALL" ? row.status !== "carried" : row.status === status)) &&
   (ignore === "channel" || channel === "ALL" || row.channel === channel) &&
   (!query || String(row.search || "").toLowerCase().includes(query.toLowerCase()));
 
@@ -176,10 +180,10 @@ export const filterSales = (rows, filters) => rows.filter((r) => matches(r, filt
 // Compteurs des puces : chaque compteur = nombre de lignes affichées si on clique la puce
 // (les autres filtres restent appliqués). La somme des statuts = « Toutes ».
 export function saleCounts(rows, filters) {
-  const status = { ALL: 0, counted: 0, deferred: 0, pending: 0, lost: 0 }, channel = { ALL: 0 };
+  const status = { ALL: 0, counted: 0, deferred: 0, pending: 0, carried: 0, lost: 0, excluded: 0 }, channel = { ALL: 0 };
   for (const r of rows) {
     if (matches(r, filters, "status")) {
-      status.ALL++;
+      if (r.status !== "carried") status.ALL++;
       status[r.status]++;
     }
     if (matches(r, filters, "channel")) {
@@ -268,7 +272,7 @@ export function carriedOf(source, statement, model) {
   const open = (entry, monthKey) => {
     const signed = signedMonthOf(entry), counted = monthOf(entry, monthKey);
     return !!signed && signed >= CARRIED_FROM_MONTH && signed < period && entry.finance?.status !== "lost" && !entry.retracted
-      && entry.finance?.boardState !== "Pause" && (!counted || counted > period);
+      && !entry.excluded && entry.finance?.boardState !== "Pause" && (!counted || counted > period);
   };
   const add = (to, ref) => {
     to.count++;
@@ -303,7 +307,7 @@ export const tierFromMonth = (period, today) => {
 // clients qui paient plus tard », « commission ventes antérieures ») : ventes de la personne signées dans le mois par
 // statut du relevé (statusFor), et ventes signées avant et payées ce mois (before). Montants au barème du mois.
 // Sous palier, une vente comptée ce mois sans y être payée est « tiered » (payée plus tard) ou « tieredUnpaid ».
-export const GROSS_STATUSES = ["counted", "tiered", "tieredUnpaid", "deferred", "pending", "lost"];
+export const GROSS_STATUSES = ["counted", "tiered", "tieredUnpaid", "deferred", "pending", "lost", "excluded"];
 const tieredIn = (entry, period) => entry.tierMonth === period && entry.paidMonth !== period;
 
 export function grossOf(statement, entries, model) {

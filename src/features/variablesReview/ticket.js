@@ -58,7 +58,7 @@ export function ticketLines({ period, model, gross, teamShare, missed, bonuses =
   const lines = [];
   const add = (line) => lines.push(line);
 
-  add({ key: "month", label: "Commissions des ventes du mois", count: salesText(gross.count - g.lost.count) || "0 vente",
+  add({ key: "month", label: "Commissions des ventes du mois", count: salesText(gross.count - g.lost.count - (g.excluded?.count || 0)) || "0 vente",
     amount: ownMonth, action: "sales:ALL", icon: "chevron" });
   if (g.counted.count) add({ key: "month-paid", kind: "sub", label: `dont payée${s(g.counted.count)} en ${month}`,
     count: salesText(g.counted.count), amount: g.counted.amount, action: "sales:counted" });
@@ -76,6 +76,9 @@ export function ticketLines({ period, model, gross, teamShare, missed, bonuses =
   if (g.lost.count) add({ key: "month-lost", kind: "sub", struck: true,
     label: `client${s(g.lost.count)} perdu${s(g.lost.count)}, non compté${s(g.lost.count)}`,
     count: salesText(g.lost.count), amount: g.lost.amount, action: "sales:lost" });
+  if (g.excluded?.count) add({ key: "month-excluded", kind: "sub", struck: true,
+    label: `non comptée${s(g.excluded.count)}, choix sur la vente`, count: salesText(g.excluded.count),
+    amount: g.excluded.amount, action: "sales:excluded" });
   if (tier) {
     const guaranteed = Rational.from(tier.reached.amount);
     add({ key: "tier", label: `Complément palier ${tier.reached.sales} ventes`, amount: tier.complement, action: "tiers", icon: "pencil" });
@@ -116,4 +119,18 @@ export function ticketLines({ period, model, gross, teamShare, missed, bonuses =
   }
   add({ key: "pay", kind: "net", label: "Rém. nette", detail: "versée ce mois", amount: model.total, action: "breakdown", icon: "chevron" });
   return { globale, caisse, before, variable, lines, brut: globale };
+}
+
+// Les trois chiffres de la feuille de paie « Apports d'affaires » (dev 30/11/2026), calculés une fois pour la page :
+// - « Rém. globale » : fixe, primes, commissions de toutes les ventes signées dans le mois (payées ou non) et, pour
+//   un head, sa part sur les ventes de son équipe signées dans le mois ; clients perdus exclus ;
+// - « Caisse » : ce que les clients n'ont pas encore payé, en cumul : les ventes du mois (payées un mois suivant, ou
+//   pas encore payées) et ce qui reste des mois d'avant (carried) ; versé avec la paie du mois où le client paie ;
+// - « Rém. nette » : versée pour le mois = Rém. globale − Caisse du mois + ventes d'avant payées ce mois.
+// Le ticket (ticketLines) est la même source que le relevé PDF.
+export function personFigures({ period, model, gross, teamShare, missed, carried, bonuses, fixedMissing }) {
+  const ticket = model && gross ? ticketLines({ period, model, gross, teamShare, missed, bonuses, fixedMissing }) : null;
+  const globale = ticket ? ticket.globale : model?.total ?? null;
+  const caisse = ticket ? (carried ? ticket.caisse.amount.add(carried.amount) : ticket.caisse.amount) : null;
+  return { ticket, globale, caisse };
 }
