@@ -25,3 +25,15 @@ export function deckPayload(stage, { choice, next, result, date, relance, when }
 
 export const needsDeckDate = (stage, form) => (isReported(form.choice) && form.when === 'date')
   || (stage === 'r1' && form.choice === 'done' && form.next === 'r2_set');
+
+// Qualité d'un RDV honoré (consigne du 03/12/2026) : le client était-il closable, et pourquoi. Posée dès que le client
+// était présent (R1 effectué, R2 ou R3 présent) ; null tant que la réponse ou la raison manque.
+export const QUALITY_REASON_MIN = 3;
+export const isAttended = (stage, form) => (stage === 'r1' ? form.choice === 'done' : form.choice === 'present');
+
+export function qualityPayload(stage, at, form) {
+  if (!isAttended(stage, form)) return null;
+  const reason = String(form.why || '').replace(/\s+/g, ' ').trim();
+  if (!['yes', 'no'].includes(form.closable) || reason.length < QUALITY_REASON_MIN) return null;
+  return { stage, rdv_at: String(at || '').slice(0, 16), closable: form.closable === 'yes', reason };
+}

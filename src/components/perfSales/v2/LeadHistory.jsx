@@ -38,6 +38,7 @@ const ICON = {
   not_relevant: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M5.6 5.6l12.8 12.8'],
   rdv_set: ['M5 6h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z', 'M4 10h16', 'M8 3.5v4M16 3.5v4', 'M12 13v5M9.5 15.5h5'],
   rdv: ['M5 6h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z', 'M4 10h16', 'M8 3.5v4M16 3.5v4'],
+  rdv_quality: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M12 12h.01'],
   noshow: ['M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', 'M3 20a6 6 0 0 1 12 0', 'M17 8l4 4M21 8l-4 4'],
   booked: ['M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1', 'M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'],
   second_chance: ['M4 12a8 8 0 1 0 2.3-5.6', 'M4 4v4h4'],
@@ -46,7 +47,7 @@ const ICON = {
   sale: ['M19 6.64a7 7 0 1 0 0 10.72', 'M5 10.2h9.5', 'M5 13.8h9.5'],
 };
 const TONE = { good: 'var(--good-strong)', low: 'var(--low-strong)', warn: 'var(--warn)' };
-const SOURCE_LABEL = { 'Allo': 'Allo', leads_realtime: 'fiche du lead' };
+const SOURCE_LABEL = { 'Allo': 'Allo', leads_realtime: 'fiche du lead', rdv_quality: 'qualification du matin' };
 
 function Icon({ kind, color, delay }) {
   return (
@@ -63,7 +64,7 @@ const FAMILIES = [
   ['all', 'Tout', null],
   ['owner', 'Affectations', ['engine', 'excluded', 'missed', 'treated', 'redistributed', 'manual', 'pool_in', 'pool_claim', 'pool_action', 'not_relevant']],
   ['calls', 'Appels et messages', ['call', 'sms', 'mail', 'comment']],
-  ['rdv', 'RDV et vente', ['rdv_set', 'rdv', 'noshow', 'booked', 'second_chance', 'contract', 'signed', 'sale']],
+  ['rdv', 'RDV et vente', ['rdv_set', 'rdv', 'rdv_quality', 'noshow', 'booked', 'second_chance', 'contract', 'signed', 'sale']],
 ];
 
 export function LeadTimeline({ id }) {
