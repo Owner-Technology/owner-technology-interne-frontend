@@ -48,6 +48,8 @@ const CeoFunnelLeadsView = lazy(() => import("./pages/CeoFunnelLeadsView.jsx"));
 const CeoLeadsManagementView = lazy(() => import("./pages/CeoLeadsManagementView.jsx"));
 const CeoLeadsWebinarView = lazy(() => import("./pages/CeoLeadsWebinarView.jsx"));
 const CeoAdsManagementView = lazy(() => import("./pages/CeoAdsManagementView.jsx"));
+const SettingsView = lazy(() => import("./pages/SettingsView.jsx"));
+const ClaudeConsentView = lazy(() => import("./pages/ClaudeConsentView.jsx"));
 const AcquisitionDirectorDashboard = lazy(() => import("./pages/AcquisitionDirectorDashboard.jsx"));
 const Marketing = lazy(() => import("./pages/Marketing/index.jsx"));
 const FunnelLeads = lazy(() => import("./pages/FunnelLeads/index.jsx"));
@@ -333,6 +335,24 @@ function App() {
           element={
             <ProtectedRoute allowedRoles={ADS_MANAGEMENT_ROLES} allowedPermission={ADS_MANAGEMENT_PERMISSION}>
               <CeoAdsManagementView />
+            </ProtectedRoute>
+          }
+        />
+        {/* Paramètres et accord de la connexion de Claude (03/12/2026) : comptes que le serveur ouvre par la permission
+            `ads_management` ; le serveur reste juge de chaque appel. */}
+        <Route
+          path="/parametres"
+          element={
+            <ProtectedRoute allowedRoles={[]} allowedPermission={ADS_MANAGEMENT_PERMISSION}>
+              <SettingsView />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/connexion-claude"
+          element={
+            <ProtectedRoute allowedRoles={[]} allowedPermission={ADS_MANAGEMENT_PERMISSION}>
+              <ClaudeConsentView />
             </ProtectedRoute>
           }
         />
