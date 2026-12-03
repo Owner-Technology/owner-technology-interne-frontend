@@ -5,6 +5,8 @@ import {
   Clapperboard, GalleryHorizontal, Image as ImageIcon, Images, LineChart, Megaphone, MonitorPlay, PanelsTopLeft, PieChart, Rows3, Search,
   Smartphone, Store, Table2, Trophy, Video,
 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import apiClient from '../../services/apiClient';
 import { Num } from '../../pages/TrackingSheetFinance/components/PageKit.jsx';
 import TimeChart from '../../pages/MetaAds/TimeChart.jsx';
 import CreativeThumb from '../../pages/MetaAds/CreativeThumb.jsx';
@@ -77,52 +79,63 @@ function SpendCard({ ov, values, prev, label, portfolio, span }) {
 }
 
 const monthWord = (m) => new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1, 1).toLocaleDateString('fr-FR', { month: 'long' });
+const MONTH_HUES = ['#3f9d4f', '#8cc47d', '#c4e0b8'];
+const ofMonth = (w) => (/^[aeiouéè]/i.test(w) ? `d'${w}` : `de ${w}`);
+const salesWord = (n) => (n > 1 ? 'ventes signées' : 'vente signée');
 
-// Mêmes ventes que la vue d'ensemble : signées dans le mois (date de signature), hors webinaire. Les ventes déclarées
-// créa par créa restent dans le détail (onglet Ventes). La rentabilité suit la cohorte : la dépense du mois face aux
-// ventes des leads reçus ce mois-là, signées jusqu'à aujourd'hui, jamais face aux ventes de leads plus anciens.
-function SalesCard({ ov, crm, label }) {
-  const d = crm?.d;
-  const month = crm?.month;
-  const channels = d?.channels || [];
-  const metaNet = channels.find((c) => c.key === 'meta_ads')?.net || 0;
-  const total = channels.filter((c) => c.key !== 'webinar').reduce((a, c) => a + (c.net || 0), 0);
-  const lines = d?.ads?.lines || [];
-  const fresh = lines.filter((l) => l.arrived === month).length;
-  const olderMonths = [...new Set(lines.filter((l) => l.arrived !== month).map((l) => l.arrived))];
-  const parts = [
-    ['fresh', `Leads de ${month ? monthWord(month) : ''}`, '#3f9d4f', fresh],
-    ['older', olderMonths.length === 1 ? `Leads de ${monthWord(olderMonths[0])}` : "Leads d'avant", '#b9d9ae', lines.length - fresh],
-  ];
-  const cohort = (crm?.cohort?.ads?.lines || []).filter((l) => l.arrived === month);
-  const ca = cohort.reduce((a, l) => a + (l.amount_eur || 0), 0);
-  const spend = ov?.totals?.spend;
+// Retour sur dépense sur 3 mois, mois en cours compris (dev 03/12/2026) : les leads arrivés ces mois-là, signés jusqu'à
+// aujourd'hui, face à la dépense Meta hors webinaire des mêmes mois. Gardé une minute par le serveur.
+const RETURNS = new Map();
+function useAdsReturn(month) {
+  const [state, setState] = useState({ month: null, data: null, error: false });
+  useEffect(() => {
+    if (!month) return undefined;
+    let live = true;
+    if (!RETURNS.has(month)) {
+      RETURNS.set(month, apiClient.get(`/api/v1/lead-statistics/cockpit/ads/return?month=${month}`)
+        .catch((e) => { RETURNS.delete(month); throw e; }));
+      setTimeout(() => RETURNS.delete(month), 60000);
+    }
+    RETURNS.get(month).then((data) => live && setState({ month, data, error: false }))
+      .catch(() => live && setState({ month, data: null, error: true }));
+    return () => { live = false; };
+  }, [month]);
+  return state.month === month ? state : { month, data: null, error: false };
+}
+
+// La carte se lit par cohorte, jamais par date de signature : le chiffre clé, ce que les leads du mois ont signé à ce
+// jour ; puis la rentabilité des 3 mois (coût par vente, CA, retour sur dépense) et sa répartition par mois d'arrivée.
+function SalesCard({ month }) {
+  const { data: r, error } = useAdsReturn(month);
+  const rows = r?.by_month || [];
+  const own = rows.find((x) => x.month === month)?.sales || 0;
+  const span = rows.length ? `${monthWord(rows[rows.length - 1].month)} à ${monthWord(rows[0].month)}` : '';
   return (
     <Box title="Ventes Meta" Icon={Trophy} tone="ads">
-      {!d ? <div className="cp-loading">Lecture des ventes…</div> : (
+      {!r ? <div className={`cp-loading${error ? ' is-still' : ''}`}>{error ? 'Ventes indisponibles pour le moment.' : 'Lecture des ventes…'}</div> : (
         <>
           <div className="cp-lead">
-            <div className="cp-big is-ink fst-num"><Num value={metaNet} format={(n) => fmtInt(n)} duration={900} /><span className="cp-big-unit">{metaNet > 1 ? 'ventes signées' : 'vente signée'}</span></div>
-            <span className="cp-lead-sub fst-num">sur {fmtInt(total)} ventes de {label}, hors webinaire</span>
+            <div className="cp-big is-ink fst-num"><Num value={own} format={(n) => fmtInt(n)} duration={900} /><span className="cp-big-unit">{salesWord(own)}</span></div>
+            <span className="cp-lead-sub fst-num">sur les leads {ofMonth(monthWord(month))}, à ce jour · hors webinaire</span>
           </div>
           <div className="cp-kpis-block">
-            <span className="cp-kpis-head fst-num">
-              Leads de {monthWord(month)} : {crm?.cohort ? `${fmtInt(cohort.length)} ${cohort.length > 1 ? 'ventes signées' : 'vente signée'} à ce jour` : 'lecture…'}
-            </span>
+            <span className="cp-kpis-head fst-num">Leads {ofMonth(span)} : {fmtInt(r.sales)} {salesWord(r.sales)}{r.spend_eur == null ? '' : ` pour ${roundEur(r.spend_eur)} dépensés`}</span>
             <Kpis items={[
-              { label: 'Coût par vente', value: cohort.length && spend ? roundEur(spend / cohort.length) : '–' },
-              { label: 'CA signé', value: crm?.cohort ? roundEur(ca) : '–' },
-              { label: 'Retour sur dépense', value: spend && crm?.cohort ? times(ca / spend) : '–' },
+              { label: 'Coût par vente', value: r.cost_per_sale_eur == null ? '–' : roundEur(r.cost_per_sale_eur) },
+              { label: 'CA signé', value: roundEur(r.ca_eur) },
+              { label: 'Retour sur dépense', value: r.roas == null ? '–' : times(r.roas) },
             ]} />
           </div>
           <div className="cp-foot">
-            {lines.length > 0 && (
+            {r.sales > 0 && (
               <div className="cp-stack is-thin" aria-hidden="true">
-                {parts.filter((p) => p[3]).map(([k, , color, n]) => <i key={k} style={{ flexGrow: n, background: color }} />)}
+                {rows.filter((x) => x.sales).map((x) => <i key={x.month} style={{ flexGrow: x.sales, background: MONTH_HUES[rows.indexOf(x)] }} />)}
               </div>
             )}
             <div className="cp-legend fst-num">
-              {parts.map(([k, name, color, n]) => <span key={k}><i style={{ background: color }} />{name}<b>{fmtInt(n)}</b></span>)}
+              {rows.map((x, i) => (
+                <span key={x.month}><i style={{ background: MONTH_HUES[i] }} />Leads {ofMonth(monthWord(x.month))}<b>{fmtInt(x.sales)}</b></span>
+              ))}
             </div>
           </div>
         </>
@@ -247,7 +260,7 @@ export default function MetaBoard({ T, label, portfolio, ov, loading, error, val
       {bar}
       <div className={`cp-grid${loading ? ' is-stale' : ''}`}>
         <SpendCard ov={ov} values={values} prev={prev} label={label} portfolio={portfolio} span={span} />
-        <SalesCard ov={ov} crm={crm} label={label} />
+        <SalesCard month={crm?.month} />
         <CurveCard T={T} metrics={metrics} selected={selected} onToggle={onToggle} days={days} loading={loading && !ov} error={error} />
         <TopCreas T={T} rows={leaderboard.data?.rows} loading={leaderboard.loading} onOpen={onOpen} onSeeAll={onSeeAll} />
         <BudgetCard ov={ov} />

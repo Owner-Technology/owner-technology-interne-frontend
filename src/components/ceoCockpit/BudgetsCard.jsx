@@ -37,7 +37,7 @@ function Pill({ spend, limit, open, none = 'Pas de plafond' }) {
 }
 
 // Le jour : un grand chiffre, puis la dépense en traits, une couleur par campagne, et le repère de la limite du jour.
-// Ce qui dépasse se lit comme une zone rouge derrière les traits. Les étiquettes se placent d'après leur largeur
+// Le dépassement ne se dit qu'à un endroit, la pastille à côté du chiffre (dev 03/12/2026 : « on la met à un endroit »). Les étiquettes se placent d'après leur largeur
 // mesurée à l'écran (pinLayout) : aucune n'en chevauche une autre, aucun trait n'en traverse une.
 const PIN_MAX = 3;       // campagnes étiquetées ; les suivantes se regroupent
 const TICKS = 72;
@@ -86,7 +86,6 @@ function DayHero({ entry, hues, isToday, syncedAt }) {
   const { box, pins: placed } = usePinLayout(segs, scale);
   const pins = segs.map((s, i) => ({ ...s, ...(placed?.[i] || { x: s.from / scale, end: false, level: 0 }) }));
   const levels = Math.max(0, ...pins.map((x) => x.level));
-  const over = limit != null && spend > limit;
   return (
     <div className="cp-bud-hero">
       <div className="cp-bud-kicker">
@@ -100,7 +99,7 @@ function DayHero({ entry, hues, isToday, syncedAt }) {
         <Pill spend={spend} limit={limit} open={isToday} />
       </div>
       {limit != null && (
-        <span className="cp-bud-hero-sub fst-num">sur <b>{euros(limit)}</b> · limite du jour · {Math.round((spend / limit) * 100)} %</span>
+        <span className="cp-bud-hero-sub fst-num">sur <b>{euros(limit)}</b> de limite du jour</span>
       )}
       <div className="cp-bud-snap" aria-hidden="true">
         <div className="cp-bud-snap-pins" ref={box} style={{ '--levels': levels, visibility: placed ? 'visible' : 'hidden' }}>
@@ -108,17 +107,14 @@ function DayHero({ entry, hues, isToday, syncedAt }) {
             <span key={s.key} className={`cp-bud-pin${s.end ? ' is-end' : ''}`}
               style={{ left: `${s.x * 100}%`, '--hue': s.hue, '--level': s.level }}>
               <b className="fst-num">{eur2(s.v)}</b>
-              <small>{s.label}{s.b != null && <em className={s.v > s.b ? 'is-over' : ''}> · limite {euros(s.b)}</em>}</small>
+              <small>{s.label}</small>
             </span>
           ))}
         </div>
         <div className="cp-bud-ticks" style={{ gridTemplateColumns: `repeat(${TICKS}, minmax(0, 1fr))` }}>
-          {over && <span className="cp-bud-over" style={{ left: `${(limit / scale) * 100}%` }} />}
           {ticks.map((hue, i) => <i key={i} className={hue ? '' : 'is-empty'} style={hue ? { '--hue': hue } : undefined} />)}
           {limit != null && (
-            <span className={`cp-bud-mark${limit / scale > 0.7 ? ' is-end' : ''}`} style={{ left: `${(limit / scale) * 100}%` }}>
-              <small className="fst-num">Limite {euros(limit)}{over && <em> · {signed(spend - limit)}</em>}</small>
-            </span>
+            <span className="cp-bud-mark" style={{ left: `${(limit / scale) * 100}%` }} />
           )}
         </div>
       </div>

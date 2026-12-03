@@ -618,8 +618,6 @@
 .cp-bud-pin::after { content: ''; position: absolute; left: -3px; top: 1px; width: 7px; height: 7px; border-radius: 50%; background: var(--hue); }
 .cp-bud-pin b { font-size: 15px; font-weight: 500; letter-spacing: -.02em; color: var(--ink, #1d1c1a); line-height: 1.1; }
 .cp-bud-pin small { font-size: 11.5px; color: var(--muted, #7c776f); }
-.cp-bud-pin small em { font-style: normal; }
-.cp-bud-pin small em.is-over { color: #a2443b; }
 /* Près du bord droit, l'étiquette part vers la gauche de son trait : elle ne sort plus de la carte. */
 .cp-bud-pin.is-end { transform: translateX(-100%); padding-left: 0; padding-right: 10px; align-items: flex-end; text-align: right; }
 .cp-bud-pin.is-end::before { left: auto; right: -1px; }
@@ -628,13 +626,7 @@
 .cp-bud-ticks i { position: relative; border-radius: 3px; background: var(--hue); }
 .cp-bud-ticks i.is-empty { background: #ebe7e0; }
 /* Au-delà du budget : une zone rouge derrière les traits, qui gardent la couleur de leur budget. */
-.cp-bud-over { position: absolute; top: -7px; bottom: -7px; right: -6px; margin-left: 1px; border-radius: 0 10px 10px 0;
-  background: repeating-linear-gradient(135deg, #fbe2de 0 5px, #fdf0ee 5px 10px); box-shadow: inset 0 0 0 1px #f0c4bd;
-  transition: left .55s var(--ease); }
-.cp-bud-mark { position: absolute; top: -7px; bottom: -24px; width: 0; border-left: 2px solid var(--ink, #1d1c1a); }
-.cp-bud-mark small { position: absolute; bottom: -1px; left: 7px; font-size: 11.5px; font-weight: 500; color: var(--ink, #1d1c1a); white-space: nowrap; }
-.cp-bud-mark small em { font-style: normal; color: #a2443b; }
-.cp-bud-mark.is-end small { left: auto; right: 7px; }
+.cp-bud-mark { position: absolute; top: -7px; bottom: -7px; width: 0; border-left: 2px solid var(--ink, #1d1c1a); }
 .cp-bud-rows { margin: 36px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); column-gap: 24px; }
 .cp-bud-rows > div { display: flex; justify-content: space-between; align-items: baseline; padding: 9px 0 2px; border-top: 1px solid #ece8e1; font-size: 13px; }
 .cp-bud-rows dt { color: var(--muted, #7c776f); }
