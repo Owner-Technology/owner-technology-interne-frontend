@@ -2,7 +2,7 @@
 //
 // « Gestion des ads » dans la section Acquisition (dev 03/12/2026) : ventes et rentabilité des ads, budgets, onglet
 // Meta Ads. Même gabarit que « Leads webinaire ». Le back décide qui la lit et qui y écrit (comptes nommés) ; le menu la
-// montre aux rôles de ces comptes (ADS_MANAGEMENT_ROLES).
+// montre aux rôles de ces comptes (ADS_MANAGEMENT_ROLES) et aux comptes que le serveur ouvre par la permission `ads_management`.
 
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -11,12 +11,11 @@ import { navigateBackToDashboard } from "../utils/dashboardNavigation";
 import { SIDEBAR_SECTIONS, getColors } from "./CeoDashboard.jsx";
 import Sidebar from "../components/shared/Sidebar";
 import { DASHBOARD_TAB_ROUTES } from "../navigation/dashboardMenu.jsx";
-import { ADS_MANAGEMENT_ROLES, getVisibleSections } from "../utils/sidebarPermissions";
+import { getVisibleSections, opensAdsManagement } from "../utils/sidebarPermissions";
 import CeoCockpit from "../components/ceoCockpit/CeoCockpit.jsx";
 // Le kit de la page Finance ne porte pas le mode sombre : cette feuille le lui donne sous `.ab-root`.
 import "../components/automationBoard/automation.css";
 
-const ALLOWED_ROLES = new Set(ADS_MANAGEMENT_ROLES);
 const TAB_ID = "ads_management";
 
 // Routes propres aux onglets de la barre ; les autres passent par navigateBackToDashboard.
@@ -75,7 +74,7 @@ export default function CeoAdsManagementView() {
   const [userRole, setUserRole] = useState(null);
   useEffect(() => {
     const u = apiClient.getUser();
-    if (!u || !ALLOWED_ROLES.has(u.role)) {
+    if (!u || !opensAdsManagement(u.role)) {
       navigate("/");
       return;
     }

@@ -70,3 +70,16 @@ test("page d'arrivée de chaque rôle", () => {
   assert.equal(homeRouteFor(undefined), "/");
   assert.equal(homeRouteFor("inconnu"), "/");
 });
+
+test("Gestion des ads : rôles de la page, ou accès nominatif servi par le serveur (lecture, dev 03/12/2026)", async () => {
+  const { opensAdsManagement } = await import("./sidebarPermissions.js");
+  const withAds = [{ key: "acquisition", items: ids(["ads_management", "meta_ads"]) }];
+  const seen = (role, permissions) => getVisibleSections(withAds, role, permissions).flatMap((s) => s.items.map((it) => it.id));
+  assert.ok(!seen("hr", {}).includes("ads_management"));
+  assert.ok(seen("hr", { ads_management: true }).includes("ads_management"));
+  assert.ok(!seen("hr", { ads_management: "true" }).includes("ads_management"));
+  assert.ok(seen("head_of_acquisition", {}).includes("ads_management"));
+  assert.equal(opensAdsManagement("hr", {}), false);
+  assert.equal(opensAdsManagement("hr", { ads_management: true }), true);
+  assert.equal(opensAdsManagement("ceo", {}), true);
+});
