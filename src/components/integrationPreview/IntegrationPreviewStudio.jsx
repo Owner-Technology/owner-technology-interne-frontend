@@ -139,7 +139,8 @@ export function IntegrationSummary({ draft, clientName, validated = false, embed
                           </div>
                         </div>
                       ))}
-                      {phase !== "contract" && (draft.personal_situation || draft.professional_situation) && <div className="ip-handoff-summary">
+                      {phase !== "contract" && (draft.client_info || draft.personal_situation || draft.professional_situation) && <div className="ip-handoff-summary">
+                        {draft.client_info && <><h4>Info client</h4><p style={{ whiteSpace: "pre-line" }}>{draft.client_info}</p></>}
                         {draft.personal_situation && <><h4>Situation personnelle des dirigeants · historique</h4><p>{draft.personal_situation}</p></>}
                         {draft.professional_situation && <><h4>Situation professionnelle des dirigeants · historique</h4><p>{draft.professional_situation}</p></>}
                       </div>}

@@ -12,6 +12,9 @@ const RESULT_LABEL = {
 // « R1 annulé », « R2 annulé », « R2 · pas intéressé ».
 export function outcomeLabel(stage, result) {
   const kind = String(stage || '').toUpperCase();
+  // Leads entrés par les appels, sans RDV annulé : « appelé plus de 8 fois » chez un sales, ou sorti du pool commun.
+  if (result === 'many_calls') return 'Appelé plus de 8 fois';
+  if (result === 'pool_exit') return 'Sorti du pool commun (8 appels)';
   if (result === 'pas_interesse') return `${kind} · pas intéressé`;
   return `${kind} ${RESULT_LABEL[result] || 'annulé'}`;
 }
