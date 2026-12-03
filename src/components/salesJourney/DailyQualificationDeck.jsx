@@ -9,13 +9,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion as Motion } from 'framer-motion';
-import { ArrowRight, CalendarCheck2, CalendarClock, CalendarPlus, Check, CircleX, Clock3, UserRoundCheck, UserRoundX } from 'lucide-react';
+import { ArrowRight, CalendarCheck2, CalendarClock, CalendarPlus, Check, CircleX, Clock3, ThumbsDown, ThumbsUp, UserRoundCheck, UserRoundX } from 'lucide-react';
 import WhenPicker from './WhenPicker';
 import PickList from './PickList';
 import { RESULTS, useDialogFocus } from './QualificationDialog';
 import { ActionButton, Celebration, CountUp, PickCheck, ProgressSegments, Stamp } from './DailyQualificationMotion';
 import { rdvLabel } from '../../utils/dailyQualification';
-import { TO_RESCHEDULE, deckPayload, isReported, needsDeckDate } from '../../utils/deckPayload';
+import { TO_RESCHEDULE, deckPayload, isAttended, isReported, needsDeckDate, qualityPayload } from '../../utils/deckPayload';
+import apiClient from '../../services/apiClient';
 import { RELANCE_CHOICES, REPORT_CHOICES } from './missedChoices';
 import './salesJourney.css';
 
@@ -33,6 +34,11 @@ const ATTENDANCE = {
     ['annule', 'Annulé', 'Le rendez-vous n’aura pas lieu', CircleX],
   ],
 };
+// Client présent : était-il closable ? (consigne du 03/12/2026), et pourquoi, obligatoire.
+const CLOSABLE = [
+  ['yes', 'Closable', 'Il pouvait signer', ThumbsUp],
+  ['no', 'Pas closable', 'Il ne pouvait pas signer', ThumbsDown],
+];
 const R1_NEXT = [
   ['r2_set', 'Placer le R2', 'Planifier le rendez-vous d’audit', CalendarPlus],
   ['later', 'Décider plus tard', 'Enregistrer le R1 effectué', Clock3],
@@ -174,7 +180,9 @@ export default function DailyQualificationDeck({ items, onSave, onClose, dark = 
   useEffect(() => { if (!total) onClose(); }, [total, onClose]);
 
   const current = index >= 1 && index <= total ? items[index - 1] : null;
-  const payload = current ? deckPayload(current.stage, form) : null;
+  const attended = current ? isAttended(current.stage, form) : false;
+  const quality = current ? qualityPayload(current.stage, current.at, form) : null;
+  const payload = current && (!attended || quality) ? deckPayload(current.stage, form) : null;
 
   const go = (to) => { setDir(to > index ? 1 : -1); setIndex(to); setForm({}); setError(''); };
 
@@ -182,6 +190,8 @@ export default function DailyQualificationDeck({ items, onSave, onClose, dark = 
     if (!current || !payload || busy) return;
     setBusy(true); setError('');
     try {
+      // La qualité d'abord : elle vérifie que le RDV est encore celui de la fiche, avant de changer quoi que ce soit.
+      if (quality) await apiClient.post(`/api/v1/tracking/leads/${current.lead.id}/rdv-quality`, quality);
       await onSave(current.lead, current.stage, payload);
       const label = payload.result === TO_RESCHEDULE[current.stage] ? 'À reporter'
         : current.stage === 'r1'
@@ -238,6 +248,22 @@ export default function DailyQualificationDeck({ items, onSave, onClose, dark = 
                   <Options items={current.stage === 'r1' ? ATTENDANCE.r1 : ATTENDANCE.later} value={form.choice} disabled={busy}
                     onPick={(choice) => { setForm({ choice }); setError(''); }} />
                   <AnimatePresence initial={false}>
+                    {attended && (
+                      <Reveal key="closable">
+                        <h3>Le client était-il closable ?</h3>
+                        <Options items={CLOSABLE} value={form.closable} disabled={busy} onPick={(closable) => { setForm((f) => ({ ...f, closable })); setError(''); }} />
+                      </Reveal>
+                    )}
+                    {attended && form.closable && (
+                      <Reveal key="why">
+                        <label className="sj-callback-note" style={{ marginTop: 14 }}>
+                          <span>Pourquoi ?</span>
+                          <textarea rows={3} maxLength={1000} disabled={busy} value={form.why || ''}
+                            onChange={(e) => { const why = e.target.value; setForm((f) => ({ ...f, why })); setError(''); }}
+                            placeholder="Budget, décideur, besoin, timing…" />
+                        </label>
+                      </Reveal>
+                    )}
                     {current.stage === 'r1' && form.choice === 'done' && (
                       <Reveal key="next">
                         <h3>Quelle est la prochaine étape ?</h3>
