@@ -36,3 +36,12 @@ test("la suite d'un geste se lit avec son délai", () => {
     "mis en « Répondeur » 2 min après");
   assert.equal(nextLabel({ at: "x" }), "");
 });
+
+test("le rafraîchissement de l'historique ajoute les nouveaux gestes en tête sans effacer les pages ouvertes", async () => {
+  const { mergeHistory } = await import("./poolLive.js");
+  const loaded = [{ id: 5, label: "a" }, { id: 4 }, { id: 2 }, { id: 1 }];
+  const fresh = [{ id: 7 }, { id: 6 }, { id: 5, label: "b" }, { id: 4 }];
+  assert.deepEqual(mergeHistory(loaded, fresh).map((r) => r.id), [7, 6, 5, 4, 2, 1]);
+  assert.equal(mergeHistory(loaded, fresh)[2].label, "b");
+  assert.deepEqual(mergeHistory(null, fresh).map((r) => r.id), [7, 6, 5, 4]);
+});

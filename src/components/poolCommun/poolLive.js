@@ -52,13 +52,22 @@ export function mergeLive(data, live) {
   };
 }
 
+// Rafraîchissement de l'historique : les gestes nouveaux s'ajoutent en tête, les pages déjà chargées restent.
+export function mergeHistory(rows, fresh) {
+  if (!rows) return fresh || [];
+  const seen = new Set(rows.map((r) => r.id));
+  const added = (fresh || []).filter((r) => !seen.has(r.id));
+  const byId = new Map((fresh || []).map((r) => [r.id, r]));
+  return [...added, ...rows.map((r) => byId.get(r.id) || r)];
+}
+
 export const HISTORY_ACTIONS = {
   called: "A appelé",
   callback: "Demande à être rappelé",
   rdv: "RDV posé",
   reactivite: "Pris en réactivité",
   opt_out: "Ne souhaite pas être rappelé",
-  exit: "Sorti après 8 appels",
+  exit: "Sorti du pool (plus de 8 appels)",
 };
 
 // « 02/12 · 10:04:12 » en heure de Paris.

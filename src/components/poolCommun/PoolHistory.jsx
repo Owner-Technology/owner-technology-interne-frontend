@@ -2,7 +2,7 @@
 // Onglet affiché seulement quand le serveur le permet (`can_see_history` de GET /tracking/pools).
 import { useEffect, useMemo, useState } from "react";
 import apiClient from "../../services/apiClient";
-import { HISTORY_ACTIONS, nextLabel, stampLabel } from "./poolLive";
+import { HISTORY_ACTIONS, mergeHistory, nextLabel, stampLabel } from "./poolLive";
 
 export default function PoolHistory({ C, darkMode }) {
   const [rows, setRows] = useState(null);
@@ -12,20 +12,21 @@ export default function PoolHistory({ C, darkMode }) {
   const [more, setMore] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  const load = async (before) => {
-    setBusy(true);
+  const load = async (before, refresh) => {
+    if (!refresh) setBusy(true);
     try {
       const d = await apiClient.get(`/api/v1/tracking/pools/history?limit=300${before ? `&before=${before}` : ""}`);
-      setRows((r) => (before ? [...(r || []), ...d.items] : d.items));
-      setMore(d.next_before);
+      // Rafraîchissement : nouveaux gestes en tête, les pages « Plus ancien » déjà ouvertes restent (audit 03/12/2026).
+      setRows((r) => (before ? [...(r || []), ...d.items] : refresh ? mergeHistory(r, d.items) : d.items));
+      if (!refresh) setMore(d.next_before);
       setErr(null);
     } catch (e) {
       setErr(e?.message || "Historique indisponible.");
-    } finally { setBusy(false); }
+    } finally { if (!refresh) setBusy(false); }
   };
   useEffect(() => {
     load();
-    const t = setInterval(() => load(), 30000);
+    const t = setInterval(() => load(null, true), 30000);
     return () => clearInterval(t);
   }, []);
 

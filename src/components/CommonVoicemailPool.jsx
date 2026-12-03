@@ -550,6 +550,8 @@ export default function CommonVoicemailPool({ leads = [], loading = false, claim
   const [err, setErr] = useState(null);
   const [busyId, setBusyId] = useState(null);      // claim en cours
   const [calledFlash, setCalledFlash] = useState({}); // feedback bouton « j'ai appelé »
+  const [callingIds, setCallingIds] = useState({});   // « J'ai appelé » en cours d'envoi
+  const callingRef = useRef(new Set());
   const [rdvFor, setRdvFor] = useState(null);      // lead_id du mini-formulaire RDV ouvert
   const [rdvDate, setRdvDate] = useState("");
   const [rdvKind, setRdvKind] = useState("r1"); // le sales choisit R1 ou R2 au claim
@@ -689,6 +691,10 @@ export default function CommonVoicemailPool({ leads = [], loading = false, claim
   };
 
   const markCalled = async (id) => {
+    // Un clic par appel (audit du 03/12/2026) : un double clic ne compte pas deux appels.
+    if (callingRef.current.has(id)) return;
+    callingRef.current.add(id);
+    setCallingIds((p) => ({ ...p, [id]: true }));
     try {
       const r = await apiClient.post(`/api/v1/tracking/pools/${id}/called`);
       if (r.exited) {
@@ -706,12 +712,23 @@ export default function CommonVoicemailPool({ leads = [], loading = false, claim
         traitement: d.traitement.map((l) => l.id === id ? { ...l, pool_calls: r.pool_calls, pool_last_call_at: r.pool_last_call_at, pool_last_caller_name: r.pool_last_caller_name, my_calls: r.my_calls, my_last_call_at: r.my_last_call_at } : l),
         reactivite: d.reactivite.map((l) => l.id === id ? { ...l, pool_calls: r.pool_calls, pool_last_call_at: r.pool_last_call_at, pool_last_caller_name: r.pool_last_caller_name, my_calls: r.my_calls, my_last_call_at: r.my_last_call_at } : l),
       });
-    } catch {
+    } catch (e) {
+      if (e?.status === 404) {
+        // Déjà sorti ou pris par un collègue : la ligne disparaît, rien à recliquer.
+        setData((d) => mergeLive(d, { calls: [], exited: [id] }));
+        setClaimedMsg("Ce lead n'est plus dans le pool commun.");
+        setTimeout(() => setClaimedMsg(null), 5000);
+        fetchPools();
+        return;
+      }
       // Un clic perdu SANS feedback = un appel jamais compté et un sales qui
       // croit avoir noté (cas Voratovic/Gomis pendant le gel API du 02/09).
       // On le DIT, et on ne pose pas le flash « Noté ✓ ».
       setClaimedMsg("« J'ai appelé » n'a PAS été enregistré (connexion ou serveur) — recliquez dans un instant.");
       setTimeout(() => setClaimedMsg(null), 6000);
+    } finally {
+      callingRef.current.delete(id);
+      setCallingIds((p) => ({ ...p, [id]: false }));
     }
   };
 
@@ -935,8 +952,8 @@ export default function CommonVoicemailPool({ leads = [], loading = false, claim
                         {canClaim && (
                           <td style={tdActions}>
                             <div style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
-                              <button onClick={() => markCalled(lead.id)}
-                                style={{ padding: "5px 9px", borderRadius: 7, border: `1px solid ${C.border}`, background: calledFlash[lead.id] ? "#3e7d5a" : "transparent", color: calledFlash[lead.id] ? "#fff" : C.text, fontSize: 11, fontWeight: 500, cursor: "pointer", fontFamily: "inherit", transition: "background 0.2s, color 0.2s", whiteSpace: "nowrap" }}>
+                              <button onClick={() => markCalled(lead.id)} disabled={!!callingIds[lead.id]}
+                                style={{ padding: "5px 9px", borderRadius: 7, border: `1px solid ${C.border}`, background: calledFlash[lead.id] ? "#3e7d5a" : "transparent", color: calledFlash[lead.id] ? "#fff" : C.text, fontSize: 11, fontWeight: 500, cursor: callingIds[lead.id] ? "wait" : "pointer", fontFamily: "inherit", transition: "background 0.2s, color 0.2s", whiteSpace: "nowrap" }}>
                                 {calledFlash[lead.id] ? "Noté ✓" : "J'ai appelé"}
                               </button>
                               <button onClick={() => claimCallback(lead.id)} disabled={busyId === lead.id || callbackLocked}
