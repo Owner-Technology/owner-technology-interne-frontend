@@ -14,10 +14,10 @@ import OptilexBoard from "./OptilexBoard.jsx";
 import { SIDEBAR_SECTIONS, getColors } from "./CeoDashboard.jsx";
 import Sidebar from "../components/shared/Sidebar";
 import { getVisibleSections } from "../utils/sidebarPermissions";
-import { READ_ONLY_DIRECTION_ROLES } from "../utils/readOnlyRoles";
+import { opensCeoBoard } from "../utils/boardAccess";
 
-// Les rôles en lecture seule (RH) consultent le board sans rien y écrire (OptilexBoard isBoardReadOnly).
-const ALLOWED_ROLES = new Set(["admin", "ceo", "customer_success_manager", "finance_director", ...READ_ONLY_DIRECTION_ROLES]);
+// Les rôles en lecture seule (RH) et l'accès nominatif en lecture consultent le board sans rien y écrire
+// (OptilexBoard isBoardReadOnly) ; même règle que la route (utils/boardAccess.js).
 
 export default function CeoOptilexBoardView() {
   const navigate = useNavigate();
@@ -50,7 +50,7 @@ export default function CeoOptilexBoardView() {
   const [userRole, setUserRole] = useState(null);
   useEffect(() => {
     const u = apiClient.getUser();
-    if (!u || !ALLOWED_ROLES.has(u.role)) {
+    if (!u || !opensCeoBoard(u.role)) {
       navigate("/");
       return;
     }

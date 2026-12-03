@@ -145,7 +145,8 @@ test('Login envoie hr sur /ceo, comme finance_director', async () => {
 // seule AVANT tout appel au serveur. Garde-fou si un contrôle venait à réapparaître.
 test('board : aucune écriture centrale ne part pour un rôle en lecture seule', () => {
   const board = readFileSync(new URL('../pages/OptilexBoard.jsx', import.meta.url), 'utf8');
-  assert.match(board, /const isBoardReadOnly = \(\) => \{ try \{ return isReadOnlyViewer\(/);
+  // Rôles en lecture seule, et accès nominatif en lecture du board (utils/boardAccess.js, 03/12/2026).
+  assert.match(board, /const isBoardReadOnly = \(\) => \{\s*try \{ const role = \(apiClient\.getUser\(\) \|\| \{\}\)\.role; return isReadOnlyViewer\(role\) \|\| isBoardReadGrantee\(role\); \}/);
   for (const start of [
     'const patch = useCallback(async (numero, changes) => {',
     'const changeEtat = useCallback(async (numero, payload) => {',

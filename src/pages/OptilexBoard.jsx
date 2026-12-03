@@ -42,6 +42,7 @@ import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { CalendarCheck, CircleDashed, CloudSun, FileSignature, Maximize2, Minimize2, Scale, Store, UserRound } from "lucide-react";
 import apiClient from "../services/apiClient";
 import { isReadOnlyViewer, READ_ONLY_PROPS, READ_ONLY_TITLE } from "../utils/readOnlyRoles";
+import { boardViewRole, isBoardReadGrantee } from "../utils/boardAccess";
 // Météo client : primitives partagées avec la météo d'onboarding (fiche d'intégration, parcours).
 import { METEO_BANDS, meteoBandOf, meteoStyle, METEO_MEANING, MeteoIcon } from "../components/meteo.jsx";
 
@@ -132,7 +133,10 @@ const FINANCE_ROLES = ["finance_team", "finance_director"];
 // Rôles en lecture seule (RH, 06/11/2026) : le board de la direction financière, rien ne s'y écrit (ni état,
 // ni onboarding, ni météo, ni commentaire, ni rendez-vous). Les contrôles
 // d'écriture restent visibles et désactivés ; les valeurs éditables s'affichent comme des valeurs.
-const isBoardReadOnly = () => { try { return isReadOnlyViewer((apiClient.getUser() || {}).role); } catch { return false; } };
+// Accès nominatif en lecture (utils/boardAccess.js, dev 03/12/2026) : le board du Client Success, en lecture seule aussi.
+const isBoardReadOnly = () => {
+  try { const role = (apiClient.getUser() || {}).role; return isReadOnlyViewer(role) || isBoardReadGrantee(role); } catch { return false; }
+};
 const etatOptionsForUser = (canActExit) => (canActExit ? ETAT_OPTIONS : ETAT_OPTIONS.filter((o) => !ACTED_ETATS.includes(o)));
 // ── Météo client : bandes, sens et icônes vivent dans components/meteo.jsx (partagés avec la
 // météo d'onboarding). Réexportés d'ici pour les pages qui les importent déjà du board.
@@ -3015,6 +3019,7 @@ function OnboardingToConfirm({ row, onDone, onNotDone, onNoShow }) {
   };
   // Aucun blocage de date (dev 18/11/2026) : le no show se note même avant l'heure prévue.
   const canNoShow = onNoShow && !!planned;
+  const ro = isBoardReadOnly() ? READ_ONLY_PROPS : {};  // lecture seule : la question se lit, les réponses sont désactivées
   // Une question, trois réponses de même poids : réalisé (avec sa date), puis, groupés, les deux « pas fait ».
   return (
     <div className="ob-confirm">
@@ -3025,14 +3030,14 @@ function OnboardingToConfirm({ row, onDone, onNotDone, onNoShow }) {
       <form className="ob-confirm-actions" onSubmit={(e) => { e.preventDefault(); if (day) onDone(day); }}>
         <label className="ob-confirm-date">
           Réalisé le
-          <input type="date" required value={day} max={todayParis} onChange={(e) => setDay(e.target.value)} />
+          <input type="date" required value={day} max={todayParis} onChange={(e) => setDay(e.target.value)} {...ro} />
         </label>
-        <button type="submit" className="ob-composer-send ob-confirm-btn" disabled={!day}>Réalisé</button>
+        <button type="submit" className="ob-composer-send ob-confirm-btn" disabled={!day} {...ro}>Réalisé</button>
         <span className="ob-confirm-sep" aria-hidden="true" />
-        <button type="button" className="ob-btn-ghost ob-confirm-btn" onClick={onNotDone}>Pas encore fait</button>
+        <button type="button" className="ob-btn-ghost ob-confirm-btn" onClick={onNotDone} {...ro}>Pas encore fait</button>
         {canNoShow && (
           <button type="button" className="ob-btn-ghost ob-confirm-btn" disabled={noShow.saving} onClick={qualify}
-            title={`Le client n'est pas venu le ${fmt(planned)} : la trace reste dans l'historique, même si l'onboarding est réalisé plus tard`}>
+            title={`Le client n'est pas venu le ${fmt(planned)} : la trace reste dans l'historique, même si l'onboarding est réalisé plus tard`} {...ro}>
             {noShow.saving ? "Enregistrement…" : "No show"}
           </button>
         )}
@@ -3041,7 +3046,8 @@ function OnboardingToConfirm({ row, onDone, onNotDone, onNoShow }) {
     </div>
   );
 }
-const roleOf = () => { try { return (apiClient.getUser() || {}).role; } catch { return undefined; } };
+// Rôle selon lequel la fiche s'affiche : l'accès nominatif en lecture voit celle du Client Success (utils/boardAccess.js).
+const roleOf = () => { try { return boardViewRole((apiClient.getUser() || {}).role); } catch { return undefined; } };
 
 // Onglet Détails allégé pour le Client Success : l'état de l'onboarding en une carte et un seul
 // bouton « Faire l'onboarding » ; les rendez-vous de lancement, la convention et la météo
@@ -3129,6 +3135,9 @@ function OnboardingCard({ row, holdCut = false, onStart, onManualDone, onResched
   // No show du rendez-vous prévu : déjà noté quand le dernier no show qualifié (champ `no_show` du board) est ce jour-là.
   const canNoShow = !!onNoShow && !done && !!plannedDay;
   const noShowNoted = canNoShow && String(row.no_show?.day || "").slice(0, 10) === plannedDay;
+  // Lecture seule (RH, accès nominatif en lecture) : le billet se lit en entier, chaque bouton d'écriture est désactivé.
+  const readOnly = isBoardReadOnly();
+  const ro = readOnly ? READ_ONLY_PROPS : {};
   // Forme du billet : dessinée en SVG derrière le contenu (fond, contour, ombre, encoches à la hauteur de la
   // perforation), à la taille mesurée du billet. Un masque CSS ombré par un filtre perdait son ombre dans Safari.
   const ticketRef = useRef(null);
@@ -3256,7 +3265,7 @@ function OnboardingCard({ row, holdCut = false, onStart, onManualDone, onResched
           </div>
           {/* Qui mène la facturation (les CSM le voient) ; la finance la passe à une collègue (réunion du 27/11/2026). */}
           {!done && billing && (
-            <OnboardingBilling numeroClient={row.numero_client} info={billing} onChanged={onBillingChanged} readOnly={isBoardReadOnly()}
+            <OnboardingBilling numeroClient={row.numero_client} info={billing} onChanged={onBillingChanged} readOnly={readOnly}
               label={ov(row, "contact_name_ovr", "contact_name") || row.crm_societe || row.numero_client} style={{ marginTop: 12 }} />
           )}
           {/* Reprogrammer, et transfert à l'équipe pour le responsable (dev 29/10/2026). No show (dev 18/11/2026) : noté
@@ -3264,7 +3273,7 @@ function OnboardingCard({ row, holdCut = false, onStart, onManualDone, onResched
           {((host && (onReschedule || (onTransfer && hostInfo.transfer_to?.length))) || canNoShow) && (
             <div className="ob-tk-actions">
               {host && onReschedule && (
-                <button type="button" className="ob-tk-resched" onClick={() => onReschedule("onboarding")} {...(isBoardReadOnly() ? READ_ONLY_PROPS : {})}>
+                <button type="button" className="ob-tk-resched" onClick={() => onReschedule("onboarding")} {...ro}>
                   {/* Calendrier et horloge : l'aiguille fait un tour au survol. */}
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5" /><path d="M16 2v4M8 2v4M3 10h5" />
@@ -3274,14 +3283,14 @@ function OnboardingCard({ row, holdCut = false, onStart, onManualDone, onResched
                 </button>
               )}
               {host && onTransfer && (hostInfo.transfer_to || []).map((t) => (
-                <button key={t.name} type="button" className="ob-tk-chip" onClick={() => onTransfer(t)}>
+                <button key={t.name} type="button" className="ob-tk-chip" onClick={() => onTransfer(t)} {...ro}>
                   <HostFace name={t.name} photo={t.photo} size={18} />Transférer à {t.name}
                 </button>
               ))}
               {canNoShow && (
                 <button type="button" className="ob-tk-chip" onClick={onNoShow} disabled={noShowNoted}
                   title={noShowNoted ? `No show du ${fmt(plannedDay)} noté${row.no_show?.by ? ` par ${row.no_show.by}` : ""}` : `Le client n'est pas venu le ${fmt(plannedDay)}`}
-                  {...(isBoardReadOnly() ? READ_ONLY_PROPS : {})}>
+                  {...ro}>
                   <GhostIcon size={18} />{noShowNoted ? "No show noté" : "No show"}
                 </button>
               )}
@@ -3304,13 +3313,13 @@ function OnboardingCard({ row, holdCut = false, onStart, onManualDone, onResched
                   </strong>
                   {(canResched || canCancel) && (
                     <span className="ob-tk-legact">
-                      {canResched && <button type="button" className="ob-tk-link" onClick={() => onReschedule(kind)}>Reprogrammer</button>}
-                      {canCancel && <button type="button" className="ob-tk-link is-danger" onClick={() => onCancel(kind)}>Annuler</button>}
+                      {canResched && <button type="button" className="ob-tk-link" onClick={() => onReschedule(kind)} {...ro}>Reprogrammer</button>}
+                      {canCancel && <button type="button" className="ob-tk-link is-danger" onClick={() => onCancel(kind)} {...ro}>Annuler</button>}
                     </span>
                   )}
                   {(canMark || link) && (
                     <span className="ob-tk-legact">
-                      {canMark && <button type="button" className="ob-tk-link" onClick={() => onLegDone(doneField, !ok)}>{ok ? "Remettre à venir" : "Marquer effectué"}</button>}
+                      {canMark && <button type="button" className="ob-tk-link" onClick={() => onLegDone(doneField, !ok)} {...ro}>{ok ? "Remettre à venir" : "Marquer effectué"}</button>}
                       {link && <CopyButton value={url} label="le lien de prise de rendez-vous du client">Lien</CopyButton>}
                     </span>
                   )}
@@ -3344,7 +3353,7 @@ function OnboardingCard({ row, holdCut = false, onStart, onManualDone, onResched
               <div className="ob-tk-stub">
                 <div className={`ob-tk-stubrow${onStart ? "" : " is-solo"}`}>
                   {onStart && <div className="ob-tk-stubact">
-                    <motion.button type="button" className="ob-tk-cta" whileTap={{ scale: 0.97 }} onClick={onStart}>
+                    <motion.button type="button" className="ob-tk-cta" whileTap={readOnly ? undefined : { scale: 0.97 }} onClick={onStart} {...ro}>
                       {/* La fusée décolle au survol. Rien ne bouge en continu dans le billet : toute animation permanente le
                           ferait redessiner à chaque image. */}
                       <svg className="ob-tk-cta-ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -3362,7 +3371,7 @@ function OnboardingCard({ row, holdCut = false, onStart, onManualDone, onResched
                     date proposée = date prévue si elle est passée, sinon aujourd'hui. Pur suivi : ni agenda,
                     ni facturation (champ rdv_onboarding_done_date, distinct de la date du RDV). */}
                 {!done && onManualDone && (!manualOpen ? (
-                  <button type="button" className="ob-tk-manual" onClick={() => { setManualDate(plannedDay && plannedDay <= todayParis ? plannedDay : todayParis); setManualOpen(true); }}>
+                  <button type="button" className="ob-tk-manual" onClick={() => { setManualDate(plannedDay && plannedDay <= todayParis ? plannedDay : todayParis); setManualOpen(true); }} {...ro}>
                     Marquer l'onboarding réalisé sans le parcours
                   </button>
                 ) : (
@@ -3386,12 +3395,12 @@ function OnboardingCard({ row, holdCut = false, onStart, onManualDone, onResched
       {done && stubGone && onStart && (
         <motion.div className="ob-tk-after" initial={justDone ? { opacity: 0, y: -6 } : false} animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3, delay: justDone ? 0.75 : 0, ease: [0.22, 1, 0.36, 1] }}>
-          <button type="button" className="ob-tk-link" onClick={onStart}>
+          <button type="button" className="ob-tk-link" onClick={onStart} {...ro}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ROCKET}</svg>
             Rouvrir le parcours
           </button>
           <BoardOnboardingDateCorrection key={row.numero_client} numero={row.numero_client} completed
-            initialDate={toDateInput(doneDate)} onSaved={onDateSaved} />
+            initialDate={toDateInput(doneDate)} onSaved={onDateSaved} readOnly={readOnly} />
         </motion.div>
       )}
     </div>
@@ -4824,7 +4833,7 @@ export function DetailPanel({ row, onClose, reload, reloadRatings, patch, change
                 {row.optilex_status === "expired" && ["admin", "ceo", "optilex"].includes(role) && (
                   <RenewBlock bare email={row.email} sentAt={row.optilex_sent_at} onRenewed={reload} />
                 )}
-                {!!num && ALERT_CABINET_ROLES.includes(roleOf()) && <AlertCabinetButton numero={num} prefill={alertPrefill} />}
+                {!!num && ALERT_CABINET_ROLES.includes(roleOf()) && <AlertCabinetButton numero={num} prefill={alertPrefill} readOnly={readOnly} />}
               </ConventionBar>
             </div>
           )}
