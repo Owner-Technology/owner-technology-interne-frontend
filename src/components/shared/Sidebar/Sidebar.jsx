@@ -446,9 +446,22 @@ function SidebarSection({ section, collapsed, activeTab, setActiveTab, C, darkMo
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: 'sec:' + section.key, disabled: !draggable });
   const dragStyle = draggable ? { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.6 : 1, position: 'relative', zIndex: isDragging ? 50 : undefined } : undefined;
   const handleProps = draggable ? { ...attributes, ...listeners } : {};
+  // Catégorie du menu (Ressources humaines, Acquisition, Finance, Produit) : un filet au-dessus, son icône et son nom en
+  // clair, sans couleur (dev 03/12/2026 : « une vraie séparation des sections »). Les autres sections gardent leur libellé.
+  const headed = Boolean(section.heading);
   return (
-    <div ref={draggable ? setNodeRef : undefined} style={{ padding: collapsed ? '4px 6px' : '4px 8px', ...dragStyle }}>
-      {!collapsed && (
+    <div ref={draggable ? setNodeRef : undefined} className={headed ? 'sb-sec is-headed' : 'sb-sec'}
+      style={{ padding: collapsed ? '4px 6px' : '4px 8px', ...dragStyle }}>
+      {!collapsed && headed && (
+        <button className="sb-sec-head" onClick={() => setOpen((o) => !o)} aria-expanded={open} {...handleProps}
+          style={{ cursor: draggable ? 'grab' : 'pointer' }}>
+          <span className="sb-sec-head-ic">{section.icon}</span>
+          <span className="sb-sec-head-txt">{section.heading}</span>
+          <ChevronDown size={13} className="sb-sec-head-chev" style={{ transform: open ? 'rotate(0deg)' : 'rotate(-90deg)' }} />
+        </button>
+      )}
+      {/* Le haut du menu (Dashboard, Ma Tracking Sheet) n'a pas de titre : « Récentes » ne disait pas ce qu'il contient. */}
+      {!collapsed && !headed && section.key !== 'recent' && (
         <button
           className="sb-sec-label"
           onClick={() => setOpen((o) => !o)}
