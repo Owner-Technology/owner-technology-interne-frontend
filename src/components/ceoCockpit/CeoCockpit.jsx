@@ -314,22 +314,35 @@ function Trend({ t }) {
   );
 }
 
-// La carte « Ads Meta » sur un jour, et le détail de la dépense (dev 02/12/2026) : lecture légère, gardée pour la session.
+// La carte « Ads Meta » sur un jour, et le détail de la dépense (dev 02/12/2026) : lecture légère. Une période close
+// quand elle a été lue reste gardée pour la session ; une période qui touche aujourd'hui se relit chaque minute tant
+// que la page est visible, et dès qu'on y revient (une lecture d'hier faite hier après-midi n'est pas la journée).
 const ADS_SPAN_CACHE = new Map();
+const ADS_LIVE_MS = 60000;
+function fetchAdsSpan(from, to) {
+  const key = `${from}|${to}`;
+  const hit = ADS_SPAN_CACHE.get(key);
+  if (hit && (to < hit.day || Date.now() - hit.at < ADS_LIVE_MS)) return hit.p;
+  const url = `/api/v1/lead-statistics/cockpit/ads?date_from=${from}&date_to=${to}`;
+  const p = apiClient.get(url).catch((e) => { if (ADS_SPAN_CACHE.get(key)?.p === p) ADS_SPAN_CACHE.delete(key); throw e; });
+  ADS_SPAN_CACHE.set(key, { p, day: parisToday(), at: Date.now() });
+  return p;
+}
 function useAdsSpan(from, to) {
   const key = from ? `${from}|${to}` : '';
   const [state, setState] = useState({ key: '', data: null, error: '' });
   useEffect(() => {
     if (!key) return undefined;
     let alive = true;
-    if (!ADS_SPAN_CACHE.has(key)) {
-      const url = `/api/v1/lead-statistics/cockpit/ads?date_from=${from}&date_to=${to}`;
-      ADS_SPAN_CACHE.set(key, apiClient.get(url).catch((e) => { ADS_SPAN_CACHE.delete(key); throw e; }));
-    }
-    ADS_SPAN_CACHE.get(key)
+    const read = (quiet) => fetchAdsSpan(from, to)
       .then((data) => { if (alive) setState({ key, data, error: '' }); })
-      .catch(() => { if (alive) setState({ key, data: null, error: 'Chiffres indisponibles.' }); });
-    return () => { alive = false; };
+      .catch(() => { if (alive && !quiet) setState({ key, data: null, error: 'Chiffres indisponibles.' }); });
+    read(false);
+    if (to < parisToday()) return () => { alive = false; };
+    const tick = () => { if (!document.hidden) read(true); };
+    const t = setInterval(tick, ADS_LIVE_MS);
+    document.addEventListener('visibilitychange', tick);
+    return () => { alive = false; clearInterval(t); document.removeEventListener('visibilitychange', tick); };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   return state.key === key ? state : { key, data: null, error: '' };
 }
