@@ -18,6 +18,7 @@ import { count, eur, plural } from '../../pages/TrackingSheetFinance/statistics/
 import { acquisitionColor, acquisitionFamily } from '../../utils/acquisitionColors.js';
 import { parisToday } from '../../utils/parisDates.js';
 import { Box, Mini } from './parts.jsx';
+import { daysIn, perDay } from './figures.js';
 import CreativeThumb from '../../pages/MetaAds/CreativeThumb.jsx';
 import { cockpitTheme } from '../../pages/MetaAds/theme.js';
 import AdSwitch from './AdSwitch.jsx';
@@ -61,6 +62,9 @@ function monthRange(m, today) {
 const COCKPIT_CACHE = new Map();
 const COCKPIT_STORE = 'ceo-cockpit:v1:';
 const COCKPIT_RELOAD_MS = 30000;
+// Une période qui contient aujourd'hui se relit chaque minute tant que la page est visible, et dès qu'on y revient :
+// les montants du jour suivent Meta (relu toutes les deux minutes côté serveur) sans recharger la page.
+const COCKPIT_LIVE_MS = 60000;
 const readKept = (key) => {
   try { const v = window.localStorage.getItem(COCKPIT_STORE + key); return v ? JSON.parse(v) : null; } catch { return null; }
 };
@@ -94,6 +98,7 @@ function useCockpit(range) {
         keep(key, data);
         const later = !!data?.refreshing && tries < 4;
         setState({ key, data, error: '', updating: later });
+        clearTimeout(timer);
         if (later) { tries += 1; timer = setTimeout(() => load(true), COCKPIT_RELOAD_MS); }
       })
       .catch((e) => {
@@ -102,7 +107,11 @@ function useCockpit(range) {
           : { key, data: null, error: e?.data?.detail || 'Chiffres indisponibles.', updating: false }));
       });
     load(false);
-    return () => { alive = false; clearTimeout(timer); };
+    if (range.to < parisToday()) return () => { alive = false; clearTimeout(timer); };
+    const tick = () => { if (!document.hidden) { tries = 0; load(true); } };
+    const live = setInterval(tick, COCKPIT_LIVE_MS);
+    document.addEventListener('visibilitychange', tick);
+    return () => { alive = false; clearTimeout(timer); clearInterval(live); document.removeEventListener('visibilitychange', tick); };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   const current = state.key === key;
   return { data: current ? state.data : null, loading: !current, error: current ? state.error : '', updating: current && state.updating };
@@ -326,10 +335,6 @@ function AdsSectors({ s }) {
 
 // Leads par jour : tous les jours comptent, du lundi au dimanche (les ads tournent le week-end) ; sur le mois en cours,
 // jusqu'à aujourd'hui inclus.
-function daysIn(range) {
-  return Math.round((Date.parse(range.to) - Date.parse(range.from)) / 86400000) + 1;
-}
-
 function Trend({ t }) {
   if (!t || t.direction === 'flat') return null;
   const Icon = t.direction === 'up' ? TrendingUp : TrendingDown;
@@ -937,7 +942,7 @@ function AdsCard({ ads, month, range }) {
             {!day && (
               <span className="cp-per-day">
                 <b>
-                  {String(Math.round((ads.leads / daysIn(range)) * 10) / 10).replace('.', ',')}
+                  {perDay(ads.leads, daysIn(range.from, range.to))}
                   <Trend t={ads.trend} />
                 </b>
                 par jour

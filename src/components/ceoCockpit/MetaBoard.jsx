@@ -12,6 +12,7 @@ import { scoreColor } from '../../pages/MetaAds/CreativePanel.jsx';
 import { PLATFORM, POSITION } from '../../pages/MetaAds/tabs.jsx';
 import { fmtCompact, fmtEur, fmtEur2, fmtInt } from '../../pages/MetaAds/theme.js';
 import { Box } from './parts.jsx';
+import { daysIn, perDay } from './figures.js';
 
 const roundEur = (n) => fmtEur(n == null ? null : Math.round(n));
 
@@ -38,21 +39,21 @@ const Kpis = ({ items }) => (
 );
 const times = (n) => (n == null ? '–' : `${n.toFixed(1).replace('.', ',')} ×`);
 
-function SpendCard({ ov, values, prev, label, portfolio }) {
+function SpendCard({ ov, values, prev, label, portfolio, span }) {
   const t = ov?.totals || {};
-  const nDays = (ov?.daily || []).length;
+  const nDays = span ? daysIn(span.since, span.until) : (ov?.daily || []).length;
   const books = (ov?.portfolios || []).filter((p) => p.spend > 0);
   const totalBooks = books.reduce((a, p) => a + p.spend, 0) || 1;
   return (
     <Box title={`Dépense Meta de ${label}`} Icon={Megaphone} className="cp-hero">
       <div className="cp-lead">
-        <div className="cp-big fst-num"><Num value={t.spend || 0} format={roundEur} duration={900} /></div>
+        <div className="cp-big fst-num"><Num value={t.spend || 0} format={fmtEur2} duration={900} /></div>
         {prev?.spend ? <span className="cp-lead-sub"><Delta now={values?.spend} before={prev?.spend} goodWhenDown />par rapport aux {nDays} jours d'avant</span> : null}
       </div>
       <Kpis items={[
         { label: 'Leads', value: fmtInt(t.leads), sub: <Delta now={values?.leads} before={prev?.leads} /> },
         { label: 'Coût par lead', value: fmtEur2(t.cpl), sub: <Delta now={values?.cpl} before={prev?.cpl} goodWhenDown /> },
-        { label: 'Par jour', value: nDays ? roundEur(t.spend / nDays) : '–', sub: nDays ? `${fmtInt(Math.round((t.leads || 0) / nDays))} leads par jour` : null },
+        { label: 'Par jour', value: nDays ? fmtEur2(t.spend / nDays) : '–', sub: nDays ? `${perDay(t.leads || 0, nDays)} leads par jour` : null },
       ]} />
       <div className="cp-foot">
         {portfolio === 'all' && books.length > 1 && (
@@ -240,12 +241,12 @@ function BudgetCard({ ov }) {
   );
 }
 
-export default function MetaBoard({ T, label, portfolio, ov, loading, error, values, prev, metrics, selected, onToggle, days, leaderboard, onOpen, onSeeAll, bar, detail, crm }) {
+export default function MetaBoard({ T, label, portfolio, ov, loading, error, values, prev, metrics, selected, onToggle, days, leaderboard, onOpen, onSeeAll, bar, detail, crm, span }) {
   return (
     <div className="cp-meta">
       {bar}
       <div className={`cp-grid${loading ? ' is-stale' : ''}`}>
-        <SpendCard ov={ov} values={values} prev={prev} label={label} portfolio={portfolio} />
+        <SpendCard ov={ov} values={values} prev={prev} label={label} portfolio={portfolio} span={span} />
         <SalesCard ov={ov} crm={crm} label={label} />
         <CurveCard T={T} metrics={metrics} selected={selected} onToggle={onToggle} days={days} loading={loading && !ov} error={error} />
         <TopCreas T={T} rows={leaderboard.data?.rows} loading={leaderboard.loading} onOpen={onOpen} onSeeAll={onSeeAll} />

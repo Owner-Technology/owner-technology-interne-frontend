@@ -99,6 +99,9 @@ function urlFor(source, range, portfolio) {
   return `/api/v1/marketing/meta-ads?level=${level}&${q}`;
 }
 
+const LIVE_MS = 60000;
+const parisDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+
 function useSource(source, range, portfolio, enabled = true) {
   const cache = useRef(new Map());
   const url = urlFor(source, range, portfolio);
@@ -117,6 +120,22 @@ function useSource(source, range, portfolio, enabled = true) {
       .catch((e) => { if (alive) setState({ url, data: null, loading: false, error: e?.status === 503 ? 'Configuration Meta en attente sur le serveur.' : (e?.data?.detail || e?.message || 'Erreur de chargement') }); });
     return () => { alive = false; };
   }, [url, enabled, tick]);
+  // Une période qui contient aujourd'hui se relit chaque minute (page visible) et au retour sur l'onglet, sans
+  // repasser par « chargement » : les montants du jour restent ceux de Meta, comme sur la vue d'ensemble.
+  useEffect(() => {
+    if (!enabled || range.until < parisDay()) return undefined;
+    let alive = true;
+    const tick = () => {
+      if (document.hidden) return;
+      apiClient.get(url).then((d) => {
+        cache.current.set(url, d);
+        if (alive) setState((s) => (s.url === url ? { ...s, data: d, error: null } : s));
+      }).catch(() => {});
+    };
+    const t = setInterval(tick, LIVE_MS);
+    document.addEventListener('visibilitychange', tick);
+    return () => { alive = false; clearInterval(t); document.removeEventListener('visibilitychange', tick); };
+  }, [url, enabled, range.until]);
   return { ...state, reload };
 }
 
@@ -231,7 +250,7 @@ export default function MetaAds({ embedded = false, darkMode: parentDark = false
         <MetaBoard T={T} label={cockpit.label} portfolio={portfolio} ov={ovData} loading={overview.loading} error={overview.error}
           values={values} prev={prevValues} metrics={METRICS} selected={selected} onToggle={onToggle} days={days}
           leaderboard={leaderboardForPanel} onOpen={setPanel} onSeeAll={seeAll}
-          crm={{ d: cockpit.crm, cohort: cockpit.cohort, month: cockpit.since.slice(0, 7) }}
+          crm={{ d: cockpit.crm, cohort: cockpit.cohort, month: cockpit.since.slice(0, 7) }} span={range}
           bar={(
             <div className="cp-meta-bar">
               <Filters T={T} periods={[]} periodKey={periodKey} range={range} onPeriod={onPeriod} portfolio={portfolio} onPortfolio={setPortfolio} />
