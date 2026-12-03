@@ -27,6 +27,8 @@ const RULER = 56;
 const SALES_COL_MIN = 184;                // vue direction : largeur mini d'une colonne commercial (défilement horizontal au-delà)
 const POPOVER_WIDTH = 360;
 const RELOAD_EVERY_MS = 3 * 60 * 1000;
+// Les dates les plus larges de la vue direction : posées invisibles sous la date affichée, elles lui réservent sa place (les filtres ne bougent pas).
+const WIDEST_DAY_TITLES = ['Mercredi 00 septembre 0000', 'Vendredi 00 septembre 0000', 'Mercredi 00 novembre 0000', 'Mercredi 00 décembre 0000'];
 const FONT = "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif";
 const NO_SHOW_HATCH = 'repeating-linear-gradient(135deg, rgba(220,38,38,0.10) 0 5px, transparent 5px 11px)';
 const ABSENCE_HATCH = 'repeating-linear-gradient(45deg, rgba(139,134,126,0.14) 0 1.25px, transparent 1.25px 9px)';
@@ -305,7 +307,8 @@ function Popover({ ev, rect, view, T, dark, onClose, onOpenLead, canOpenLead, on
   );
 }
 
-export default function InternalCalendar({ view = 'sales', C, darkMode = false, asUser, onOpenLead, canOpenLead, onQualify, onReschedule, toolbarExtra, reloadKey, fill = true }) {
+// `active` : faux quand le calendrier reste monté mais caché (onglet de l'espace Sales) ; `onFirstLoad` : première lecture terminée (réussie ou non).
+export default function InternalCalendar({ view = 'sales', C, darkMode = false, asUser, onOpenLead, canOpenLead, onQualify, onReschedule, toolbarExtra, reloadKey, fill = true, active = true, onFirstLoad }) {
   const byDay = view === 'director';                       // direction : un jour à la fois, une colonne par commercial
   const T = useMemo(() => tokens(C, darkMode), [C, darkMode]);
   const [anchor, setAnchor] = useState(() => {
@@ -322,6 +325,7 @@ export default function InternalCalendar({ view = 'sales', C, darkMode = false, 
   const [notice, setNotice] = useState(null);
   const scrollRef = useRef(null);
   const requestRef = useRef(0);
+  const firstLoadRef = useRef(onFirstLoad);
 
   const load = useCallback(async ({ quiet = false } = {}) => {
     const id = ++requestRef.current;
@@ -336,11 +340,12 @@ export default function InternalCalendar({ view = 'sales', C, darkMode = false, 
     } catch {
       if (id === requestRef.current && !quiet) setError(true);
     } finally {
-      if (id === requestRef.current) setLoading(false);
+      if (id === requestRef.current) { setLoading(false); firstLoadRef.current?.(); firstLoadRef.current = null; }
     }
   }, [view, anchor, byDay, asUser, reloadKey]); // eslint-disable-line react-hooks/exhaustive-deps -- reloadKey : recharger à la demande du parent
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { if (!active) setPopover(null); }, [active]);   // la bulle d'un RDV, posée sur le body, ne survit pas à son onglet
 
   useEffect(() => {
     const tick = setInterval(() => setNow(parisNow()), 60_000);
@@ -447,7 +452,9 @@ export default function InternalCalendar({ view = 'sales', C, darkMode = false, 
       <section style={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: fill ? 1 : undefined, border: `1px solid ${T.line}`, borderRadius: 16, background: T.surface, overflow: 'hidden', position: 'relative' }}>
         {/* Barre d'outils (Tedeles) */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', padding: '10px 16px', borderBottom: `1px solid ${T.line}` }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+          {/* Vue direction : les filtres suivent la date ; sur un écran étroit ils passent dessous. */}
+          <div style={byDay ? { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px 0', minWidth: 0 } : { display: 'contents' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: byDay ? 'wrap' : undefined }}>
             <button type="button" className="ical-icon-btn" onClick={() => step(-1)} style={iconBtn} aria-label={byDay ? 'Jour précédent' : 'Semaine précédente'} title={byDay ? 'Jour précédent' : 'Semaine précédente'}>
               <ChevronLeft size={16} />
             </button>
@@ -457,22 +464,35 @@ export default function InternalCalendar({ view = 'sales', C, darkMode = false, 
             <button type="button" className="ical-icon-btn" onClick={() => step(1)} style={iconBtn} aria-label={byDay ? 'Jour suivant' : 'Semaine suivante'} title={byDay ? 'Jour suivant' : 'Semaine suivante'}>
               <ChevronRight size={16} />
             </button>
-            <span style={{ fontSize: 14, fontWeight: 500, marginLeft: 10, whiteSpace: 'nowrap' }}>{title}</span>
-            {loading && data && <LoaderCircle size={14} color={T.faint} style={{ marginLeft: 6, animation: 'icalSpin 0.9s linear infinite' }} />}
+            <span style={{ display: byDay ? 'inline-grid' : undefined, fontSize: 14, fontWeight: 500, marginLeft: 10, whiteSpace: 'nowrap', fontVariantNumeric: byDay ? 'tabular-nums' : undefined }}>
+              {byDay ? (
+                <>
+                  <span style={{ gridArea: '1 / 1' }}>{title}</span>
+                  {WIDEST_DAY_TITLES.map((t) => <span key={t} aria-hidden="true" style={{ gridArea: '1 / 1', visibility: 'hidden' }}>{t}</span>)}
+                </>
+              ) : title}
+            </span>
+            {/* Place du témoin de lecture gardée en vue direction : son apparition ne pousse pas les filtres. */}
+            <span style={byDay ? { display: 'inline-flex', flex: 'none', width: 20 } : { display: 'contents' }}>
+              {loading && data && <LoaderCircle size={14} color={T.faint} style={{ marginLeft: 6, animation: 'icalSpin 0.9s linear infinite' }} />}
+            </span>
+          </div>
+          {byDay && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 2, padding: 2, borderRadius: 18, maxWidth: '100%', background: T.canvas }}>
+              <button type="button" onClick={() => setHandled('all')} style={segBtn(handled === 'all')}>Tous <span style={{ opacity: 0.6 }}>{counts.setter + counts.direction}</span></button>
+              <button type="button" onClick={() => setHandled('setter')} style={segBtn(handled === 'setter')} title="Rendez-vous posés par un setter, qui en assure le suivi">
+                {HANDLED.setter.label} <span style={{ opacity: 0.6 }}>{counts.setter}</span>
+              </button>
+              <button type="button" onClick={() => setHandled('direction')} style={segBtn(handled === 'direction')} title="Aucun setter n'a posé ces rendez-vous : la relance vous revient">
+                {HANDLED.direction.label} <span style={{ opacity: 0.6 }}>{counts.direction}</span>
+              </button>
+            </div>
+          )}
           </div>
 
+          {/* Vue direction : sans rien à droite, pas de ligne vide sous les filtres sur écran étroit. */}
+          {(!byDay || google || toolbarExtra) && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            {byDay && (
-              <div style={{ display: 'flex', gap: 2, padding: 2, borderRadius: 999, background: T.canvas }}>
-                <button type="button" onClick={() => setHandled('all')} style={segBtn(handled === 'all')}>Tous <span style={{ opacity: 0.6 }}>{counts.setter + counts.direction}</span></button>
-                <button type="button" onClick={() => setHandled('setter')} style={segBtn(handled === 'setter')} title="Rendez-vous posés par un setter, qui en assure le suivi">
-                  {HANDLED.setter.label} <span style={{ opacity: 0.6 }}>{counts.setter}</span>
-                </button>
-                <button type="button" onClick={() => setHandled('direction')} style={segBtn(handled === 'direction')} title="Aucun setter n'a posé ces rendez-vous : la relance vous revient">
-                  {HANDLED.direction.label} <span style={{ opacity: 0.6 }}>{counts.direction}</span>
-                </button>
-              </div>
-            )}
             {google && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: T.faint }}>
                 <span>{google.last_success_at ? `Google Agenda à jour ${fmtSince(google.last_success_at)}` : 'Google Agenda'}</span>
@@ -483,6 +503,7 @@ export default function InternalCalendar({ view = 'sales', C, darkMode = false, 
             )}
             {toolbarExtra}
           </div>
+          )}
         </div>
 
         {warning && (

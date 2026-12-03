@@ -1,4 +1,4 @@
-import React, { memo, useMemo, useState } from 'react';
+import React, { memo, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, CalendarPlus, CalendarX2, CheckCheck, Headset, Star, TrendingUp, Users } from 'lucide-react';
 import { fmtEuro } from '../../pages/SettersStats/settersStats.js';
@@ -11,7 +11,7 @@ import { Failed, Seg, SearchField, StateBox, StatStrip } from '../salesSpace/par
 import './equipe.css';
 
 // ÉQUIPE : qui est dans l'équipe commerciale, ce qu'elle fait ce mois-ci, et un clic pour ouvrir un compte en lecture seule (mode « ghost »).
-// Page /ceo/sales-team et onglet « Équipe Sales » du /ceo : c'est le même composant. Base visuelle des statistiques de Tracking Finance (fond grège chaud, cartes
+// Onglet « Équipe Sales / Setters » de l'espace Sales (/ceo/sales-team). Base visuelle des statistiques de Tracking Finance (fond grège chaud, cartes
 // blanches fines, étiquettes pastel) ; le cadre (navigation, titre, bilan, cartes, recherche) est celui, commun, de l'espace Sales : components/salesSpace/.
 //   · Sales    : une carte par équipe (capitaine en tête, « Sans équipe » en dernier) ; chaque personne = photo, nom, capitaine / rôle / absence, ventes du mois en jauge ;
 //   · Setters  : à plat, en tableau (il n'y a plus d'équipes côté setters) : sales suivis, arrivée des leads, RDV posés / honorés / ventes du mois.
@@ -136,8 +136,8 @@ const Empty = ({ children }) => <StateBox>{children}</StateBox>;
 // Recherche sans casse ni accents.
 const norm = (v) => String(v || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 
-// `view` : « sales » ou « setters » ; `onView` le change ; `inline` : intégré à un écran qui a déjà ses marges et son fond (onglet du /ceo).
-export default function EquipePage({ darkMode = false, view, onView, inline = false }) {
+// `view` : « sales » ou « setters » ; `onView` le change ; `onReady` : premier affichage complet (ou échec), attendu par l'espace Sales.
+export default function EquipePage({ darkMode = false, view, onView, onReady }) {
   const [search, setSearch] = useState('');
   const sales = useEquipeData('sales', true);
   const perf = useEquipeData('perf', view === 'sales');
@@ -157,6 +157,8 @@ export default function EquipePage({ darkMode = false, view, onView, inline = fa
   const current = onSales ? sales : setters;
   const ready = onSales ? !!filled : !!setterRows && !sales.loading;
   const warm = () => prefetchEquipe(onSales ? 'setters' : 'sales');
+  const settled = !!current.error || (ready && !(onSales ? perf.loading : setterPerf.loading));
+  useEffect(() => { if (settled) onReady?.(); }, [settled]); // eslint-disable-line react-hooks/exhaustive-deps
   const query = norm(search);
 
   // Chiffres du haut de page.
@@ -213,7 +215,6 @@ export default function EquipePage({ darkMode = false, view, onView, inline = fa
       title="Équipe Sales / Setters"
       actions={<Seg options={views} value={view} onChange={onView} label="Vue de l'équipe" onWarm={warm} />}
       darkMode={darkMode}
-      inline={inline}
     >
       <div className={`eq-root${darkMode ? ' is-dark' : ''}`}>
         <StatStrip items={facts} label="Bilan du mois" />

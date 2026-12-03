@@ -147,6 +147,7 @@ export const DASHBOARD_TAB_ROUTES = {
   my_tracking_sheet: '/tracking-sheet', optilex_board: '/ceo/optilex-board', sales_recordings: '/ceo/sales-recordings',
   meta_ads: '/ceo/meta-ads', bot_ia: '/ceo/Sub-Tickets', financial_analysis: '/ceo/analyse-financiere',
   optilex_automation: '/ceo/automatisation-missions', leads_dashboard: '/ceo/leads',
+  sales_team: '/ceo/sales-team',
 };
 
 // Les rôles qui ont un tableau de bord (leur page d'arrivée en est un, et l'admin) : leur menu reste le même sur

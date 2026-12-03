@@ -2,39 +2,33 @@
 //
 // Route /ceo/sales-recordings — page "Enregistrement sales" (niveau Acquisition).
 // Tableau des sales par équipe avec nb vidéos + nb transcriptions (scan Drive via
-// le service account recordings-fetcher). Shell CEO standard (sidebar + navbar),
-// strictement aligné sur CeoSalesTeamView.
-// Refonte du 19/11/2026 : l'affichage vit dans components/recordings/ (même langage visuel que la page Équipe) ; ici restent les données, l'accès et la barre latérale.
+// le service account recordings-fetcher). Onglet de l'espace Sales : le menu, le fond
+// et l'écran de chargement sont dans CeoSalesSpaceView.
+// Refonte du 19/11/2026 : l'affichage vit dans components/recordings/ (même langage visuel que la page Équipe) ; ici restent les données et l'accès.
 //
-// Auth gate : admin | ceo | acquisition_director | head_of_sales_manager | head_of_sales.
+// Auth gate : admin | ceo | acquisition_director | head_of_sales_manager | head_of_sales (salesHubLinks.js).
 
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import apiClient from "../services/apiClient";
-import { navigateBackToDashboard } from "../utils/dashboardNavigation";
-import { SIDEBAR_SECTIONS, getColors } from "./CeoDashboard.jsx";
-import Sidebar from "../components/shared/Sidebar";
-import { getVisibleSections } from "../utils/sidebarPermissions";
+import { getColors } from "../utils/ceoColors.js";
 import { monthRange } from "../utils/callsPeriod.js";
+import useEquipeData from "../components/equipe/useEquipeData.js";
 import { Scope, Empty, Skeleton } from "../components/recordings/parts.jsx";
 import RecordingsBoard from "../components/recordings/RecordingsBoard.jsx";
 import { captainKeys, fmtPeriod } from "../components/recordings/recordingsData.js";
-import { READ_ONLY_DIRECTION_ROLES } from "../utils/readOnlyRoles";
 import SalesLayout from "../components/salesSpace/SalesLayout";
 import { Seg } from "../components/salesSpace/parts";
-
-const ALLOWED_ROLES = new Set(["admin", "ceo", "acquisition_director", "head_of_acquisition", "head_of_sales_manager", "head_of_sales", ...READ_ONLY_DIRECTION_ROLES]);
+import { canOpenSalesPage } from "../components/salesSpace/salesHubLinks";
 
 // La fiche d'un sales et le rapport direction ne se chargent qu'à leur ouverture (la liste s'affiche sans eux).
 const RecordingsDetail = lazy(() => import("../components/recordings/RecordingsDetail.jsx"));
 const TeamReportView = lazy(() => import("../components/TeamReportView.jsx"));
 
-// `embed` : rendu SANS le shell CEO (sidebar + navbar + fond de page), pour être
-// inséré tel quel dans un onglet de la tracking sheet, exactement comme
-// LeadAssignmentLive l'est pour l'auto-affectation.
-export default function CeoSalesRecordingsView({ embed = false }) {
-  const navigate = useNavigate();
-
+// `embed` : inséré tel quel dans un onglet de la tracking sheet, sans la barre de
+// l'espace Sales, exactement comme LeadAssignmentLive l'est pour l'auto-affectation.
+// `active` / `onReady` : onglet affiché ou non, et signal du premier affichage (CeoSalesSpaceView). `shown` : la page est à
+// l'écran, les lectures lentes (appels Allo, fichiers Drive) peuvent partir (toujours vrai en `embed`).
+export default function CeoSalesRecordingsView({ embed = false, active = true, shown = true, onReady }) {
   // ── DARK MODE (read-only sync) ──────────────────────────────────────
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem("darkMode") === "true");
   useEffect(() => {
@@ -51,24 +45,14 @@ export default function CeoSalesRecordingsView({ embed = false }) {
     return () => { window.removeEventListener("storage", onStorage); observer.disconnect(); };
   }, []);
 
-  // ── SIDEBAR COLLAPSE ────────────────────────────────────────────────
-  const [sideCollapsed, setSideCollapsed] = useState(() => {
-    const stored = localStorage.getItem("ceoSideCollapsed_v2");
-    return stored === null ? true : stored === "true";
-  });
-  useEffect(() => { localStorage.setItem("ceoSideCollapsed_v2", String(sideCollapsed)); }, [sideCollapsed]);
-
   // ── AUTH GATE ───────────────────────────────────────────────────────
   const [authChecked, setAuthChecked] = useState(false);
-  const [userRole, setUserRole] = useState(null);
   useEffect(() => {
-    const u = apiClient.getUser();
-    // En embed, le parent (onglet de la tracking sheet) a déjà filtré le rôle :
-    // on ne redirige pas, sinon un rôle non autorisé serait éjecté de sa sheet.
-    if (!u || !ALLOWED_ROLES.has(u.role)) { if (!embed) navigate("/"); return; }
-    setUserRole(u.role);
+    // Rôle sans droit : rien n'est lu. Dans l'espace Sales c'est CeoSalesSpaceView qui renvoie à l'accueil ; en embed on ne
+    // redirige pas, sinon un rôle non autorisé serait éjecté de sa sheet.
+    if (!canOpenSalesPage("sales_recordings", apiClient.getUser()?.role)) return;
     setAuthChecked(true);
-  }, [navigate, embed]);
+  }, []);
 
   // ── FETCH OVERVIEW (scan Drive, cache 30 min côté backend) ──────────
   const [data, setData] = useState(null);
@@ -78,25 +62,27 @@ export default function CeoSalesRecordingsView({ embed = false }) {
   const [error, setError] = useState(null);
   const [selectedEmail, setSelectedEmail] = useState(null);
   const [selectedTab, setSelectedTab] = useState("analyses");
-  const [avatars, setAvatars] = useState({});
   // Appels Allo du mois en cours, par sales (périmètre du serveur). Indisponible = tuiles à « — ».
   const [calls, setCalls] = useState({ byEmail: {}, total: null, loading: true });
   useEffect(() => {
+    if (!shown) return undefined;
     let live = true;
     const { start, end } = monthRange();
     apiClient.get(`/api/v1/sales-calls/overview?start=${start}&end=${end}`)
       .then((d) => { if (!live) return; const byEmail = {}; (d?.sales || []).forEach((s) => { byEmail[(s.email || "").toLowerCase()] = s; }); setCalls({ byEmail, total: d?.total_calls ?? null, loading: false }); })
       .catch(() => { if (live) setCalls({ byEmail: {}, total: null, loading: false }); });
     return () => { live = false; };
-  }, []);
+  }, [shown]);
 
-  // Capitaines d'équipe (étoile, en tête de leur équipe). Lecture facultative : si elle échoue, l'ordre et l'affichage restent ceux d'avant.
-  const [captains, setCaptains] = useState(null);
-  useEffect(() => {
-    let live = true;
-    apiClient.getTeams().then((t) => { if (live) setCaptains(captainKeys(t)); }).catch(() => {});
-    return () => { live = false; };
-  }, []);
+  // Capitaines d'équipe (étoile, en tête de leur équipe) et photos de profil : la lecture de l'onglet Équipe (/users/assignable
+  // + /teams), partagée avec lui au lieu d'être refaite. Facultative : si elle échoue, l'ordre et l'affichage restent ceux d'avant.
+  const people = useEquipeData("sales", authChecked);
+  const captains = useMemo(() => (people.data ? captainKeys(people.data.teams) : null), [people.data]);
+  const avatars = useMemo(() => {
+    const m = {};
+    for (const u of people.data?.users || []) if (u?.email) m[u.email.toLowerCase()] = u.avatar_url || null;
+    return m;
+  }, [people.data]);
 
   // ── ANALYSES HEBDO : rapport direction + sélecteur de semaine ────────
   const [pageTab, setPageTab] = useState("equipes"); // 'equipes' (défaut) | 'direction'
@@ -118,6 +104,7 @@ export default function CeoSalesRecordingsView({ embed = false }) {
       .catch((e) => { console.warn("[CeoSalesRecordingsView] overview failed:", e); setError(e?.message || "erreur"); setVideosLoading(false); })
       .finally(() => { setLoading(false); setRefreshing(false); });
   };
+  const [lightFailed, setLightFailed] = useState(false);
   useEffect(() => {
     if (!authChecked) return;
     let alive = true;
@@ -125,14 +112,21 @@ export default function CeoSalesRecordingsView({ embed = false }) {
     // 1) LIGHT : structure + analyses (DB, immédiat) -> la grille s'affiche tout de suite.
     apiClient.getRecordingsOverview(false, true)
       .then((resp) => { if (alive) setData((prev) => (prev && !prev.light ? prev : resp)); }) // ne pas écraser un complet déjà arrivé
-      .catch((e) => { if (alive && !data) { console.warn("[CeoSalesRecordingsView] light overview failed:", e); } })
+      .catch((e) => { if (alive) { setLightFailed(true); console.warn("[CeoSalesRecordingsView] light overview failed:", e); } })
       .finally(() => { if (alive) setLoading(false); });
-    // 2) COMPLET : scan Drive (vidéos + transcriptions) en arrière-plan -> complète les compteurs.
+    return () => { alive = false; };
+  }, [authChecked]);
+  // 2) COMPLET : scan Drive (vidéos + transcriptions), après l'affichage de la page (tout de suite si la version légère a
+  // échoué) -> complète les compteurs.
+  const fullWanted = authChecked && (shown || lightFailed);
+  useEffect(() => {
+    if (!fullWanted) return;
+    let alive = true;
     apiClient.getRecordingsOverview(false)
       .then((resp) => { if (alive) { setData(resp); setVideosLoading(!!resp.refreshing); } })
       .catch((e) => { if (alive) { console.warn("[CeoSalesRecordingsView] full overview failed:", e); setError("Les fichiers n’ont pas pu être actualisés."); setVideosLoading(false); } });
     return () => { alive = false; };
-  }, [authChecked]);
+  }, [fullWanted]);
 
   // During a refresh, read the shared index only; polling never starts a new Drive scan.
   useEffect(() => {
@@ -145,22 +139,6 @@ export default function CeoSalesRecordingsView({ embed = false }) {
     }, 2000);
     return () => { alive = false; clearTimeout(timer); };
   }, [authChecked, data]);
-
-  // Photos de profil (map email -> avatar_url) via /assignable, comme la page Équipe.
-  useEffect(() => {
-    if (!authChecked) return;
-    let alive = true;
-    apiClient.getAssignableUsers()
-      .then((resp) => {
-        if (!alive) return;
-        const list = Array.isArray(resp) ? resp : (resp?.users || resp?.data || []);
-        const m = {};
-        for (const u of list) if (u?.email) m[u.email.toLowerCase()] = u.avatar_url || null;
-        setAvatars(m);
-      })
-      .catch(() => {});
-    return () => { alive = false; };
-  }, [authChecked]);
 
   // Semaines disponibles (historique). La plus récente = sélectionnée par défaut.
   useEffect(() => {
@@ -202,7 +180,11 @@ export default function CeoSalesRecordingsView({ embed = false }) {
   }, [authChecked, needDirection, scLoaded]);
 
   const C = useMemo(() => getColors(darkMode), [darkMode]);
-  const visibleSections = useMemo(() => getVisibleSections(SIDEBAR_SECTIONS, userRole), [userRole]);
+
+  // Premier affichage (liste des sales, ou échec) : l'espace Sales attend ce signal. Les appels du mois (Allo) et les vidéos,
+  // plus lents, se remplissent ensuite.
+  const firstShow = data !== null || error !== null;
+  useEffect(() => { if (firstShow) onReady?.(); }, [firstShow]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Agrégat par sales, SÉPARÉ closing (R2) / pré-audit (R1) : on ne classe pas
   // tout le monde sur un chiffre unique (Yohan sans R2 finissait 7e à tort).
@@ -231,39 +213,95 @@ export default function CeoSalesRecordingsView({ embed = false }) {
     }));
   }, [allScorecards, data, avatars]);
 
-  // ── SIDEBAR NAVIGATION HANDLER ──────────────────────────────────────
-  const handleSidebarTabClick = (tabId) => {
-    if (tabId === "sales_recordings") return;
-    if (tabId === "sales_team") { navigate("/ceo/sales-team"); return; }
-    if (tabId === "sequences") { navigate("/ceo/sequences"); return; }
-    if (tabId === "dispatch") { navigate("/ceo/dispatch"); return; }
-    if (tabId === "leaderboard") { navigate("/ceo/leaderboard"); return; }
-    if (tabId === "perf_sales") { navigate("/ceo/perf-sales"); return; }
-    if (tabId === "autoassign") { navigate("/ceo/auto-affectation"); return; }
-    if (tabId === "variables") { navigate("/ceo/variables"); return; }
-    if (tabId === "conges") { navigate("/ceo/conges"); return; }
-    if (tabId === "work_hours") { navigate("/ceo/work-hours"); return; }
-    if (tabId === "lead_quality") { navigate("/ceo/lead-quality"); return; }
-    if (tabId === "webinar") { navigate("/ceo/webinar"); return; }
-    if (tabId === "campaigns") { navigate("/ceo/campaigns"); return; }
-    if (tabId === "funnel_leads") { navigate("/ceo/funnel-leads"); return; }
-    if (tabId === "optilex_board") { navigate("/ceo/optilex-board"); return; }
-    if (tabId === "leads_management") { navigate("/ceo/leads-management"); return; }
-    navigateBackToDashboard(navigate, userRole, tabId);
-  };
-
   if (!authChecked) {
-    return (
-      <div style={{ minHeight: embed ? 220 : "100vh", background: embed ? "transparent" : C.surface, display: "flex", alignItems: "center", justifyContent: "center", color: C.muted, fontFamily: "Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif", fontSize: 14 }}>
+    return embed ? (
+      <div style={{ minHeight: 220, display: "flex", alignItems: "center", justifyContent: "center", color: C.muted, fontFamily: "Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif", fontSize: 14 }}>
         Chargement…
       </div>
-    );
+    ) : null;
   }
 
+  const content = (
+    <SalesLayout
+      current="sales_recordings"
+      title={selectedEmail ? null : "Enregistrements sales"}
+      actions={(
+        <Seg
+          label="Vue de la page"
+          options={[{ id: "equipes", label: "Équipes" }, { id: "direction", label: "Rapport direction" }]}
+          value={pageTab}
+          onChange={setPageTab}
+          onWarm={() => setWantDirection(true)}
+        />
+      )}
+      darkMode={darkMode}
+      showNav={!embed}
+    >
+      <Scope darkMode={darkMode}>
+        {selectedEmail ? (
+          <Suspense fallback={<Skeleton kind="block" />}>
+            <RecordingsDetail
+              sales={{
+                ...((data?.sales || []).find((s) => s.email === selectedEmail) || { name: selectedEmail, email: selectedEmail, recordings: [] }),
+                avatar_url: avatars[selectedEmail.toLowerCase()],
+                period: selectedPeriod,
+                nb_calls: calls.byEmail[selectedEmail.toLowerCase()]?.calls ?? undefined,
+                allo_linked: calls.loading ? undefined : !!calls.byEmail[selectedEmail.toLowerCase()]?.allo_user_id,
+              }}
+              initialTab={selectedTab}
+              loadingFiles={videosLoading || refreshing}
+              onBack={() => setSelectedEmail(null)}
+              active={active}
+              C={C}
+              darkMode={darkMode}
+            />
+          </Suspense>
+        ) : pageTab === "equipes" ? (
+          <RecordingsBoard
+            data={data}
+            loading={loading}
+            videosLoading={videosLoading}
+            error={error}
+            onRefresh={() => load(true)}
+            refreshing={refreshing}
+            onSelectSales={(email, tab) => { setSelectedTab(tab || "analyses"); setSelectedEmail(email); }}
+            avatars={avatars}
+            calls={calls}
+            captains={captains}
+          />
+        ) : (
+          <>
+            {/* Le dossier porte son propre titre (masthead) : ici on ne garde que le sélecteur de semaine. */}
+            {periods.length > 0 && (
+              <div className="rc-weekbar">
+                <label htmlFor="rc-week">Semaine</label>
+                <select id="rc-week" className="rc-select" value={selectedPeriod || ""} onChange={(e) => setSelectedPeriod(e.target.value)}>
+                  {periods.map((p) => <option key={p} value={p}>{fmtPeriod(p)}</option>)}
+                </select>
+              </div>
+            )}
+            {!(scLoaded && periodsLoaded && teamReport !== undefined) ? (
+              <Skeleton kind="block" />
+            ) : teamReport ? (
+              <div className="rc-doc">
+                <Suspense fallback={<Skeleton kind="block" />}>
+                  <TeamReportView report={teamReport} stats={teamStats} period={selectedPeriod} C={C} darkMode={darkMode} />
+                </Suspense>
+              </div>
+            ) : (
+              <Empty>Pas encore de rapport direction pour cette semaine. Il sera généré au prochain passage d'analyse.</Empty>
+            )}
+          </>
+        )}
+      </Scope>
+    </SalesLayout>
+  );
+
+  // Espace Sales : le contenu seul (menu, fond et police sont dans CeoSalesSpaceView).
+  if (!embed) return content;
+
   return (
-    <div className="ceo-page" style={embed
-      ? { minWidth: 0, background: "transparent", fontFamily: "Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif", WebkitFontSmoothing: "antialiased", MozOsxFontSmoothing: "grayscale", textRendering: "optimizeLegibility" }
-      : { display: "flex", minHeight: "100vh", background: darkMode ? "#13141b" : "#ffffff", fontFamily: "Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif", WebkitFontSmoothing: "antialiased", MozOsxFontSmoothing: "grayscale", textRendering: "optimizeLegibility" }}>
+    <div className="ceo-page" style={{ minWidth: 0, background: "transparent", fontFamily: "Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif", WebkitFontSmoothing: "antialiased", MozOsxFontSmoothing: "grayscale", textRendering: "optimizeLegibility" }}>
       <style>{`
         @keyframes ceoFadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
         .ceo-side { transition: width 0.22s cubic-bezier(0.4,0,0.2,1); }
@@ -277,96 +315,8 @@ export default function CeoSalesRecordingsView({ embed = false }) {
         .ceo-side-scroll::-webkit-scrollbar-track { background: transparent; }
       `}</style>
 
-      {!embed && (
-        <div style={{ position: "sticky", top: 0, alignSelf: "flex-start", height: "100vh", display: "flex" }}>
-          <Sidebar
-            width={sideCollapsed ? 56 : 260}
-            collapsed={sideCollapsed}
-            onToggle={() => setSideCollapsed((v) => !v)}
-            sections={visibleSections}
-            activeTab="sales_team"
-            setActiveTab={handleSidebarTabClick}
-            C={C}
-            darkMode={darkMode}
-          setDarkMode={setDarkMode}
-          />
-        </div>
-      )}
-
-      <div style={{ flex: 1, minWidth: 0, position: "relative", paddingTop: embed ? 0 : 16 }}>
-        <SalesLayout
-          current="sales_recordings"
-          title={selectedEmail ? null : "Enregistrements sales"}
-          actions={(
-            <Seg
-              label="Vue de la page"
-              options={[{ id: "equipes", label: "Équipes" }, { id: "direction", label: "Rapport direction" }]}
-              value={pageTab}
-              onChange={setPageTab}
-              onWarm={() => setWantDirection(true)}
-            />
-          )}
-          darkMode={darkMode}
-          inline={embed}
-          showNav={!embed}
-        >
-          <Scope darkMode={darkMode}>
-            {selectedEmail ? (
-              <Suspense fallback={<Skeleton kind="block" />}>
-                <RecordingsDetail
-                  sales={{
-                    ...((data?.sales || []).find((s) => s.email === selectedEmail) || { name: selectedEmail, email: selectedEmail, recordings: [] }),
-                    avatar_url: avatars[selectedEmail.toLowerCase()],
-                    period: selectedPeriod,
-                    nb_calls: calls.byEmail[selectedEmail.toLowerCase()]?.calls ?? undefined,
-                    allo_linked: calls.loading ? undefined : !!calls.byEmail[selectedEmail.toLowerCase()]?.allo_user_id,
-                  }}
-                  initialTab={selectedTab}
-                  loadingFiles={videosLoading || refreshing}
-                  onBack={() => setSelectedEmail(null)}
-                  C={C}
-                  darkMode={darkMode}
-                />
-              </Suspense>
-            ) : pageTab === "equipes" ? (
-              <RecordingsBoard
-                data={data}
-                loading={loading}
-                videosLoading={videosLoading}
-                error={error}
-                onRefresh={() => load(true)}
-                refreshing={refreshing}
-                onSelectSales={(email, tab) => { setSelectedTab(tab || "analyses"); setSelectedEmail(email); }}
-                avatars={avatars}
-                calls={calls}
-                captains={captains}
-              />
-            ) : (
-              <>
-                {/* Le dossier porte son propre titre (masthead) : ici on ne garde que le sélecteur de semaine. */}
-                {periods.length > 0 && (
-                  <div className="rc-weekbar">
-                    <label htmlFor="rc-week">Semaine</label>
-                    <select id="rc-week" className="rc-select" value={selectedPeriod || ""} onChange={(e) => setSelectedPeriod(e.target.value)}>
-                      {periods.map((p) => <option key={p} value={p}>{fmtPeriod(p)}</option>)}
-                    </select>
-                  </div>
-                )}
-                {!(scLoaded && periodsLoaded && teamReport !== undefined) ? (
-                  <Skeleton kind="block" />
-                ) : teamReport ? (
-                  <div className="rc-doc">
-                    <Suspense fallback={<Skeleton kind="block" />}>
-                      <TeamReportView report={teamReport} stats={teamStats} period={selectedPeriod} C={C} darkMode={darkMode} />
-                    </Suspense>
-                  </div>
-                ) : (
-                  <Empty>Pas encore de rapport direction pour cette semaine. Il sera généré au prochain passage d'analyse.</Empty>
-                )}
-              </>
-            )}
-          </Scope>
-        </SalesLayout>
+      <div style={{ flex: 1, minWidth: 0, position: "relative" }}>
+        {content}
       </div>
     </div>
   );

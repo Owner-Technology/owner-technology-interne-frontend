@@ -40,9 +40,9 @@ const CeoCampaignsView = lazy(() => import("./pages/CeoCampaignsView.jsx"));
 const CeoOptilexBoardView = lazy(() => import("./pages/CeoOptilexBoardView.jsx"));
 const HrDashboard = lazy(() => import("./pages/HrDashboard.jsx"));
 const CeoLeadQualityView = lazy(() => import("./pages/CeoLeadQualityView.jsx"));
-const CeoSalesTeamView = lazy(() => import("./pages/CeoSalesTeamView.jsx"));
+// /ceo/sales-team, /ceo/sales-recordings et /ceo/agenda sont une seule page : React la garde montée d’une adresse à l’autre.
+const CeoSalesSpaceView = lazy(() => import("./pages/CeoSalesSpaceView.jsx"));
 const OwnerIntegrationPreview = lazy(() => import("./pages/OwnerIntegrationPreview.jsx"));
-const CeoSalesRecordingsView = lazy(() => import("./pages/CeoSalesRecordingsView.jsx"));
 const CeoWebinarView = lazy(() => import("./pages/CeoWebinarView.jsx"));
 const CeoFunnelLeadsView = lazy(() => import("./pages/CeoFunnelLeadsView.jsx"));
 const CeoLeadsManagementView = lazy(() => import("./pages/CeoLeadsManagementView.jsx"));
@@ -61,7 +61,6 @@ const CeoFinancialAnalysisView = lazy(() => import("./pages/CeoFinancialAnalysis
 const CeoLeadsDashboardView = lazy(() => import("./pages/CeoLeadsDashboardView.jsx"));
 const CeoAutomationView = lazy(() => import("./pages/CeoAutomationView.jsx"));
 const CeoSettersView = lazy(() => import("./pages/CeoSettersView.jsx"));
-const CeoAgendaView = lazy(() => import("./pages/CeoAgendaView.jsx"));
 const CeoBotIaView = lazy(() => import("./pages/CeoBotIaView.jsx"));
 const LeadAssignmentEquity = lazy(() => import("./pages/LeadAssignmentEquity.jsx"));
 const LeadAssignmentMonitor = lazy(() => import("./pages/LeadAssignmentMonitor.jsx"));
@@ -300,7 +299,7 @@ function App() {
           path="/ceo/sales-team"
           element={
             <ProtectedRoute>
-              <CeoSalesTeamView />
+              <CeoSalesSpaceView />
             </ProtectedRoute>
           }
         />
@@ -309,7 +308,7 @@ function App() {
           path="/ceo/sales-recordings"
           element={
             <ProtectedRoute>
-              <CeoSalesRecordingsView />
+              <CeoSalesSpaceView />
             </ProtectedRoute>
           }
         />
@@ -447,7 +446,7 @@ function App() {
           path="/ceo/agenda"
           element={
             <ProtectedRoute allowedRoles={['admin', 'ceo', 'acquisition_director', 'head_of_acquisition', ...READ_ONLY_DIRECTION_ROLES]}>
-              <CeoAgendaView />
+              <CeoSalesSpaceView />
             </ProtectedRoute>
           }
         />

@@ -16,7 +16,7 @@ const FONT_HREF = 'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@4
 
 const Load = ({ label }) => <div className="rc-load" role="status"><LoaderCircle size={20} className="rc-spin" aria-hidden="true" />{label}</div>;
 
-export default function RecordingsDetail({ sales, onBack, C, darkMode, initialTab = 'analyses', loadingFiles = false }) {
+export default function RecordingsDetail({ sales, onBack, C, darkMode, initialTab = 'analyses', loadingFiles = false, active = true }) {
   const [tab, setTab] = useState(initialTab);
   const [scList, setScList] = useState(null);
   const [scLoading, setScLoading] = useState(false);
@@ -29,6 +29,8 @@ export default function RecordingsDetail({ sales, onBack, C, darkMode, initialTa
   const [bilanLoading, setBilanLoading] = useState(false);
 
   useEffect(() => { setTab(initialTab); setViewing(null); }, [sales.email, initialTab]);
+  // Onglet quitté (il reste monté, caché) : la fenêtre de lecture, posée sur le body, se ferme.
+  useEffect(() => { if (!active) setViewing(null); }, [active]);
 
   // Polices des dossiers (bilan, scorecard) : chargées une fois pour la page.
   useEffect(() => {

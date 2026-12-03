@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback, lazy, Suspense } from "react";
+import React, { useState, useMemo, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -7,7 +7,6 @@ import { setNavScope } from "../utils/sidebarPermissions";
 import { isReadOnlyViewer } from "../utils/readOnlyRoles";
 import Sidebar from "../components/shared/Sidebar";
 // Onglet « Équipe Sales » : même page que /ceo/sales-team (components/equipe/), chargée à l'ouverture de l'onglet.
-const EquipePage = lazy(() => import("../components/equipe/EquipePage.jsx"));
 import { computeBoardStats, etatPeriodOptions, MONTH_LABELS_FR } from "../utils/ceoDashboardStats.js";
 import ParcPanel from "../components/ceo/ParcPanel.jsx";
 import FinancePanel from "../components/ceo/FinancePanel.jsx";
@@ -229,9 +228,6 @@ export default function CeoDashboard() {
     return () => { document.body.style.background = ''; };
   }, [darkMode, P]);
 
-  // ── ÉQUIPE SALES (onglet inline) : la vue Sales / Setters ; les lectures sont faites par la page elle-même ───────
-  const [salesTeamView, setSalesTeamView] = useState("sales");
-
   if (!user) return null;
 
   const now = new Date();
@@ -289,7 +285,7 @@ export default function CeoDashboard() {
         activeTab={activeTab}
         setActiveTab={(tabId) => {
           // La plupart des onglets sont des routes (vues /ceo/* qui enveloppent les
-          // pages existantes) ; « Dashboard » et « Équipe Sales » se rendent ici.
+          // pages existantes) ; seul « Dashboard » se rend ici.
           if (ROUTE_TABS[tabId]) { navigate(ROUTE_TABS[tabId]); return; }
           setActiveTab(tabId);
         }}
@@ -339,13 +335,6 @@ export default function CeoDashboard() {
                 </motion.div>
               </section>
             </div>
-          )}
-
-          {/* ═══ SALES TEAM TAB (CEO → Tracking Sheets individuels) ═══════════ */}
-          {activeTab === 'sales_team' && (
-            <Suspense fallback={<div style={{ minHeight: 320 }} aria-busy="true" />}>
-              <EquipePage inline darkMode={darkMode} view={salesTeamView} onView={setSalesTeamView} />
-            </Suspense>
           )}
         </div>
       </div>

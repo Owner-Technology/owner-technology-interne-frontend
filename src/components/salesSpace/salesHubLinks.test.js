@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SALES_HUB_LINKS, TEAM_PAGE_ROLES, hubTabs, visibleHubLinks } from './salesHubLinks.js';
+import { SALES_HUB_LINKS, SALES_PAGE_ROLES, TEAM_PAGE_ROLES, canOpenSalesPage, hubTabs, mountedSalesPages, salesPageForPath, visibleHubLinks } from './salesHubLinks.js';
 
 const ids = (role) => visibleHubLinks(role).map((l) => l.id);
 const AGENDA = 'acquisition_agenda';
@@ -46,4 +46,30 @@ test('barre de navigation : pas d’onglet vers une page que le rôle ne peut pa
 
 test('l’onglet Équipe suit la garde de la page Équipe', () => {
   assert.deepEqual([...TEAM_PAGE_ROLES].sort(), ['acquisition_director', 'admin', 'ceo', 'finance_director', 'head_of_acquisition', 'hr']);
+});
+
+test('droits d’ouverture de chaque page : ceux que chacune avait', () => {
+  const who = (id) => [...SALES_PAGE_ROLES[id]].sort();
+  assert.deepEqual(who(REC), ['acquisition_director', 'admin', 'ceo', 'head_of_acquisition', 'head_of_sales', 'head_of_sales_manager', 'hr']);
+  assert.deepEqual(who(AGENDA), ['acquisition_director', 'admin', 'ceo', 'head_of_acquisition', 'hr']);
+  assert.equal(canOpenSalesPage(TEAM, 'finance_director'), true);
+  assert.equal(canOpenSalesPage(REC, 'finance_director'), false);
+  assert.equal(canOpenSalesPage('autre', 'admin'), false);
+  assert.equal(canOpenSalesPage(TEAM, undefined), false);
+});
+
+test('la page suit l’adresse, sans tenir compte de la casse ni de la barre finale', () => {
+  assert.equal(salesPageForPath('/ceo/sales-team'), TEAM);
+  assert.equal(salesPageForPath('/ceo/sales-recordings/'), REC);
+  assert.equal(salesPageForPath('/CEO/Agenda'), AGENDA);
+  assert.equal(salesPageForPath('/ceo/autre'), TEAM);
+});
+
+test('onglets montés à l’arrivée : tout ce que le rôle peut ouvrir, et rien d’autre', () => {
+  for (const page of [TEAM, REC, AGENDA]) assert.deepEqual(mountedSalesPages('ceo', page), [TEAM, REC, AGENDA], page);
+  assert.deepEqual(mountedSalesPages('head_of_sales', REC), [REC]);
+  assert.deepEqual(mountedSalesPages('finance_director', TEAM), [TEAM]);
+  // Adresse tapée à la main sans le droit : la page n'est pas montée.
+  assert.deepEqual(mountedSalesPages('finance_director', AGENDA), [TEAM]);
+  assert.deepEqual(mountedSalesPages('sales', TEAM), []);
 });

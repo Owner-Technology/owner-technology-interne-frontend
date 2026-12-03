@@ -3,10 +3,14 @@
    onglets pastel, washi tape sur les cartes d'équipe, police Geist (comme la Performance Sales). Rien de nouveau côté couleurs : ce sont celles de ces deux pages.
    Tout est préfixé `sx-`, aucun sélecteur global ; le mode sombre est `.sx-root.is-dark`. Les pages posent leurs propres éléments (.eq-*, .rc-*, calendrier) DANS ce cadre. */
 
-.sx-page { max-width: 1380px; margin: 0 auto; padding: 24px 32px 56px; }
-.sx-page.is-inline { max-width: none; padding: 24px 0 28px; }
-/* Posée dans un autre écran (enregistrements dans la tracking sheet) : pas de barre de navigation, marge haute réduite. */
-.sx-page.is-inline.is-bare { padding: 8px 0 28px; }
+/* La zone à droite du menu, commune aux trois onglets : fond grège sur toute la largeur et la hauteur, marges latérales de 32 px. C'est la place
+   qu'occupait l'onglet « Équipe Sales » du tableau de bord (CeoDashboard : même fond, mêmes marges, mêmes variantes de lettres). */
+.sx-space { flex: 1; min-width: 0; padding: 0 32px 28px; background: #f4f2ef; font-feature-settings: 'cv11', 'ss01'; }
+.sx-space.is-dark { background: #13141b; }
+/* La page prend toute la largeur de l'écran qui la porte. */
+.sx-page { padding: 24px 0 28px; }
+/* Enregistrements dans la tracking sheet : pas de barre de navigation, marge haute réduite. */
+.sx-page.is-bare { padding: 8px 0 28px; }
 
 .sx-root {
   --ink: #1c1b19; --ink-2: #55514b; --muted: #67625b; --faint: #c9c4bc; --line: #e8e4de; --line-soft: #f1eee9; --edge: #ece9e4;
@@ -20,7 +24,7 @@
   --sans: 'Geist', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
   --ease: cubic-bezier(.22, 1, .36, 1);
   font-family: var(--sans); color: var(--ink);
-  display: flex; flex-direction: column; gap: 22px; padding: 26px 30px 34px; border-radius: 24px; background-color: var(--bg);
+  display: flex; flex-direction: column; gap: 22px;
 }
 .sx-root.is-dark {
   --ink: #ece9e4; --ink-2: #bdb8b0; --muted: #a29c94; --faint: #5a5650; --line: #34312d; --line-soft: #2c2a27; --edge: #34312d;
@@ -32,8 +36,6 @@
   --terra-bg: #3a2519; --terra-fg: #f0b090; --terra-bd: #5a3a28;
   --shadow-card: none;
 }
-/* Dans un écran qui a déjà son fond et ses marges (onglet « Équipe Sales » du /ceo, tracking sheet) : la page s'y pose sans panneau. */
-.sx-page.is-inline .sx-root { padding: 0; background: transparent; border-radius: 0; }
 .sx-root *, .sx-root *::before, .sx-root *::after { box-sizing: border-box; }
 :where(.sx-root) :where(button, input, select) { font: inherit; color: inherit; }
 :where(.sx-root) :where(button) { background: none; border: 0; padding: 0; cursor: pointer; }
@@ -142,10 +144,7 @@
   .sx-tab:hover, .sx-tab[aria-pressed="true"], .sx-pill:hover, .sx-pill[aria-pressed="true"] { transform: none; }
 }
 @media (max-width: 720px) {
-  .sx-page { padding: 16px 14px 40px; }
-  .sx-page.is-inline { padding: 24px 0 28px; }
-  .sx-root { padding: 18px 14px 24px; border-radius: 20px; }
-  .sx-page.is-inline .sx-root { padding: 0; }
+  .sx-space { padding: 0 14px 28px; }
   .sx-title { font-size: 30px; }
   .sx-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 0; padding: 14px 4px 12px; }
   .sx-stat { padding: 2px 12px; border-left: 0; }
