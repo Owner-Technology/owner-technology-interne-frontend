@@ -1,6 +1,7 @@
 // Board en lecture seule pour un compte nommé (dev 03/12/2026) : le serveur sert la permission, l'écran suit.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { BOARD_READ_PERMISSION, boardViewRole, hasBoardReadGrant, isBoardReadGrantee, opensCeoBoard } from "./boardAccess.js";
 import { getVisibleSections } from "./sidebarPermissions.js";
 
@@ -51,4 +52,23 @@ test("menu : l'onglet du board s'ajoute pour l'accès nominatif, rien d'autre de
 
 test("menu : la permission ne retire ni n'ajoute rien aux rôles qui ont déjà le board", () => {
   for (const role of ["customer_success_manager", "ceo", "admin", "hr"]) assert.deepEqual(visible(role, GRANT), visible(role, NONE), role);
+});
+
+test("fil du board : l'accès nominatif écrit et tague, pièces jointes, réactions et météo restent en lecture", () => {
+  const board = readFileSync(new URL("../pages/OptilexBoard.jsx", import.meta.url), "utf8");
+  assert.match(board, /const boardMessagesOpen = \(\) => \{\s*try \{ return isBoardReadGrantee\(\(apiClient\.getUser\(\) \|\| \{\}\)\.role\); \}/);
+  assert.match(board, /<CommentThread numero=\{num\} readOnly=\{readOnly\} messagesOpen=\{boardMessagesOpen\(\)\}/);
+  assert.match(board, /const msgReadOnly = readOnly && !messagesOpen;/);
+  // Messages : saisie, @, envoi, visibilité, réponse, modifier ou supprimer les siens.
+  assert.match(board, /<MentionTextarea id=\{composerId\} \{\.\.\.mro\}/);
+  assert.match(board, /onClick=\{insertAt\} \{\.\.\.mro\}/);
+  assert.match(board, /\|\| posting \|\| !!blocker\} \{\.\.\.mro\}>/);
+  assert.match(board, /if \(msgReadOnly \|\| \(!body && !files\.length\)/);
+  assert.match(board, /const sendReply = async \(kind, parent, body\) => \{\s*if \(msgReadOnly\) return false;/);
+  assert.match(board, /canEdit: \(c\) => !msgReadOnly && canEdit\(c\)/);
+  // Le reste : pièces jointes, réactions, météo.
+  assert.match(board, /onClick=\{\(\) => fileInput\.current\?\.click\(\)\} disabled=\{posting\} \{\.\.\.ro\}/);
+  assert.match(board, /const addFiles = \(list\) => \{\s*if \(readOnly\) return;/);
+  assert.match(board, /const react = async \(kind, id, emoji\) => \{\s*if \(readOnly\) return;/);
+  assert.match(board, /<MeteoPicker triggerLabel="Ajouter une météo" onSave=\{onAddWeather\} disabled=\{!numero\} readOnly=\{readOnly\}/);
 });

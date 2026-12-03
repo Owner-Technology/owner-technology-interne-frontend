@@ -4,7 +4,8 @@
 // mais en lecture seule). Le serveur décide seul : il sert la
 // permission `optilex_board_read` à la connexion et à chaque vérification de session (/auth/me). Ce dépôt est public :
 // aucun nom ni aucune adresse ici. Le serveur reste la garde qui fait foi : il n'ouvre à ce compte que les routes de
-// lecture du board, en le traitant comme le Client Success, et refuse toute écriture (403).
+// lecture du board, en le traitant comme le Client Success, et ses messages du fil (écrire, taguer, modifier ou
+// supprimer les siens, dev 03/12/2026) ; toute autre écriture répond 403.
 
 import { READ_ONLY_DIRECTION_ROLES } from "./readOnlyRoles.js";
 

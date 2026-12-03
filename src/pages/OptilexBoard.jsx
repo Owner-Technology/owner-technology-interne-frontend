@@ -138,6 +138,11 @@ const FINANCE_ROLES = ["finance_team", "finance_director"];
 const isBoardReadOnly = () => {
   try { const role = (apiClient.getUser() || {}).role; return isReadOnlyViewer(role) || isBoardReadGrantee(role); } catch { return false; }
 };
+// Accès nominatif en lecture (dev 03/12/2026, « ouvre les messages ») : il écrit, tague, répond, modifie et supprime ses
+// messages dans le fil ; pièces jointes, réactions, météo et le reste de la fiche restent en lecture. Le serveur juge.
+const boardMessagesOpen = () => {
+  try { return isBoardReadGrantee((apiClient.getUser() || {}).role); } catch { return false; }
+};
 const etatOptionsForUser = (canActExit) => (canActExit ? ETAT_OPTIONS : ETAT_OPTIONS.filter((o) => !ACTED_ETATS.includes(o)));
 // ── Météo client : bandes, sens et icônes vivent dans components/meteo.jsx (partagés avec la
 // météo d'onboarding). Réexportés d'ici pour les pages qui les importent déjà du board.
@@ -5664,7 +5669,7 @@ function MeteoSection({ row, num, recordMeteo, version, onChanged, onCount }) {
   return <div>
     {weatherPresentation(current?.score,current?.weather_context)?.legacy && <p className="wc-legacy-notice">Cette évaluation utilise l’ancienne échelle. Elle est conservée telle qu’elle a été saisie. La prochaine météo utilisera les 5 niveaux ci-dessous.</p>}
     {error && <p role="alert" className="ob-thread-error">{error} <button type="button" onClick={()=>setRefresh(v=>v+1)}>Réessayer</button></p>}
-    <CommentThread numero={num} readOnly={readOnly} repeche={row.repeche} onCount={setCommentCount} onAddWeather={async payload=>{const ok=await recordMeteo(num,payload);if(ok!==false)setRefresh(v=>v+1);return ok;}} ratings={hist} ratingsLoading={!loaded&&!error} onRatingEdited={updated=>{setHist(items=>items.map(item=>item.id===updated.id?updated:item));onChanged();}} onRatingDeleted={()=>{setRefresh(v=>v+1);onChanged();}} onRatingConflict={()=>setRefresh(v=>v+1)}/>
+    <CommentThread numero={num} readOnly={readOnly} messagesOpen={boardMessagesOpen()} repeche={row.repeche} onCount={setCommentCount} onAddWeather={async payload=>{const ok=await recordMeteo(num,payload);if(ok!==false)setRefresh(v=>v+1);return ok;}} ratings={hist} ratingsLoading={!loaded&&!error} onRatingEdited={updated=>{setHist(items=>items.map(item=>item.id===updated.id?updated:item));onChanged();}} onRatingDeleted={()=>{setRefresh(v=>v+1);onChanged();}} onRatingConflict={()=>setRefresh(v=>v+1)}/>
     <WeatherScaleGuide/>
   </div>;
 }
@@ -5794,7 +5799,7 @@ function DeleteConfirm({ id, t, what }) {
   );
 }
 const msgTime = (iso) => <time dateTime={iso} title={fmtDT(iso)}>{timeAgo(iso)}</time>;
-const editItems = (c, t) => t.readOnly ? [] : [
+const editItems = (c, t) => t.messagesReadOnly ? [] : [
   { label: "Modifier", icon: menuIcon("edit"), onClick: () => t.startEdit(c) },
   { label: "Supprimer", icon: menuIcon("delete"), danger: true, onClick: () => t.askDelete(c.id) },
 ];
@@ -5891,7 +5896,7 @@ function CommentItem({ c, replies, t, openSignal }) {
         {t.confirmDeleteId === c.id && <DeleteConfirm id={c.id} t={t} what="ce message" />}
         <footer className="ob-xc-foot">
           <Reactions list={t.reactionsOf("comment", c.id)} onToggle={(e) => t.react("comment", c.id, e)} />
-          <button type="button" className="ob-xc-reply" aria-expanded={t.replying === key} onClick={() => t.startReply(key)} {...(t.readOnly ? READ_ONLY_PROPS : {})}>{REPLY_ICON}Répondre</button>
+          <button type="button" className="ob-xc-reply" aria-expanded={t.replying === key} onClick={() => t.startReply(key)} {...(t.messagesReadOnly ? READ_ONLY_PROPS : {})}>{REPLY_ICON}Répondre</button>
         </footer>
         {replies.length > 0 && <ReplyThread replies={replies} t={t} openSignal={openSignal} />}
         <AnimatePresence initial={false}>
@@ -5966,7 +5971,7 @@ function RatingItem({ r, numero, replies, t, openSignal, onEdited, onDeleted, on
         {ed.mode && <RatingEditorForm rating={r} ed={ed} />}
         <footer className="ob-xc-foot">
           <Reactions list={t.reactionsOf("rating", r.id)} onToggle={(e) => t.react("rating", r.id, e)} />
-          <button type="button" className="ob-xc-reply" aria-expanded={t.replying === key} onClick={() => t.startReply(key)} {...(t.readOnly ? READ_ONLY_PROPS : {})}>{REPLY_ICON}Répondre</button>
+          <button type="button" className="ob-xc-reply" aria-expanded={t.replying === key} onClick={() => t.startReply(key)} {...(t.messagesReadOnly ? READ_ONLY_PROPS : {})}>{REPLY_ICON}Répondre</button>
         </footer>
         {replies.length > 0 && <ReplyThread replies={replies} t={t} openSignal={openSignal} />}
         <AnimatePresence initial={false}>
@@ -5983,8 +5988,10 @@ const CLIP_ICON = <svg width="16" height="16" viewBox="0 0 24 24" fill="none" st
 const EMOJI_ICON = <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M8 14.5s1.4 2 4 2 4-2 4-2" /><path d="M9 9.5h.01M15 9.5h.01" strokeWidth="2.6" /></svg>;
 // `readOnly` (rôles en lecture seule, main 850b0d3) : fil, notations et réactions affichés ; saisie, pièces, météo, réponses,
 // réactions, modification et suppression visibles et désactivées, et aucune écriture ne part.
-function CommentThread({ numero, onAddWeather, ratings = [], ratingsLoading = false, onRatingEdited, onRatingDeleted, onRatingConflict, onCount, readOnly = false, repeche = null }) {
+function CommentThread({ numero, onAddWeather, ratings = [], ratingsLoading = false, onRatingEdited, onRatingDeleted, onRatingConflict, onCount, readOnly = false, messagesOpen = false, repeche = null }) {
   const me = useMemo(() => apiClient.getUser() || {}, []);
+  // Messages du fil en lecture seule ; `messagesOpen` les ouvre à l'accès nominatif, le reste du fil restant en lecture.
+  const msgReadOnly = readOnly && !messagesOpen;
   const [comments, setComments] = useState([]);
   const [reactions, setReactions] = useState({});   // « comment:<id> » | « rating:<id> » -> [{ emoji, count, mine, names }]
   const [files, setFiles] = useState([]);           // pièces jointes choisies, envoyées avec le message
@@ -6033,7 +6040,7 @@ function CommentThread({ numero, onAddWeather, ratings = [], ratingsLoading = fa
   const chooser = canChooseVisibility(me.role);
   const [visibility, setVisibility] = useState("board");
   useEffect(() => { setVisibility("board"); }, [numero]);
-  const directories = useMentionDirectories(numero, chooser && !readOnly);
+  const directories = useMentionDirectories(numero, chooser && !msgReadOnly);
   const peopleFor = (v) => (v === "internal" || v === "sales" ? directories[v] : people);
   const composerPeople = peopleFor(visibility);
   const blocker = sendBlocker(visibility, draft, directories.sales);
@@ -6087,6 +6094,7 @@ function CommentThread({ numero, onAddWeather, ratings = [], ratingsLoading = fa
   const canEdit = (c) => (((me.email || "").toLowerCase() === (c.author_email || "").toLowerCase())
       || ["admin", "ceo"].includes(me.role));
   const ro = readOnly ? READ_ONLY_PROPS : {};
+  const mro = msgReadOnly ? READ_ONLY_PROPS : {};
   const saveEdit = async () => {
     const body = editDraft.trim();
     if (!body || savingEdit) return;
@@ -6112,7 +6120,7 @@ function CommentThread({ numero, onAddWeather, ratings = [], ratingsLoading = fa
 
   const submit = async () => {
     const body = draft.trim();
-    if (readOnly || (!body && !files.length) || posting || loading || blocker) return;
+    if (msgReadOnly || (!body && !files.length) || posting || loading || blocker) return;
     setPosting(true); setError("");
     try {
       // Les pièces partent d'abord (en attente côté serveur), puis le message les rattache.
@@ -6185,7 +6193,7 @@ function CommentThread({ numero, onAddWeather, ratings = [], ratingsLoading = fa
   const older = visible.slice(limit);
   // Répondre sous un message ou une météo ; l'auteur d'origine est prévenu (mention), le fil s'ouvre et remonte.
   const sendReply = async (kind, parent, body) => {
-    if (readOnly) return false;
+    if (msgReadOnly) return false;
     setError("");
     try {
       const mail = (parent.author_email || "").toLowerCase();
@@ -6214,8 +6222,8 @@ function CommentThread({ numero, onAddWeather, ratings = [], ratingsLoading = fa
   const openSignalOf = (e) => (bump.key === `${e.kind}:${e.id}` ? bump.n : 0) || (e.kind === "rating" && String(focusRating) === String(e.id) ? 1 : 0)
     || (focusComment && repliesOf(e.kind, e.id).some((r) => String(r.id) === String(focusComment)) ? 1 : 0);
   const t = {
-    readOnly, focusId: focusComment, focusRatingId: focusRating, canEdit: (c) => !readOnly && canEdit(c), people, peopleFor, editPeople, editingId, editDraft, setEditDraft, saveEdit, savingEdit, confirmDeleteId, deleteComment, deletingId, react,
-    myName, replying, sendReply, startReply: (key) => { if (!readOnly) setReplying((k) => (k === key ? null : key)); }, cancelReply: () => setReplying(null),
+    readOnly, messagesReadOnly: msgReadOnly, focusId: focusComment, focusRatingId: focusRating, canEdit: (c) => !msgReadOnly && canEdit(c), people, peopleFor, editPeople, editingId, editDraft, setEditDraft, saveEdit, savingEdit, confirmDeleteId, deleteComment, deletingId, react,
+    myName, replying, sendReply, startReply: (key) => { if (!msgReadOnly) setReplying((k) => (k === key ? null : key)); }, cancelReply: () => setReplying(null),
     reactionsOf: (kind, id) => reactions[`${kind}:${id}`] || [],
     startEdit: (c) => { setEditingId(c.id); setEditDraft(c.body); setConfirmDeleteId(null); },
     cancelEdit: () => { setEditingId(null); setEditDraft(""); },
@@ -6248,7 +6256,7 @@ function CommentThread({ numero, onAddWeather, ratings = [], ratingsLoading = fa
         onDragOver={(e) => { if (e.dataTransfer?.types?.includes("Files")) e.preventDefault(); }}
         onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDragFiles(false); }}
         onDrop={(e) => { if (!e.dataTransfer?.files?.length) return; e.preventDefault(); setDragFiles(false); addFiles(e.dataTransfer.files); }}>
-        <MentionTextarea id={composerId} {...ro} value={draft} onChange={setDraft} people={composerPeople} rows={2} className="ob-composer-ta"
+        <MentionTextarea id={composerId} {...mro} value={draft} onChange={setDraft} people={composerPeople} rows={2} className="ob-composer-ta"
           aria-label="Message de l'espace commun"
           onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submit(); } }} onPaste={pasteFiles}
           placeholder={visibility === "internal" ? "Message interne Owner, le cabinet ne le verra pas…"
@@ -6256,7 +6264,7 @@ function CommentThread({ numero, onAddWeather, ratings = [], ratingsLoading = fa
             : "Écrire à Owner, Opti'Lex et la finance… (collez une image avec ⌘ V)"} />
         <ComposerFiles files={files} disabled={posting} onRemove={dropFile} />
         <div className="ob-composer-bar">
-          <button type="button" className="ob-composer-tool" onClick={insertAt} {...ro} aria-label="Mentionner quelqu'un"
+          <button type="button" className="ob-composer-tool" onClick={insertAt} {...mro} aria-label="Mentionner quelqu'un"
             title="Mentionner quelqu'un : il reçoit un e-mail et une notification">@</button>
           <button type="button" className="ob-composer-tool" onClick={() => fileInput.current?.click()} disabled={posting} {...ro}
             aria-label="Joindre des fichiers" title="Joindre des fichiers (PDF, image, e-mail, audio · 20 Mo au plus) ou les glisser ici">{CLIP_ICON}</button>
@@ -6264,14 +6272,14 @@ function CommentThread({ numero, onAddWeather, ratings = [], ratingsLoading = fa
           <input ref={fileInput} type="file" hidden multiple accept={MESSAGE_FILE_ACCEPT} onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
           {onAddWeather && <MeteoPicker triggerLabel="Ajouter une météo" onSave={onAddWeather} disabled={!numero} readOnly={readOnly} repeche={repeche} />}
           <span className="ob-composer-hint" aria-hidden="true">{isMac ? "⌘" : "Ctrl"} Entrée</span>
-          <button type="button" className="ob-composer-send" onClick={submit} disabled={(!draft.trim() && !files.length) || posting || !!blocker} {...ro}>{posting ? "Envoi…" : "Envoyer"}</button>
+          <button type="button" className="ob-composer-send" onClick={submit} disabled={(!draft.trim() && !files.length) || posting || !!blocker} {...mro}>{posting ? "Envoi…" : "Envoyer"}</button>
         </div>
       </div>
       {/* À qui l'on écrit (dev 17/11/2026) : le choix sous la saisie, et la phrase qui dit qui lira ; en mode « Sales », ce
           qui manque pour envoyer. Le cabinet n'a pas de choix : il écrit au board. */}
       {chooser && (
         <div className="ob-audience">
-          <VisibilityToggle id={composerId} value={visibility} onChange={setVisibility} extra={ro} />
+          <VisibilityToggle id={composerId} value={visibility} onChange={setVisibility} extra={mro} />
           <span className={`ca-scope is-${blocker && draft.trim() ? "blocked" : visibility}`} role={blocker && draft.trim() ? "status" : undefined}>
             {blocker && draft.trim() ? blocker : scopeOf(visibility)}
           </span>
