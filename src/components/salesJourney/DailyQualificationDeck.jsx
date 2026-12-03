@@ -256,9 +256,9 @@ export default function DailyQualificationDeck({ items, onSave, onClose, dark = 
                     )}
                     {attended && form.closable && (
                       <Reveal key="why">
-                        <label className="sj-callback-note" style={{ marginTop: 14 }}>
-                          <span>Pourquoi ?</span>
-                          <textarea rows={3} maxLength={1000} disabled={busy} value={form.why || ''}
+                        <h3>Pourquoi ?</h3>
+                        <label className="sj-callback-note">
+                          <textarea rows={3} maxLength={1000} disabled={busy} value={form.why || ''} aria-label="Pourquoi le client était closable ou non"
                             onChange={(e) => { const why = e.target.value; setForm((f) => ({ ...f, why })); setError(''); }}
                             placeholder="Budget, décideur, besoin, timing…" />
                         </label>
