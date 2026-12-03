@@ -1015,11 +1015,17 @@ function ChecklistMenu({ label, title, icon, items, selected, onToggle, onClear,
   const [pos, setPos] = useState(null);
   const [find, setFind] = useState("");
   const btnRef = useRef(null);
+  const menuRef = useRef(null);
   const fold = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const shown = searchable && find.trim() ? items.filter((it) => fold(it.label).includes(fold(find.trim()))) : items;
   useEffect(() => {
     if (!open) return undefined;
-    const close = () => setOpen(false);
+    // Comme FilterMenu : la page qui défile ferme le menu, pas sa propre liste (Secteur, Département :
+    // plus longs que leur hauteur max, ils se fermaient dès qu'on essayait de les faire défiler, dev 03/12/2026).
+    const close = (e) => {
+      if (e && e.target instanceof Node && menuRef.current && menuRef.current.contains(e.target)) return;
+      setOpen(false);
+    };
     window.addEventListener("scroll", close, true);
     window.addEventListener("resize", close);
     return () => { window.removeEventListener("scroll", close, true); window.removeEventListener("resize", close); };
@@ -1049,7 +1055,7 @@ function ChecklistMenu({ label, title, icon, items, selected, onToggle, onClear,
       {open && pos && createPortal(
         <>
           <div onClick={() => setOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 10050 }} />
-          <div style={{ position: "fixed", ...(pos.up ? { bottom: window.innerHeight - pos.top } : { top: pos.top }), left: pos.left, zIndex: 10051, background: CARD, border: `1px solid ${BORDER}`, borderRadius: 14, boxShadow: "0 14px 34px rgba(28,27,25,.10), 0 2px 6px rgba(28,27,25,.04)", padding: 5, minWidth: searchable ? 280 : 236, fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif", animation: "obMenuIn 0.15s cubic-bezier(0.16,1,0.3,1) both", transformOrigin: pos.up ? "bottom left" : "top left" }}>
+          <div ref={menuRef} style={{ position: "fixed", ...(pos.up ? { bottom: window.innerHeight - pos.top } : { top: pos.top }), left: pos.left, zIndex: 10051, background: CARD, border: `1px solid ${BORDER}`, borderRadius: 14, boxShadow: "0 14px 34px rgba(28,27,25,.10), 0 2px 6px rgba(28,27,25,.04)", padding: 5, minWidth: searchable ? 280 : 236, fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif", animation: "obMenuIn 0.15s cubic-bezier(0.16,1,0.3,1) both", transformOrigin: pos.up ? "bottom left" : "top left" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "6px 8px 8px" }}>
               <span style={{ fontSize: 11, fontWeight: 500, color: MUTED, textTransform: "uppercase", letterSpacing: "0.04em" }}>{title}</span>
               {active && <button type="button" onClick={onClear} style={{ border: "none", background: "transparent", color: "#55514b", fontSize: 11.5, fontWeight: 500, cursor: "pointer", fontFamily: "inherit", padding: 0 }}>Tout effacer</button>}
