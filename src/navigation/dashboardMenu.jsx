@@ -17,7 +17,7 @@ export const SIDEBAR_TABS = [
   { key: 'my_tracking_sheet', label: 'Ma Tracking Sheet', icon: (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/></svg>
   )},
-  { section: 'HUMAN' },
+  { section: 'HUMAN', heading: 'Ressources humaines', icon: (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8"/><path d="M18 14.3c2.1.6 3.5 2.6 3.5 5.7"/></svg>) },
   { key: 'conges', label: 'Absence', icon: (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
   )},
@@ -27,19 +27,16 @@ export const SIDEBAR_TABS = [
   { key: 'work_hours', label: 'Heures de travail', icon: (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
   )},
-  { section: 'ACQUISITION' },
-  // Gestion des ads (dev 03/12/2026) : ventes et rentabilité des ads, budgets, Meta Ads. La seule icône en couleur du menu
-  // (« un meilleur SVG qui grab the attention ») : une pastille dégradée, le mégaphone d'une pub et la flèche de ce qu'elle rapporte.
+  { section: 'ACQUISITION', heading: 'Acquisition', icon: (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 4h18l-7 8.5V19l-4 2v-8.5z"/></svg>) },
+  // Gestion des ads (dev 03/12/2026) : ventes et rentabilité des ads, budgets, Meta Ads. La seule icône en couleur du menu,
+  // choisie par le dev parmi quatre (« cible touchée ») : une cible et la flèche qui la touche, ce que fait une pub.
   { key: 'ads_management', label: 'Gestion des ads', icon: (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <defs>
-        <linearGradient id="ads-mgmt-icon" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#ff8a3d" /><stop offset="1" stopColor="#e5326b" />
-        </linearGradient>
-      </defs>
-      <rect x="1" y="1" width="22" height="22" rx="6.5" fill="url(#ads-mgmt-icon)" />
-      <path d="M5.2 10.4v3.2h1.9l4.4 2.9V7.5L7.1 10.4H5.2z" fill="#fff" />
-      <path d="M14.2 15.6l4.3-4.3M15.6 11.3h2.9v2.9" stroke="#fff" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="11" cy="13" r="9.5" fill="#FF5A36" />
+      <circle cx="11" cy="13" r="6.2" fill="#fff" />
+      <circle cx="11" cy="13" r="3.2" fill="#FF5A36" />
+      <path d="M11 13 20.5 3.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <path d="M17.2 3.2h3.6v3.6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )},
   // Dashboard Leads (dev 18/11/2026) : les leads reçus par canal, jour par jour, le travail des setters, Meta.
@@ -107,7 +104,7 @@ export const SIDEBAR_TABS = [
   { key: 'bot_ia', label: 'Sub Tickets', icon: (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01"/><path d="M10 8h.01"/><path d="M14 8h.01"/><path d="M18 8h.01"/><path d="M8 12h.01"/><path d="M12 12h.01"/><path d="M16 12h.01"/><path d="M7 16h10"/></svg>
   )},
-  { section: 'FINANCE' },
+  { section: 'FINANCE', heading: 'Finance', icon: (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/><path d="M6.5 15h4"/></svg>) },
   // « Suivi des paiements » : l'ancien onglet « Finance », à côté de « Analyse financière » (demande du 26/10/2026).
   { key: 'dispatch', label: 'Suivi des paiements', icon: (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
@@ -116,7 +113,7 @@ export const SIDEBAR_TABS = [
   { key: 'financial_analysis', label: 'Analyse financière', icon: (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="6" y="3" width="12" height="6" rx="1"/><path d="M12 9v4"/><rect x="3" y="13" width="18" height="8" rx="2"/><path d="M7 17h.01"/><path d="M12 17h.01"/><path d="M17 17h.01"/></svg>
   )},
-  { section: 'PRODUIT' },
+  { section: 'PRODUIT', heading: 'Produit', icon: (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 2.5 21 7v10l-9 4.5L3 17V7z"/><path d="M3 7l9 4.5L21 7"/><path d="M12 11.5v10"/></svg>) },
   { key: 'optilex_board', label: "Board Owner/Opti'Lex", icon: (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></svg>
   )},
@@ -126,18 +123,20 @@ export const SIDEBAR_TABS = [
 ];
 
 // ── Mapping SIDEBAR_TABS → sections (format Notion-style Sidebar) ─────────
-// SIDEBAR_TABS est un flat array avec separators `{ section: 'NAME' }`. Le
+// SIDEBAR_TABS est un flat array avec separators `{ section: 'NAME', heading, icon }`. Le
 // composant Sidebar attend `[{ key, label, items: [{ id, label, icon }] }]`.
 // Les items avant le premier separator sont regroupés dans une section
 // "Récentes" (équivalent du pattern TSF). Chaque `{ section }` ouvre une
 // nouvelle section dont le label devient le suivant.
+// `heading` et `icon` (03/12/2026, « une vraie séparation des sections ») : le titre lisible et l'icône de la catégorie,
+// sans couleur ; `label` reste la clé historique (layout enregistré, rôles).
 export const SIDEBAR_SECTIONS = (() => {
   const sections = [];
   let current = { key: 'recent', label: 'Récentes', items: [] };
   SIDEBAR_TABS.forEach((entry) => {
     if (entry.section) {
       if (current.items.length) sections.push(current);
-      current = { key: entry.section.toLowerCase(), label: entry.section, items: [] };
+      current = { key: entry.section.toLowerCase(), label: entry.section, heading: entry.heading, icon: entry.icon, items: [] };
     } else {
       current.items.push({ id: entry.key, label: entry.label, icon: entry.icon });
     }
@@ -164,12 +163,15 @@ export const hasDashboardMenu = (role) => role === "admin" || DASHBOARD_HOMES.ha
 
 // « Autres pages » (audit du 22/11/2026) : les pages de « Mes pages » qu'aucun onglet du tableau de bord n'ouvre (End of Day,
 // Power Dialer, Dashboard RH…). Repliée par défaut pour garder le menu court ; la même sur toutes les pages.
+const OTHER_PAGES_ICON = (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>
+);
 export function otherPagesSection(role, pages, sections) {
   if (!hasDashboardMenu(role)) return null;
   const tabs = new Set(sections.flatMap((s) => (s.items || []).map((i) => i.id)));
   const items = pages.filter((p) => !(p.tab && tabs.has(p.tab)) && !Object.values(DASHBOARD_TAB_ROUTES).includes(p.path))
     .map((p) => ({ id: p.id, label: p.label, icon: p.icon, path: p.path }));
-  return items.length ? { key: "autres-pages", label: "Autres pages", collapsed: true, items } : null;
+  return items.length ? { key: "autres-pages", label: "Autres pages", heading: "Autres pages", icon: OTHER_PAGES_ICON, collapsed: true, items } : null;
 }
 
 // Le menu du tableau de bord tel que le rôle le voit, mêmes règles que les vues /ceo/*.

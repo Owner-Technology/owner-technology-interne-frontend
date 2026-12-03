@@ -223,3 +223,15 @@
   .ceo-side.is-owner, .ceo-side.is-owner .ceo-side-item, .ceo-side.is-owner .ceo-side-item svg, .ceo-side.is-owner .ceo-icon-btn { transition: none; transform: none !important; }
   .ceo-side .sb-brand-mark { transition: none; transform: none !important; }
 }
+
+/* Catégories du menu (03/12/2026) : un filet entre les blocs, l'icône et le nom de la catégorie au-dessus de ses onglets.
+   Sans couleur : la hiérarchie vient du poids, de la taille et de l'espace. */
+.sb-sec.is-headed { margin-top: 6px; padding-top: 10px !important; border-top: 1px solid var(--sb-border); }
+.sb-sec-head { width: 100%; display: flex; align-items: center; gap: 8px; padding: 5px 6px; border: 0; border-radius: 6px;
+  background: transparent; font: inherit; font-size: 13px; font-weight: 600; letter-spacing: -.005em; color: var(--sb-text); text-align: left; }
+.sb-sec-head:hover { background: var(--sb-hover); }
+.sb-sec-head:focus-visible { outline: 2px solid var(--sb-accent); outline-offset: 1px; }
+.sb-sec-head-ic { display: inline-flex; width: 20px; justify-content: center; flex-shrink: 0; color: var(--sb-text); }
+.sb-sec-head-txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-sec-head-chev { flex-shrink: 0; color: var(--sb-muted); opacity: 0; transition: transform .15s ease, opacity .12s; }
+.sb-sec-head:hover .sb-sec-head-chev, .sb-sec-head:focus-visible .sb-sec-head-chev, .sb-sec-head[aria-expanded="false"] .sb-sec-head-chev { opacity: 1; }
