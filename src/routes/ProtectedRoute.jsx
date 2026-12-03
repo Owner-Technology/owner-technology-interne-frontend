@@ -75,7 +75,10 @@ export default function ProtectedRoute({ children, allowedRoles = null, allowedP
     return <Navigate to="/login" replace state={{ from: `${pathname}${search}` }} />;
   }
 
-  if (!roleAllowed(user, allowedRoles) && !permissionAllowed(allowedPermission)) {
+  // Page qu'une permission peut ouvrir : pas de refus avant la vérification de session. Les permissions stockées datent de
+  // la connexion ; /auth/me sert celles du moment (un accès accordé depuis s'ouvre dès le premier clic sur un lien).
+  const waitsForPermissions = status === 'checking' && !!(allowedPermission || refusedTo);
+  if (!roleAllowed(user, allowedRoles) && !permissionAllowed(allowedPermission) && !waitsForPermissions) {
     // `refusedTo(user)` : une autre adresse de la même page pour ce compte (ex. un ancien lien du board du cabinet).
     const elsewhere = refusedTo ? refusedTo(user) : null;
     if (elsewhere) return <Navigate to={`${elsewhere}${search}`} replace />;
