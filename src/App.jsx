@@ -77,7 +77,7 @@ const OnboardingTest = lazy(() => import("./pages/OnboardingTest.jsx"));
 import ProtectedRoute from "./routes/ProtectedRoute.jsx";
 import { READ_ONLY_DIRECTION_ROLES } from "./utils/readOnlyRoles.js";
 import { BOARD_READ_PERMISSION, CEO_BOARD_ROLES, opensCeoBoard } from "./utils/boardAccess.js";
-import { ADS_MANAGEMENT_ROLES, WEBINAR_LEADS_ROLES } from "./utils/sidebarPermissions.js";
+import { ADS_MANAGEMENT_PERMISSION, ADS_MANAGEMENT_ROLES, WEBINAR_LEADS_ROLES } from "./utils/sidebarPermissions.js";
 import MouseDot from "./components/MouseDot.jsx";
 import CancelReasonPrompt from "./components/CancelReasonPrompt.jsx";
 
@@ -332,7 +332,7 @@ function App() {
         <Route
           path="/ceo/gestion-ads"
           element={
-            <ProtectedRoute allowedRoles={ADS_MANAGEMENT_ROLES}>
+            <ProtectedRoute allowedRoles={ADS_MANAGEMENT_ROLES} allowedPermission={ADS_MANAGEMENT_PERMISSION}>
               <CeoAdsManagementView />
             </ProtectedRoute>
           }

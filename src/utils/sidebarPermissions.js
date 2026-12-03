@@ -58,6 +58,23 @@ const ROLE_ITEMS = {
 export const WEBINAR_LEADS_ROLES = ["admin", "head_of_sales_manager"];
 // Page « Gestion des ads » (03/12/2026) : les rôles des comptes qui la lisent ; le back garde le compte exact.
 export const ADS_MANAGEMENT_ROLES = ["admin", "ceo", "head_of_acquisition", "head_of_sales_manager", "finance_director"];
+// Accès nominatif en lecture à cette page (dev 03/12/2026) : le serveur sert la permission `ads_management` à la connexion et
+// à chaque vérification de session (/auth/me) aux seuls comptes de sa liste. Aucun nom ici : ce dépôt est public. Le serveur
+// reste la garde qui fait foi sur chaque appel de la page, plafonds et pubs coupées compris.
+export const ADS_MANAGEMENT_PERMISSION = "ads_management";
+
+function storedPermissions() {
+  try { return JSON.parse(globalThis.localStorage?.getItem("permissions") || "{}") || {}; } catch { return {}; }
+}
+
+export function hasAdsManagementGrant(permissions = storedPermissions()) {
+  return permissions?.[ADS_MANAGEMENT_PERMISSION] === true;
+}
+
+// La page « Gestion des ads » s'ouvre à ce compte : rôle de la page ou accès nominatif.
+export function opensAdsManagement(role, permissions = storedPermissions()) {
+  return ADS_MANAGEMENT_ROLES.includes(role) || hasAdsManagementGrant(permissions);
+}
 
 const ITEM_ROLE_GATE = {
   webinar_leads: new Set(WEBINAR_LEADS_ROLES),
@@ -119,7 +136,8 @@ export function setNavScope(scope) {
  * Retourne la liste des sections autorisées pour ce rôle (ou le navScope
  * actif s'il est posé). Si aucune restriction, on retourne la liste complète
  * (admin et ceo voient tout ; la direction financière et les RH, tout sauf les onglets réservés).
- * `permissions` : celles du compte connecté (stockées à la connexion par défaut) ; seul l'accès nominatif au board y est lu.
+ * `permissions` : celles du compte connecté (stockées à la connexion par défaut) ; seuls les accès nominatifs (board en
+ * lecture, Gestion des ads) y sont lus.
  */
 export function getVisibleSections(allSections, role, permissions) {
   let effective = role;
@@ -133,7 +151,10 @@ export function getVisibleSections(allSections, role, permissions) {
   // Gate par-item (global) : retire les onglets réservés à certains rôles.
   allSections = allSections.map((s) => (
     s.items
-      ? { ...s, items: s.items.filter((it) => { const g = ITEM_ROLE_GATE[it.id]; return !g || g.has(effective); }) }
+      ? { ...s, items: s.items.filter((it) => {
+        const g = ITEM_ROLE_GATE[it.id];
+        return !g || g.has(effective) || (it.id === "ads_management" && hasAdsManagementGrant(permissions));
+      }) }
       : s
   ));
   const allowed = ROLE_SECTIONS[effective];
