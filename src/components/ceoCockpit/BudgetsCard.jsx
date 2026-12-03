@@ -2,7 +2,7 @@
 // découle, et le plafond peut se répartir entre les campagnes lues chez la régie. Rien n'est coupé : la carte montre
 // ce qui est dépensé contre ce qui est prévu, par jour, sur la période et par campagne. Le serveur compte
 // (/api/v1/lead-statistics/cockpit/budgets), la carte montre.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion as Motion } from 'framer-motion';
 import { ChevronDown, ChevronLeft, ChevronRight, Pencil, TrendingUp, Wallet } from 'lucide-react';
 import apiClient from '../../services/apiClient';
@@ -12,6 +12,7 @@ import { count, plural } from '../../pages/TrackingSheetFinance/statistics/model
 import { parisToday } from '../../utils/parisDates.js';
 import { Box } from './parts.jsx';
 import { cpl, dayShort, dayTitle, eur2, euros, monthName, monthRange, shiftDay, shiftMonth } from './figures.js';
+import { placePins } from './pinLayout.js';
 import { PLATFORM_NAME, PlatformMark } from './AdsMark.jsx';
 
 const num = (v) => (v == null ? null : Number(v));
@@ -36,12 +37,33 @@ function Pill({ spend, limit, open, none = 'Pas de plafond' }) {
 }
 
 // Le jour : un grand chiffre, puis la dépense en traits, une couleur par campagne, et le repère de la limite du jour.
-// Ce qui dépasse se lit comme une zone rouge derrière les traits. Une étiquette proche du bord droit s'écrit vers la
-// gauche ; deux étiquettes trop proches se mettent sur deux étages.
-const PIN_FLIP = 0.62;   // au-delà, l'étiquette s'aligne à droite de son trait
-const PIN_NEAR = 0.36;   // deux étiquettes plus proches que ça (part de la barre) : la seconde monte d'un étage
+// Ce qui dépasse se lit comme une zone rouge derrière les traits. Les étiquettes se placent d'après leur largeur
+// mesurée à l'écran (pinLayout) : aucune n'en chevauche une autre, aucun trait n'en traverse une.
 const PIN_MAX = 3;       // campagnes étiquetées ; les suivantes se regroupent
 const TICKS = 72;
+
+function usePinLayout(segs, scale) {
+  const box = useRef(null);
+  const [layout, setLayout] = useState({ sig: '', pins: [] });
+  const sig = `${scale}|${segs.map((s) => `${s.key}:${s.from}:${s.to}:${s.b ?? ''}`).join('|')}`;
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return undefined;
+    const place = () => {
+      const width = el.clientWidth;
+      if (!width) return;
+      const pins = placePins(segs.map((s, i) => ({
+        from: (s.from / scale) * width, to: (s.to / scale) * width, w: el.children[i]?.offsetWidth || 0, last: segs.length > 1 && i === segs.length - 1,
+      })), width).map((x) => ({ ...x, x: x.x / width }));
+      setLayout((old) => (old.sig === sig && JSON.stringify(old.pins) === JSON.stringify(pins) ? old : { sig, pins }));
+    };
+    place();
+    const watch = new ResizeObserver(place);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { box, pins: layout.sig === sig ? layout.pins : null };
+}
 
 function DayHero({ entry, hues, isToday, syncedAt }) {
   const spend = num(entry.spend_eur) || 0, limit = num(entry.daily_limit_eur), cplMax = num(entry.cpl_max_eur);
@@ -61,17 +83,9 @@ function DayHero({ entry, hues, isToday, syncedAt }) {
     const pos = ((i + 0.5) / TICKS) * scale;
     return segs.find((s) => pos >= s.from && pos < s.to)?.hue;
   });
-  // Chaque étiquette part du début de sa campagne ; la dernière se pose au bout de la sienne, écrite vers la gauche.
-  let lastLow = -1;
-  const pins = segs.map((s, i) => {
-    const last = segs.length > 1 && i === segs.length - 1;
-    const x = (last ? s.to : s.from) / scale;
-    const end = last || x > PIN_FLIP;
-    const reach = end ? x - PIN_NEAR : x;
-    const high = reach < lastLow;
-    if (!high) lastLow = end ? x : x + PIN_NEAR;
-    return { ...s, x, end, high };
-  });
+  const { box, pins: placed } = usePinLayout(segs, scale);
+  const pins = segs.map((s, i) => ({ ...s, ...(placed?.[i] || { x: s.from / scale, end: false, level: 0 }) }));
+  const levels = Math.max(0, ...pins.map((x) => x.level));
   const over = limit != null && spend > limit;
   return (
     <div className="cp-bud-hero">
@@ -89,12 +103,12 @@ function DayHero({ entry, hues, isToday, syncedAt }) {
         <span className="cp-bud-hero-sub fst-num">sur <b>{euros(limit)}</b> · limite du jour · {Math.round((spend / limit) * 100)} %</span>
       )}
       <div className="cp-bud-snap" aria-hidden="true">
-        <div className={`cp-bud-snap-pins${pins.some((x) => x.high) ? ' has-high' : ''}`}>
+        <div className="cp-bud-snap-pins" ref={box} style={{ '--levels': levels, visibility: placed ? 'visible' : 'hidden' }}>
           {pins.map((s) => (
-            <span key={s.key} className={`cp-bud-pin${s.end ? ' is-end' : ''}${s.high ? ' is-high' : ''}`}
-              style={{ left: `${s.x * 100}%`, '--hue': s.hue }}>
+            <span key={s.key} className={`cp-bud-pin${s.end ? ' is-end' : ''}`}
+              style={{ left: `${s.x * 100}%`, '--hue': s.hue, '--level': s.level }}>
               <b className="fst-num">{eur2(s.v)}</b>
-              <small>{s.label}{s.b != null && <em className={s.v > s.b ? 'is-over' : ''}> · sur {euros(s.b)}</em>}</small>
+              <small>{s.label}{s.b != null && <em className={s.v > s.b ? 'is-over' : ''}> · limite {euros(s.b)}</em>}</small>
             </span>
           ))}
         </div>
@@ -142,32 +156,29 @@ function PeriodGauge({ p, campaigns, hues }) {
 }
 
 const CAMPS_SHOWN = 5;
+const PERIOD_END = { week: 'Fin de semaine prévue', month: 'Fin de mois prévue' };
 
-function CampaignRow({ c, hue, withPeriod, isToday }) {
-  const day = num(c.spend_eur) || 0, total = num(c.period_spend_eur) || 0, cap = num(c.cap_eur), limit = num(c.daily_limit_eur);
-  const main = withPeriod ? total : day;
-  const over = c.over_period || c.over_day;
+// Une campagne : dépensé, leads et coût par lead sur la période (sur le jour quand aucun plafond ne vaut), alignés en
+// colonnes. Un coût par lead au-dessus du maximum, ou une dépense sans aucun lead, ressort en rouge. Si la campagne a
+// sa part du plafond, une ligne dit où elle en est.
+function CampaignRow({ c, hue, withPeriod, cplMax }) {
+  const spend = num(withPeriod ? c.period_spend_eur : c.spend_eur) || 0, leads = withPeriod ? c.period_leads : c.leads;
+  const cap = num(c.cap_eur);
+  const dear = cplMax != null && (leads ? spend / leads > cplMax : spend > cplMax * 2);
   return (
-    <li className={`cp-cap-camp${over ? ' is-over' : ''}`} style={{ '--hue': hue }}>
-      <span className="cp-cap-camp-name"><i />
-        <span>{c.name}</span>
-        {c.active === false && <em>en pause</em>}
-      </span>
-      <span className="cp-cap-camp-num fst-num">
-        <b>{eur2(main)}</b>{cap != null && <span className={c.over_period ? 'is-over' : ''}> sur {euros(cap)}</span>}
-      </span>
+    <li className="cp-cap-camp" style={{ '--hue': hue }}>
+      <span className="cp-cap-camp-name"><i /><span>{c.name}</span>{c.active === false && <em>en pause</em>}</span>
+      <b className="fst-num">{eur2(spend)}</b>
+      <span className="fst-num">{count(leads || 0)}</span>
+      <span className={`fst-num${dear ? ' is-over' : ''}`}>{leads ? eur2(spend / leads) : spend > 0 ? 'aucun lead' : '–'}</span>
       {cap != null && (
-        <span className="cp-cap-camp-gauge" aria-hidden="true">
-          <Motion.i initial={false} animate={{ width: `${Math.min(total / cap, 1) * 100}%` }} transition={{ duration: 0.6, ease: EASE }} />
+        <span className={`cp-cap-share fst-num${c.over_period ? ' is-over' : ''}`}>
+          <span className="cp-cap-camp-gauge" aria-hidden="true">
+            <Motion.i initial={false} animate={{ width: `${Math.min(spend / cap, 1) * 100}%` }} transition={{ duration: 0.6, ease: EASE }} />
+          </span>
+          {c.over_period ? `${signed(spend - cap)} au-dessus de sa part de ${euros(cap)}` : `${Math.round((spend / cap) * 100)} % de sa part de ${euros(cap)}`}
         </span>
       )}
-      <span className="cp-cap-camp-facts fst-num">
-        {withPeriod && (day > 0 || limit != null) && (
-          <span className={c.over_day ? 'is-over' : ''}>{isToday ? "Aujourd'hui" : 'Ce jour-là'} {eur2(day)}{limit != null && ` sur ${euros(limit)}`}</span>
-        )}
-        <span>{plural(withPeriod ? c.period_leads : c.leads, 'lead')}</span>
-        {(withPeriod ? c.period_leads : c.leads) > 0 && <span>{eur2(main / (withPeriod ? c.period_leads : c.leads))} / lead</span>}
-      </span>
     </li>
   );
 }
@@ -178,6 +189,7 @@ function CapPanel({ entry, platform, hues, isToday, onEdit }) {
   const rows = entry.campaigns;
   const shown = all ? rows : rows.slice(0, CAMPS_SHOWN);
   const running = p ? p.days_left > 0 || isToday : isToday;
+  const late = p && num(p.forecast_over_eur) > 0;
   return (
     <div className="cp-cap">
       <header className="cp-cap-head">
@@ -190,21 +202,37 @@ function CapPanel({ entry, platform, hues, isToday, onEdit }) {
           ? <button type="button" className="cp-bud-pen" onClick={onEdit} aria-label="Modifier le plafond"><Pencil size={14} /></button>
           : <button type="button" className="cp-bud-save" onClick={onEdit}>Poser un plafond</button>)}
       </header>
-      {p ? (
+      {p && (
         <>
           <div className="cp-cap-num fst-num">
             <b><Num value={num(p.spend_eur)} format={eur2} duration={700} /></b>
             <span>sur {euros(num(p.cap_eur))}</span>
-            <Pill spend={num(p.spend_eur)} limit={num(p.cap_eur)} open={running} />
+            {late && !p.over
+              ? <span className="cp-bud-pill is-over"><TrendingUp size={13} strokeWidth={2.2} />Dépassement prévu : {signed(num(p.forecast_over_eur))}</span>
+              : <Pill spend={num(p.spend_eur)} limit={num(p.cap_eur)} open={running} />}
           </div>
           <PeriodGauge p={p} campaigns={rows} hues={hues} />
+          {(p.pace_eur != null || p.keep_eur != null) && (
+            <dl className="cp-bud-rows cp-cap-outlook fst-num">
+              {p.pace_eur != null && <div><dt>Rythme</dt><dd>{euros(num(p.pace_eur))}<small> par jour</small></dd></div>}
+              {p.keep_eur != null && <div><dt>Pour tenir le plafond</dt><dd>{euros(num(p.keep_eur))}<small> par jour</small></dd></div>}
+              {p.forecast_eur != null && (
+                <div>
+                  <dt>{PERIOD_END[p.kind]}</dt>
+                  <dd className={late ? 'is-over' : ''}>{euros(num(p.forecast_eur))}</dd>
+                </div>
+              )}
+            </dl>
+          )}
         </>
-      ) : null}
+      )}
       <ul className="cp-cap-camps">
-        {shown.map((c) => <CampaignRow key={c.key} c={c} hue={hues.get(c.key)?.hue || OTHER_HUE} withPeriod={!!p} isToday={isToday} />)}
-        {p && num(p.split_eur) > 0 && (
-          <li className="cp-cap-free fst-num"><span>Non réparti</span><b>{euros(num(p.free_eur))}</b></li>
-        )}
+        <li className="cp-cap-camp is-head"><span>Campagne</span><span>Dépensé</span><span>Leads</span>
+          <span>Coût par lead{entry.cpl_max_eur != null && <small className="fst-num">max {euros(num(entry.cpl_max_eur))}</small>}</span>
+        </li>
+        {shown.map((c) => (
+          <CampaignRow key={c.key} c={c} hue={hues.get(c.key)?.hue || OTHER_HUE} withPeriod={!!p} cplMax={num(entry.cpl_max_eur)} />
+        ))}
       </ul>
       {rows.length > CAMPS_SHOWN && (
         <button type="button" className="cp-cap-more" onClick={() => setAll((v) => !v)}>
@@ -342,7 +370,7 @@ function MonthRibbon({ history, hues, month, day, today, onPick, onMonth, canNex
           <span><i className="is-over" />au-dessus</span>
         </span>
       </div>
-      <div className="cp-bud-cal" style={{ gridTemplateColumns: `repeat(${last}, minmax(0, 1fr))` }} onMouseLeave={() => setHover(null)}>
+      <div className="cp-bud-cal" style={{ '--days': last }} onMouseLeave={() => setHover(null)}>
         {days.map((d, i) => {
           const h = byDay.get(d);
           const spend = num(h?.spend_eur) || 0, limit = num(h?.daily_limit_eur);
