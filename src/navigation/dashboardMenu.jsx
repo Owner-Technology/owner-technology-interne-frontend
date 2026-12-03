@@ -28,9 +28,19 @@ export const SIDEBAR_TABS = [
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
   )},
   { section: 'ACQUISITION' },
-  // Gestion des ads (dev 03/12/2026) : ventes et rentabilité des ads, budgets, Meta Ads. Une pub, puis ce qu'elle rapporte.
+  // Gestion des ads (dev 03/12/2026) : ventes et rentabilité des ads, budgets, Meta Ads. La seule icône en couleur du menu
+  // (« un meilleur SVG qui grab the attention ») : une pastille dégradée, le mégaphone d'une pub et la flèche de ce qu'elle rapporte.
   { key: 'ads_management', label: 'Gestion des ads', icon: (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2.5 10.2v3.6h2.6l5.4 3.4V6.8L5.1 10.2H2.5z"/><path d="M14.5 17.5v-3"/><path d="M18 17.5v-6.5"/><path d="M21.5 17.5V7"/></svg>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="ads-mgmt-icon" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#ff8a3d" /><stop offset="1" stopColor="#e5326b" />
+        </linearGradient>
+      </defs>
+      <rect x="1" y="1" width="22" height="22" rx="6.5" fill="url(#ads-mgmt-icon)" />
+      <path d="M5.2 10.4v3.2h1.9l4.4 2.9V7.5L7.1 10.4H5.2z" fill="#fff" />
+      <path d="M14.2 15.6l4.3-4.3M15.6 11.3h2.9v2.9" stroke="#fff" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   )},
   // Dashboard Leads (dev 18/11/2026) : les leads reçus par canal, jour par jour, le travail des setters, Meta.
   { key: 'leads_dashboard', label: 'Leads', icon: (
