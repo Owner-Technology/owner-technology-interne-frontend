@@ -696,3 +696,5 @@
 }
 /* Colonne couper / relancer du détail */
 .cp-spend-ad { grid-template-columns: 34px minmax(0, 1fr) 62px 62px 76px 84px; }
+
+.cp-month-sync { margin: 0 4px; white-space: nowrap; }

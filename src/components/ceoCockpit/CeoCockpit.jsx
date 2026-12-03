@@ -55,9 +55,21 @@ function monthRange(m, today) {
 
 // Chiffres par mois, gardés pour la session : revenir sur un mois déjà vu est immédiat, et l'écran ne montre jamais les
 // chiffres d'un autre mois que celui choisi (un échec n'affiche pas l'ancien mois sous le nouveau titre).
+// Dev 03/12/2026 (« faut que la page se charge plus vite ») : les derniers chiffres vus sur ce poste s'affichent dès
+// l'ouverture, marqués « Mise à jour », le temps que la lecture arrive ; quand le serveur sert le mois en cours en
+// préparant une version plus fraîche (`refreshing`), la page la relit 30 s plus tard.
 const COCKPIT_CACHE = new Map();
-function fetchCockpit(range) {
+const COCKPIT_STORE = 'ceo-cockpit:v1:';
+const COCKPIT_RELOAD_MS = 30000;
+const readKept = (key) => {
+  try { const v = window.localStorage.getItem(COCKPIT_STORE + key); return v ? JSON.parse(v) : null; } catch { return null; }
+};
+const keep = (key, data) => {
+  try { window.localStorage.setItem(COCKPIT_STORE + key, JSON.stringify(data)); } catch { /* stockage plein ou bloqué */ }
+};
+function fetchCockpit(range, again = false) {
   const key = `${range.from}|${range.to}`;
+  if (again) COCKPIT_CACHE.delete(key);
   if (!COCKPIT_CACHE.has(key)) {
     const url = `/api/v1/lead-statistics/cockpit?date_from=${range.from}&date_to=${range.to}`;
     const p = apiClient.get(url).catch(() => apiClient.get(url)) // un second essai avant d'afficher une erreur
@@ -68,17 +80,32 @@ function fetchCockpit(range) {
 }
 
 function useCockpit(range) {
-  const [state, setState] = useState({ key: '', data: null, error: '' });
+  const [state, setState] = useState({ key: '', data: null, error: '', updating: false });
   const key = `${range.from}|${range.to}`;
   useEffect(() => {
     let alive = true;
-    fetchCockpit(range)
-      .then((data) => { if (alive) setState({ key, data, error: '' }); })
-      .catch((e) => { if (alive) setState({ key, data: null, error: e?.data?.detail || 'Chiffres indisponibles.' }); });
-    return () => { alive = false; };
+    let timer = null;
+    let tries = 0;
+    const kept = COCKPIT_CACHE.has(key) ? null : readKept(key);
+    if (kept) setState({ key, data: kept, error: '', updating: true });
+    const load = (again) => fetchCockpit(range, again)
+      .then((data) => {
+        if (!alive) return;
+        keep(key, data);
+        const later = !!data?.refreshing && tries < 4;
+        setState({ key, data, error: '', updating: later });
+        if (later) { tries += 1; timer = setTimeout(() => load(true), COCKPIT_RELOAD_MS); }
+      })
+      .catch((e) => {
+        if (!alive) return;
+        setState((s) => (s.key === key && s.data ? { ...s, updating: false }
+          : { key, data: null, error: e?.data?.detail || 'Chiffres indisponibles.', updating: false }));
+      });
+    load(false);
+    return () => { alive = false; clearTimeout(timer); };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   const current = state.key === key;
-  return { data: current ? state.data : null, loading: !current, error: current ? state.error : '' };
+  return { data: current ? state.data : null, loading: !current, error: current ? state.error : '', updating: current && state.updating };
 }
 
 // Étiquette « ticket » d'un canal : le bloc du picto et le bloc du nom, de la même couleur, séparés par une encoche.
@@ -1080,7 +1107,7 @@ export default function CeoCockpit() {
   const today = parisToday();
   const [month, setMonth] = useState(today.slice(0, 7));
   const range = useMemo(() => monthRange(month, today), [month, today]);
-  const { data: d, loading, error } = useCockpit(range);
+  const { data: d, loading, error, updating } = useCockpit(range);
   // Leads du mois choisi, signés jusqu'à aujourd'hui : la rentabilité Meta par cohorte (même lecture pour le mois en cours).
   const cohortRange = useMemo(() => ({ from: range.from, to: today }), [range.from, today]);
   const { data: cohort } = useCockpit(cohortRange);
@@ -1095,6 +1122,12 @@ export default function CeoCockpit() {
         <div className="cp-month-pick">
           <button type="button" className="cp-round" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Mois précédent"><ChevronLeft size={16} /></button>
           <span className="cp-month-now">{monthLabel(month)}{isCurrent ? ' · en cours' : ''}</span>
+          <AnimatePresence>
+            {updating && (
+              <Motion.span key="sync" className="cp-bud-live cp-month-sync" initial={{ opacity: 0, x: -4 }} animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0 }} transition={{ duration: 0.2, ease: EASE }}><i />Mise à jour</Motion.span>
+            )}
+          </AnimatePresence>
           <button type="button" className="cp-round" disabled={isCurrent} onClick={() => setMonth(shiftMonth(month, 1))} aria-label="Mois suivant"><ChevronRight size={16} /></button>
         </div>
       )}>
