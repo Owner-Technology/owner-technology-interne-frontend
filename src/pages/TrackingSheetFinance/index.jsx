@@ -80,7 +80,8 @@ import DetailPanel from './DetailPanel.jsx';
 // `displayEtat` : l'état affiché sur le board Owner/Opti'Lex, calculé par le
 // back (`etat_affiche`) — la même valeur que le board, jamais recalculée ici.
 import { matchesLateOnboarding, matchesAnnualRenewal, isRetractedEtat } from './followupFilters.js';
-import { displayEtat, ETAT_STYLE, MeteoIcon, METEO_BANDS, meteoBandOf } from '../OptilexBoard.jsx';
+import { displayEtat, ETAT_STYLE, MeteoIcon, METEO_BANDS, meteoBandOf, secteurLabel, SectorIcon } from '../OptilexBoard.jsx';
+import { SECTOR_PREFIX, matchesSectors, sectorCounts, sectorSelection } from './sectorFilter.js';
 import {
   ALLOWED_ROLES,
   formatEUR,
@@ -830,6 +831,21 @@ export default function TrackingSheetFinance() {
     () => (optilexPhase === 'all' ? pendingRows : pendingRows.filter((r) => optilexIntegrationPhaseOf(r.board) === optilexPhase)),
     [pendingRows, optilexPhase],
   );
+  // Filtre « Secteur d'activité » (dev 03/12/2026) : secteurs du board présents dans le mois, avec leur volume.
+  const sectorFilterOptions = useMemo(() => {
+    const boards = [
+      ...pendingRows.map((r) => r.board),
+      ...rows.map((r) => ((r.client?.numero_client && boardMap) ? boardMap.get(r.client.numero_client) : null)),
+    ];
+    return sectorCounts(boards, secteurLabel).map(({ key, label, count }) => ({
+      value: `${SECTOR_PREFIX}${key}`,
+      label: `${label} (${count})`,
+      Icon: key === 'none'
+        ? CircleDashed
+        : (p) => <SectorIcon secteur={key} size={p.size} />,
+    }));
+  }, [rows, pendingRows, boardMap]);
+
   // Compteurs du sous-filtre, sur toute la vue « Attente Opti'Lex ».
   const optilexPhaseCounts = useMemo(() => {
     const counts = { all: 0, done: 0, past: 0, upcoming: 0, none: 0 };
@@ -880,8 +896,16 @@ export default function TrackingSheetFinance() {
         ? [...pendingRowsInPhase, ...rows.filter((r) => matchesView(r, viewFilter))]
         : rows.filter((r) => matchesView(r, viewFilter));
     if (tableFilters.size === 0) return viewed;
+    // Secteurs cochés : ils se cumulent entre eux et restreignent les autres filtres du menu.
+    const sectors = sectorSelection(tableFilters);
+    const othersActive = tableFilters.size > sectors.size;
     // Parser FR/ISO factorisé dans constants.js (`parseDateFR`).
     return viewed.filter((r) => {
+      if (sectors.size > 0) {
+        const board = r.pending ? r.board : ((r.client?.numero_client && boardMap) ? boardMap.get(r.client.numero_client) : null);
+        if (!matchesSectors(board, sectors)) return false;
+      }
+      if (!othersActive) return true;
       // Sans montant ni état board posé, une ligne en attente ne peut
       // satisfaire aucun filtre du menu.
       if (r.pending) return false;
@@ -1608,6 +1632,7 @@ export default function TrackingSheetFinance() {
             readOnly={readOnly}
             responsibleOptions={responsibleFilterOptions}
             meteoOptions={meteoFilterOptions}
+            sectorOptions={sectorFilterOptions}
             hiddenColsInfo={hiddenColsInfo}
             onShowAllCols={() => showAllColsRef.current?.()}
             onShowCol={(key) => showColRef.current?.(key)}
@@ -2738,7 +2763,7 @@ const FILTER_OPTIONS = [
 ];
 
 function FilterDropdown({
-  values, onToggle, etatOptions = [], responsibleOptions = [], meteoOptions = [],
+  values, onToggle, etatOptions = [], responsibleOptions = [], meteoOptions = [], sectorOptions = [],
   savedFilters = [], onCreateSavedFilter, onRemoveSavedFilter,
   readOnly = false,   // rôles en lecture seule : créer / supprimer un filtre visibles, désactivés
 }) {
@@ -2782,6 +2807,12 @@ function FilterDropdown({
     const q = search.trim().toLowerCase();
     return q ? meteoOptions.filter((o) => o.label.toLowerCase().includes(q)) : meteoOptions;
   }, [search, meteoOptions]);
+
+  // Secteur d'activité : un groupe titré, comme la météo ; tout le monde le voit.
+  const filteredSectors = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return q && !"secteur d'activité".includes(q) ? sectorOptions.filter((o) => o.label.toLowerCase().includes(q)) : sectorOptions;
+  }, [search, sectorOptions]);
 
   const filteredFinances = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -2864,7 +2895,7 @@ function FilterDropdown({
 
           {/* Liste options */}
           <div style={{ overflowY: 'auto', flex: 1, minHeight: 0 }}>
-          {filtered.length === 0 && filteredFinances.length === 0 && (
+          {filtered.length === 0 && filteredFinances.length === 0 && filteredSectors.length === 0 && filteredMeteo.length === 0 && (
             <div style={{ padding: '12px 14px', fontSize: 13, color: N.textMuted, textAlign: 'center' }}>
               Aucun filtre trouvé
             </div>
@@ -2956,6 +2987,44 @@ function FilterDropdown({
                 return (
                   <button
                     key={opt.value}
+                    onClick={() => onToggle(opt.value)}
+                    style={{
+                      display: 'flex', alignItems: 'center', gap: 12,
+                      width: '100%', padding: '10px 14px',
+                      border: 'none',
+                      background: isActive ? N.sideHover : 'transparent',
+                      borderRadius: 6, fontSize: 14, color: N.text,
+                      textAlign: 'left', cursor: 'pointer',
+                      fontWeight: isActive ? 600 : 400, fontFamily: 'inherit',
+                    }}
+                    onMouseEnter={(e) => { if (!isActive) e.currentTarget.style.background = N.sideHover; }}
+                    onMouseLeave={(e) => { if (!isActive) e.currentTarget.style.background = 'transparent'; }}
+                  >
+                    <Icon size={18} strokeWidth={1.8} style={{ flexShrink: 0, color: N.textMuted }} />
+                    <span style={{ flex: 1 }}>{opt.label}</span>
+                    {isActive && <span style={{ color: N.accent, fontSize: 14 }}>✓</span>}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {filteredSectors.length > 0 && (
+            <div role="group" aria-label="Secteur d'activité" style={{ marginTop: 4, paddingTop: 4, borderTop: `1px solid ${N.borderSoft}` }}>
+              <div style={{
+                padding: '6px 14px 2px', fontSize: 10.5, fontWeight: 500,
+                color: N.textFaint, textTransform: 'uppercase', letterSpacing: '0.04em',
+              }}>
+                Secteur d’activité
+              </div>
+              {filteredSectors.map((opt) => {
+                const isActive = values && values.has(opt.value);
+                const Icon = opt.Icon;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={!!isActive}
                     onClick={() => onToggle(opt.value)}
                     style={{
                       display: 'flex', alignItems: 'center', gap: 12,
@@ -3176,6 +3245,7 @@ function TabRow({
   savedFilters = [], onCreateSavedFilter, onRemoveSavedFilter, readOnly = false,
   responsibleOptions = [],
   meteoOptions = [],
+  sectorOptions = [],
   scope, setScope, canGlobalScope,
 }) {
   // Trois onglets, trois contenus. « Par état » et « Mes clients » ne
@@ -3313,6 +3383,7 @@ function TabRow({
           etatOptions={etatFilterOptions}
           responsibleOptions={responsibleOptions}
           meteoOptions={meteoOptions}
+          sectorOptions={sectorOptions}
           savedFilters={savedFilters}
           onCreateSavedFilter={onCreateSavedFilter}
           onRemoveSavedFilter={onRemoveSavedFilter}

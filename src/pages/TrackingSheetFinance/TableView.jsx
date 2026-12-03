@@ -58,7 +58,7 @@ import {
   EyeOff, Eye, Columns3, ChevronLeft, ChevronRight, PhoneOff,
 } from 'lucide-react';
 import {
-  ClientIcon, CycleIcon, BanknoteIcon, ReceivedIcon, DebtIcon, RecoveredPriorIcon,
+  ClientIcon, CompanyIcon, CycleIcon, BanknoteIcon, ReceivedIcon, DebtIcon, RecoveredPriorIcon,
   TrendIcon, CardIcon, CalendarIcon,
 } from './components/PropertyIcons.jsx';
 
@@ -104,7 +104,7 @@ import { departureOf, noShowInfo, noShowOf } from './boardFollow.js';
 // teinte en pastel les cellules sticky N°/société (la colonne État dédiée a
 // été retirée 2026-08-21, l'édition vit dans le DetailPanel), et la météo
 // client s'affiche à côté du nom (MeteoIcon + bandes rouge/orange/vert).
-import { displayEtat, ETAT_STYLE, MeteoIcon, METEO_BANDS, meteoBandOf } from '../OptilexBoard.jsx';
+import { displayEtat, ETAT_STYLE, MeteoIcon, METEO_BANDS, meteoBandOf, secteurLabel, SectorIcon } from '../OptilexBoard.jsx';
 import CommentPopup from './CommentPopup.jsx';
 import apiClient from '../../services/apiClient.js';
 import { isReadOnlyViewer, readOnlyProps } from '../../utils/readOnlyRoles.js';
@@ -165,6 +165,8 @@ function buildCols(scope, paymentDatesEditable = false, role = apiClient.getUser
     // heavyRight : séparateur du bloc sticky (repris de l'ex-colonne État,
     // retirée 2026-08-21 — état = pill couleur sur le N° + DetailPanel).
     societe:  { icon: ClientIcon, w: 230, group: 'identite',  shortLabel: 'Nom + entreprise', fullLabel: COLUMN_LABELS.societe, kind: 'text',   sticky: true,  splitVisible: true,  align: 'left',   editable: false, heavyRight: true },
+    // Secteur d'activité (dev 03/12/2026) : celui du board Owner / Opti'Lex, en lecture.
+    secteur:  { icon: CompanyIcon, w: 190, group: 'identite',  shortLabel: 'Secteur',          fullLabel: COLUMN_LABELS.secteur, kind: 'select', sticky: false, splitVisible: false, align: 'left',   editable: false },
     // Colonne compacte fusionnant Mode + Modalité + Prélèvement (chip icône
     // + mini-pills OW/OL — w 160 pour loger chip 3× + 2 pills à glyphe).
     modalites:       { icon: CycleIcon, w: 160, group: 'modalites',   shortLabel: 'Modalités',          fullLabel: COLUMN_LABELS.modalites,                                kind: 'select', sticky: false, splitVisible: false, align: 'left',   editable: contract, heavyRight: true },
@@ -908,6 +910,8 @@ const RowRenderer = React.memo(function RowRenderer({
         </>
       ), hasPriorDebt ? { background: PRIOR_DEBT_ROW, transition: 'background 0.25s ease' } : undefined, () => onOpenRow?.(row))}
 
+      {keys.includes('secteur') && C('secteur', <SecteurCell boardRow={boardRow} />)}
+
       {/* Modalités — chip N×/M/A + pastilles prélèvement O/X (colonne fusionnée) */}
       {keys.includes('modalites') && C('modalites', (
         <ModalitesCell
@@ -1215,6 +1219,7 @@ const PendingRowRenderer = React.memo(function PendingRowRenderer({ row, cols, k
             </div>
           ));
         }
+        if (k === 'secteur') return cell(k, <SecteurCell boardRow={row.board} />);
         if (k === 'modalites') {
           return cell(k, (
             <span style={{ fontSize: 11.5, color: N.textMuted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -1260,6 +1265,18 @@ function NumeroCell({ numero, priorDebt }) {
       }}
     >
       {numero}
+    </span>
+  );
+}
+
+// Secteur d'activité du board (icône et libellé du board), vide s'il n'est pas renseigné.
+function SecteurCell({ boardRow }) {
+  const secteur = boardRow?.secteur_activite;
+  if (!secteur) return <EmptyCell />;
+  return (
+    <span title={secteurLabel(secteur)} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, minWidth: 0, maxWidth: '100%', color: N.text, fontSize: 13 }}>
+      <span style={{ display: 'inline-flex', flexShrink: 0 }}><SectorIcon secteur={secteur} size={17} /></span>
+      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{secteurLabel(secteur)}</span>
     </span>
   );
 }

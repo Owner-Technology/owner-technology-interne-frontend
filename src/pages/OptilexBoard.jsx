@@ -419,7 +419,7 @@ const ROW_TD = { padding: "12px 14px", fontSize: 13, color: TEXT, borderTop: "1p
 // ── Secteur d'activité (dev 28/10/2026) ─────────────────────────────────────
 // Type d'entreprise du NDA (client_data.business_type), déduit du code NAF trouvé sur Pappers.
 // Seule l'orthographe de la valeur enregistrée « Micro créche » est corrigée à l'affichage.
-const secteurLabel = (v) => (v === "Micro créche" ? "Micro-crèche" : v);
+export const secteurLabel = (v) => (v === "Micro créche" ? "Micro-crèche" : v);
 // Secteurs proposés quand on corrige celui d'un client (dev 03/12/2026) : ceux du NDA et les niches du registre.
 // Un autre secteur peut être saisi.
 const SECTEUR_CHOICES = ["Micro créche", "Restauration", "BTP", "Transport et logistique", "Commerce de détail", "Conseil",
