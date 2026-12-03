@@ -235,3 +235,6 @@
 .sb-sec-head-txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sb-sec-head-chev { flex-shrink: 0; color: var(--sb-muted); opacity: 0; transition: transform .15s ease, opacity .12s; }
 .sb-sec-head:hover .sb-sec-head-chev, .sb-sec-head:focus-visible .sb-sec-head-chev, .sb-sec-head[aria-expanded="false"] .sb-sec-head-chev { opacity: 1; }
+
+/* Paramètres, tout en bas du menu (03/12/2026) : séparé du menu par un filet, au-dessus du profil. */
+.sb-settings { padding: 6px 8px; border-top: 1px solid var(--sb-border); }
