@@ -609,25 +609,36 @@
 .cp-bud-pill.is-over { background: #fbe9e6; color: #a2443b; border: 1px solid #f2cfc9; }
 .cp-bud-pill.is-ok { background: #eaf6e5; color: #3f7a32; border: 1px solid #d3ebc9; }
 .cp-bud-pill.is-none { background: #f0ede7; color: var(--muted, #7c776f); }
-.cp-bud-snap { position: relative; margin-top: 16px; }
-.cp-bud-snap-pins { position: relative; height: 36px; }
-.cp-bud-pin { position: absolute; bottom: 0; display: flex; flex-direction: column; gap: 0; padding: 0 0 6px 10px; white-space: nowrap; }
+.cp-bud-snap { position: relative; margin-top: 18px; flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.cp-bud-snap-pins { position: relative; height: 40px; flex: none; }
+.cp-bud-snap-pins.has-high { height: 76px; }
+.cp-bud-pin { position: absolute; bottom: 0; display: flex; flex-direction: column; gap: 1px; padding: 0 0 8px 10px; white-space: nowrap; }
 .cp-bud-pin::before { content: ''; position: absolute; left: 0; top: 4px; bottom: -6px; border-left: 1.5px dotted var(--hue); }
 .cp-bud-pin::after { content: ''; position: absolute; left: -3px; top: 1px; width: 7px; height: 7px; border-radius: 50%; background: var(--hue); }
 .cp-bud-pin b { font-size: 15px; font-weight: 500; letter-spacing: -.02em; color: var(--ink, #1d1c1a); line-height: 1.1; }
 .cp-bud-pin small { font-size: 11.5px; color: var(--muted, #7c776f); }
-.cp-bud-ticks { position: relative; display: grid; gap: 3px; height: 34px; }
-.cp-bud-ticks i { border-radius: 3px; background: var(--hue); }
-.cp-bud-ticks i.is-past { background: repeating-linear-gradient(135deg, var(--hue) 0 2px, #fff 2px 4px); box-shadow: inset 0 0 0 1px #c75a4f; }
+.cp-bud-pin small em { font-style: normal; }
+.cp-bud-pin small em.is-over { color: #a2443b; }
+/* Près du bord droit, l'étiquette part vers la gauche de son trait : elle ne sort plus de la carte. */
+.cp-bud-pin.is-end { transform: translateX(-100%); padding: 0 10px 8px 0; align-items: flex-end; text-align: right; }
+.cp-bud-pin.is-end::before { left: auto; right: -1px; }
+.cp-bud-pin.is-end::after { left: auto; right: -4px; }
+.cp-bud-pin.is-high { padding-bottom: 44px; }
+.cp-bud-ticks { position: relative; display: grid; gap: 3px; flex: 1; min-height: 34px; max-height: 60px; }
+.cp-bud-ticks i { position: relative; border-radius: 3px; background: var(--hue); }
 .cp-bud-ticks i.is-empty { background: #ebe7e0; }
-.cp-bud-mark { position: absolute; top: -6px; bottom: -20px; width: 0; border-left: 2px solid var(--ink, #1d1c1a); }
-.cp-bud-mark small { position: absolute; bottom: -2px; left: 6px; font-size: 11.5px; font-weight: 500; color: var(--ink, #1d1c1a); white-space: nowrap; }
-.cp-bud-mark.is-end small { left: auto; right: 6px; }
-.cp-bud-rows { margin: 28px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); column-gap: 24px; }
-.cp-bud-rows > div { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 0 2px; border-top: 1px solid #ece8e1; font-size: 13px; }
+/* Au-delà du budget : une zone rouge derrière les traits, qui gardent la couleur de leur budget. */
+.cp-bud-over { position: absolute; top: -7px; bottom: -7px; right: -6px; margin-left: 1px; border-radius: 0 10px 10px 0;
+  background: repeating-linear-gradient(135deg, #fbe2de 0 5px, #fdf0ee 5px 10px); box-shadow: inset 0 0 0 1px #f0c4bd;
+  transition: left .55s var(--ease); }
+.cp-bud-mark { position: absolute; top: -7px; bottom: -24px; width: 0; border-left: 2px solid var(--ink, #1d1c1a); }
+.cp-bud-mark small { position: absolute; bottom: -1px; left: 7px; font-size: 11.5px; font-weight: 500; color: var(--ink, #1d1c1a); white-space: nowrap; }
+.cp-bud-mark small em { font-style: normal; color: #a2443b; }
+.cp-bud-mark.is-end small { left: auto; right: 7px; }
+.cp-bud-rows { margin: 36px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); column-gap: 24px; }
+.cp-bud-rows > div { display: flex; justify-content: space-between; align-items: baseline; padding: 9px 0 2px; border-top: 1px solid #ece8e1; font-size: 13px; }
 .cp-bud-rows dt { color: var(--muted, #7c776f); }
 .cp-bud-rows dd { margin: 0; font-weight: 500; color: var(--ink, #1d1c1a); }
-.cp-bud-rows .is-over dt, .cp-bud-rows .is-over dd { color: #a2443b; }
 
 /* Les budgets, rangés par régie */
 .cp-bud-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }

@@ -559,20 +559,42 @@ function BudgetPill({ spend, budget, isToday }) {
 }
 
 // Le total : un grand chiffre, puis la dépense en traits, une couleur par budget, et le repère du budget prévu.
+// Chaque budget garde sa couleur pleine d'un bout à l'autre ; ce qui dépasse le prévu se lit comme une zone rouge
+// derrière les traits, pas comme un changement de motif (qui faisait croire que c'était le dernier budget qui dépassait).
+// Une étiquette proche du bord droit s'écrit vers la gauche ; deux étiquettes trop proches se mettent sur deux étages.
+const PIN_FLIP = 0.62;   // au-delà, l'étiquette s'aligne à droite de son trait
+const PIN_NEAR = 0.36;   // deux étiquettes plus proches que ça (part de la barre) : la seconde monte d'un étage
 function BudgetHero({ t, lines, isToday, liveAt }) {
   const spend = num(t.spend_eur), budget = num(t.daily_budget_eur), other = num(t.other_spend_eur) || 0;
   const scale = Math.max(spend, budget || 0, 1);
-  const parts = [...lines.map((l) => ({ key: l.key, label: l.label, hue: l.hue, v: num(l.spend_eur) || 0 })),
-    ...(other > 0 ? [{ key: 'other', label: 'Hors budget', hue: OTHER_HUE, v: other }] : [])];
+  // Du budget le plus en dessous de son prévu à celui qui le dépasse le plus (le hors budget en dernier) : la zone
+  // rouge, au bout de la barre, tombe sur le budget qui fait le dépassement.
+  const parts = [...lines.map((l) => {
+    const v = num(l.spend_eur) || 0, b = num(l.daily_budget_eur);
+    return { key: l.key, label: l.label, hue: l.hue, v, b, gap: b == null ? 0 : v - b };
+  }), ...(other > 0 ? [{ key: 'other', label: 'Hors budget', hue: OTHER_HUE, v: other, b: null, gap: Infinity }] : [])]
+    .sort((x, y) => x.gap - y.gap);
   let at = 0;
   const segs = parts.map((p) => { const s = { ...p, from: at, to: at + p.v }; at += p.v; return s; });
   const TICKS = 72;
   const ticks = Array.from({ length: TICKS }, (_, i) => {
     const pos = ((i + 0.5) / TICKS) * scale;
-    const seg = segs.find((s) => pos >= s.from && pos < s.to);
-    return { hue: seg?.hue, past: budget != null && pos > budget && pos <= spend };
+    return segs.find((s) => pos >= s.from && pos < s.to)?.hue;
+  });
+  // Chaque étiquette part du début de son budget ; la dernière se pose au bout du sien, écrite vers la gauche.
+  let lastLow = -1;
+  const shown = segs.filter((s) => s.v > 0);
+  const pins = shown.map((s, i) => {
+    const last = shown.length > 1 && i === shown.length - 1;
+    const x = (last ? s.to : s.from) / scale;
+    const end = last || x > PIN_FLIP;
+    const reach = end ? x - PIN_NEAR : x;                 // bord gauche approché de l'étiquette
+    const high = reach < lastLow;
+    if (!high) lastLow = end ? x : x + PIN_NEAR;
+    return { ...s, x, end, high };
   });
   const pct = budget ? Math.round((spend / budget) * 100) : null;
+  const over = budget != null && spend > budget;
   return (
     <div className="cp-bud-hero">
       <div className="cp-bud-kicker">
@@ -587,18 +609,21 @@ function BudgetHero({ t, lines, isToday, liveAt }) {
         {budget == null ? 'Aucun budget fixé ce jour-là' : <>sur <b>{euros(budget)}</b> prévus · {pct} %</>}
       </span>
       <div className="cp-bud-snap" aria-hidden="true">
-        <div className="cp-bud-snap-pins">
-          {segs.filter((s) => s.v > 0).map((s) => (
-            <span key={s.key} className="cp-bud-pin" style={{ left: `${(s.from / scale) * 100}%`, '--hue': s.hue }}>
-              <b className="fst-num">{euros(s.v)}</b><small>{s.label}</small>
+        <div className={`cp-bud-snap-pins${pins.some((x) => x.high) ? ' has-high' : ''}`}>
+          {pins.map((s) => (
+            <span key={s.key} className={`cp-bud-pin${s.end ? ' is-end' : ''}${s.high ? ' is-high' : ''}`}
+              style={{ left: `${s.x * 100}%`, '--hue': s.hue }}>
+              <b className="fst-num">{euros(s.v)}</b>
+              <small>{s.label}{s.b != null && <em className={s.v > s.b ? 'is-over' : ''}> · sur {euros(s.b)}</em>}</small>
             </span>
           ))}
         </div>
         <div className="cp-bud-ticks" style={{ gridTemplateColumns: `repeat(${TICKS}, minmax(0, 1fr))` }}>
-          {ticks.map((k, i) => <i key={i} className={k.hue ? (k.past ? 'is-past' : '') : 'is-empty'} style={k.hue ? { '--hue': k.hue } : undefined} />)}
+          {over && <span className="cp-bud-over" style={{ left: `${(budget / scale) * 100}%` }} />}
+          {ticks.map((hue, i) => <i key={i} className={hue ? '' : 'is-empty'} style={hue ? { '--hue': hue } : undefined} />)}
           {budget != null && (
             <span className={`cp-bud-mark${budget / scale > 0.7 ? ' is-end' : ''}`} style={{ left: `${(budget / scale) * 100}%` }}>
-              <small className="fst-num">Budget {euros(budget)}</small>
+              <small className="fst-num">Budget {euros(budget)}{over && <em> · {signed(spend - budget)}</em>}</small>
             </span>
           )}
         </div>
@@ -606,7 +631,6 @@ function BudgetHero({ t, lines, isToday, liveAt }) {
       <dl className="cp-bud-rows fst-num">
         <div><dt>Leads</dt><dd>{count(t.leads || 0)}</dd></div>
         <div><dt>Coût par lead</dt><dd>{cpl(spend, t.leads)}</dd></div>
-        {budget != null && spend > budget && <div className="is-over"><dt>Au-dessus du budget</dt><dd>{euros(spend - budget)}</dd></div>}
         {other > 0 && <div><dt>Hors budget</dt><dd>{euros(other)}</dd></div>}
       </dl>
     </div>
