@@ -6,6 +6,8 @@ import {
   Smartphone, Store, Table2, Trophy, Video,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { AnimatePresence, motion as Motion } from 'framer-motion';
+import { EASE } from '../perfSales/motion.jsx';
 import apiClient from '../../services/apiClient';
 import { Num } from '../../pages/TrackingSheetFinance/components/PageKit.jsx';
 import TimeChart from '../../pages/MetaAds/TimeChart.jsx';
@@ -109,39 +111,54 @@ function useAdsReturn(month) {
 // détail du calcul à l'ouverture.
 const signedDay = (iso) => (iso ? new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '–');
 
-function ReturnDetail({ r, monthLabel }) {
+// Le calcul s'ouvre en dépliant la carte, puis chaque ligne arrive à son tour : les formules d'abord, les ventes ensuite.
+const unfold = {
+  hidden: { height: 0, opacity: 0 },
+  shown: { height: 'auto', opacity: 1, transition: { height: { duration: 0.42, ease: EASE }, opacity: { duration: 0.2 }, staggerChildren: 0.05, delayChildren: 0.12 } },
+  gone: { height: 0, opacity: 0, transition: { height: { duration: 0.32, ease: EASE }, opacity: { duration: 0.16 } } },
+};
+const rise = {
+  hidden: { opacity: 0, y: 8 },
+  shown: { opacity: 1, y: 0, transition: { duration: 0.34, ease: EASE } },
+  gone: { opacity: 0, transition: { duration: 0.1 } },
+};
+
+function Formula({ label, value, how, alt = false }) {
   return (
-    <div className="cp-ret-detail fst-num">
-      <div className="cp-ret-formula">
-        <span>CA signé</span><b>{fmtEur2(r.ca_eur)}</b>
-        <small>somme des {fmtInt(r.sales)} {r.sales > 1 ? 'contrats signés' : 'contrat signé'} en {monthLabel}, ci-dessous</small>
-      </div>
-      <div className="cp-ret-formula">
-        <span>Retour sur dépense</span><b>{r.roas_month == null ? '–' : times(r.roas_month)}</b>
-        <small>{fmtEur2(r.ca_eur)} ÷ {fmtEur2(r.spend_month_eur)} dépensés en {monthLabel}</small>
-      </div>
-      <div className="cp-ret-formula is-alt">
-        <span>Sur la dépense des 3 mois</span><b>{r.roas_window == null ? '–' : times(r.roas_window)}</b>
-        <small>{fmtEur2(r.ca_eur)} ÷ {fmtEur2(r.spend_window_eur)}</small>
-      </div>
-      <div className="cp-ret-formula">
-        <span>Coût par vente</span><b>{r.cost_per_sale_month_eur == null ? '–' : roundEur(r.cost_per_sale_month_eur)}</b>
-        <small>{fmtEur2(r.spend_month_eur)} ÷ {fmtInt(r.sales)} {r.sales > 1 ? 'ventes' : 'vente'}</small>
-      </div>
-      {r.lines.length > 0 && (
-        <ul className="cp-ret-sales">
-          <li className="is-head"><span>Client</span><span>Lead de</span><span>Signé le</span><span>Montant</span></li>
-          {r.lines.map((x) => (
-            <li key={`${x.client}-${x.signed_at}`}>
-              <span title={x.sales_person || undefined}>{x.client || '–'}</span>
-              <span>{monthWord(x.arrived)}</span>
-              <span>{signedDay(x.signed_at)}</span>
-              <b>{roundEur(x.amount_eur)}</b>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    <Motion.div variants={rise} className={`cp-ret-formula${alt ? ' is-alt' : ''}`}>
+      <span>{label}</span><b>{value}</b><small>{how}</small>
+    </Motion.div>
+  );
+}
+
+function ReturnDetail({ r, monthLabel }) {
+  const n = r.sales > 1 ? 'ventes' : 'vente';
+  return (
+    <Motion.div className="cp-ret-fold" variants={unfold} initial="hidden" animate="shown" exit="gone">
+      <Motion.div className="cp-ret-detail fst-num" variants={{ shown: { transition: { staggerChildren: 0.05 } } }}>
+        <Formula label="CA signé" value={fmtEur2(r.ca_eur)}
+          how={`somme des ${fmtInt(r.sales)} ${r.sales > 1 ? 'contrats signés' : 'contrat signé'} en ${monthLabel}, ci-dessous`} />
+        <Formula label="Retour sur dépense" value={r.roas_month == null ? '–' : times(r.roas_month)}
+          how={`${fmtEur2(r.ca_eur)} ÷ ${fmtEur2(r.spend_month_eur)} dépensés en ${monthLabel}`} />
+        <Formula alt label="Sur la dépense des 3 mois" value={r.roas_window == null ? '–' : times(r.roas_window)}
+          how={`${fmtEur2(r.ca_eur)} ÷ ${fmtEur2(r.spend_window_eur)}`} />
+        <Formula label="Coût par vente" value={r.cost_per_sale_month_eur == null ? '–' : roundEur(r.cost_per_sale_month_eur)}
+          how={`${fmtEur2(r.spend_month_eur)} ÷ ${fmtInt(r.sales)} ${n}`} />
+        {r.lines.length > 0 && (
+          <Motion.ul className="cp-ret-sales" variants={{ shown: { transition: { staggerChildren: 0.035, delayChildren: 0.1 } } }}>
+            <Motion.li variants={rise} className="is-head"><span>Client</span><span>Lead de</span><span>Signé le</span><span>Montant</span></Motion.li>
+            {r.lines.map((x) => (
+              <Motion.li variants={rise} key={`${x.client}-${x.signed_at}`}>
+                <span title={x.sales_person || undefined}>{x.client || '–'}</span>
+                <span>{monthWord(x.arrived)}</span>
+                <span>{signedDay(x.signed_at)}</span>
+                <b>{roundEur(x.amount_eur)}</b>
+              </Motion.li>
+            ))}
+          </Motion.ul>
+        )}
+      </Motion.div>
+    </Motion.div>
   );
 }
 
@@ -170,7 +187,7 @@ function SalesCard({ month }) {
               ]} />
               <span className="cp-ret-toggle">{open ? 'Masquer le calcul' : 'Voir le calcul'}<ChevronDown size={13} /></span>
             </button>
-            {open && <ReturnDetail r={r} monthLabel={label} />}
+            <AnimatePresence initial={false}>{open && <ReturnDetail key="calc" r={r} monthLabel={label} />}</AnimatePresence>
           </div>
           <div className="cp-ret-table fst-num">
             <div className="is-head"><span>Mois du lead</span><span>Leads reçus</span><span>Signés en {label}</span></div>
