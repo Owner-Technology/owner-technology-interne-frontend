@@ -91,9 +91,11 @@ function previousWindow(since, until) {
 }
 
 // ── chargement avec mémoire par clé (les onglets ne rechargent pas) ─────────
-function urlFor(source, range, portfolio) {
+// `scope` « ads » : sans le webinaire (onglet Meta Ads du tableau de bord CEO, mêmes dépense et coût par lead que sa
+// vue d'ensemble).
+function urlFor(source, range, portfolio, scope) {
   const q = `since=${range.since}&until=${range.until}`;
-  if (source === 'overview') return `/api/v1/marketing/meta-ads/overview?${q}&portfolio=${portfolio}`;
+  if (source === 'overview') return `/api/v1/marketing/meta-ads/overview?${q}&portfolio=${portfolio}${scope ? `&scope=${scope}` : ''}`;
   if (source === 'leaderboard') return `/api/v1/marketing/meta-ads/leaderboard?${q}`;
   const level = source.replace('table_', '');
   return `/api/v1/marketing/meta-ads?level=${level}&${q}`;
@@ -102,9 +104,9 @@ function urlFor(source, range, portfolio) {
 const LIVE_MS = 60000;
 const parisDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
 
-function useSource(source, range, portfolio, enabled = true) {
+function useSource(source, range, portfolio, enabled = true, scope = null) {
   const cache = useRef(new Map());
-  const url = urlFor(source, range, portfolio);
+  const url = urlFor(source, range, portfolio, scope);
   const [state, setState] = useState({ url: null, data: null, loading: enabled, error: null });
   // `reload` : relit le serveur en oubliant la mémoire de cette URL (Jev qui finit son analyse).
   const [tick, setTick] = useState(0);
@@ -194,8 +196,9 @@ export default function MetaAds({ embedded = false, darkMode: parentDark = false
   const onToggle = useCallback((key) => setSelected((cur) => (cur.includes(key) ? cur.filter((k) => k !== key) : cur.length >= MAX_SELECTED ? [...cur.slice(1), key] : [...cur, key])), []);
 
   const prevRange = useMemo(() => previousWindow(range.since, range.until), [range]);
-  const overview = useSource('overview', range, portfolio, authChecked);
-  const previous = useSource('overview', prevRange || range, portfolio, authChecked && !!prevRange);
+  const scope = cockpit ? 'ads' : null;
+  const overview = useSource('overview', range, portfolio, authChecked, scope);
+  const previous = useSource('overview', prevRange || range, portfolio, authChecked && !!prevRange, scope);
   const tabDef = TABS.find((t) => t.key === tab) || TABS[0];
   const tableSource = useSource(tabDef.source, range, portfolio, authChecked && tabDef.source !== 'overview');
   const leaderboardForPanel = useSource('leaderboard', range, portfolio, authChecked); // préchargé : onglet par défaut + détail

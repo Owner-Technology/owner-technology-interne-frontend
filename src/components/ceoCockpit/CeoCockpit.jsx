@@ -167,6 +167,7 @@ function SalesHero({ d, month, onOpen }) {
         <Mini label="CA signé" value={euros(s.revenue_eur)} />
         <Mini label="ARR Owner" value={euros(s.arr_eur)} />
         <Mini label="Encaissé" value={euros(s.cash_eur)} />
+        <Mini label="Total dépensé en ads" value={s.ads_spend_eur == null ? '–' : eur2(s.ads_spend_eur)} sub="webinaire compris" />
       </div>
       <div className="cp-stack" aria-hidden="true">
         {d.channels.filter((c) => c.net).map((c) => (
@@ -418,7 +419,7 @@ function SpendAd({ x, max, cut, where }) {
     <div className="cp-spend-ad fst-num">
       <CreativeThumb creative={x.creative} name={x.ad} size={34} radius={9} T={THUMB_T} />
       <span className="cp-spend-ad-main">
-        <span className="cp-spend-ad-name">{x.ad}{cut ? <em className="cp-spend-tag is-cut">à couper</em> : x.webinar && <em className="cp-spend-tag">webinaire</em>}</span>
+        <span className="cp-spend-ad-name">{x.ad}{cut && <em className="cp-spend-tag is-cut">à couper</em>}</span>
         <span className="cp-spend-ad-bar"><i style={{ width: `${max ? Math.max(2, (x.spend_eur / max) * 100) : 0}%` }} /></span>
       </span>
       <span className={`cp-spend-leads${x.leads ? '' : ' is-none'}`}>{x.leads ? plural(x.leads, 'lead') : '0 lead'}</span>
@@ -438,7 +439,7 @@ function SpendDrawer({ open, title, state, onClose }) {
   }, [open, onClose]);
   const d = state.data;
   const camps = d?.spend_detail || [];
-  const total = d?.spend_total_eur || 0;
+  const total = d?.spend_eur || 0;
   const leads = camps.reduce((t, c) => t + c.leads, 0);
   const adsCount = camps.reduce((t, c) => t + c.adsets.reduce((u, a) => u + a.ads.length, 0), 0);
   const toCut = (d?.to_cut || []).filter((x) => x.active);
@@ -458,7 +459,7 @@ function SpendDrawer({ open, title, state, onClose }) {
               <button type="button" className="cp-close" onClick={onClose} aria-label="Fermer"><X size={17} /></button>
             </header>
             <div className="cp-drawer-body">
-              {!d ? <div className="cp-loading">{state.error || 'Lecture de la dépense…'}</div> : (
+              {!d ? <div className={`cp-loading${state.error ? ' is-still' : ''}`}>{state.error || 'Lecture de la dépense…'}</div> : (
                 <>
                   {toCut.map((c) => <CutAlert key={`${c.campaign}|${c.ad}`} c={c} />)}
                   <div className="cp-spend-hero fst-num">
@@ -862,7 +863,7 @@ function BudgetsCard({ month: pageMonth }) {
           </div>
         </div>
       )}>
-      {!entry ? <div className="cp-loading">{error || 'Lecture des budgets…'}</div> : (
+      {!entry ? <div className={`cp-loading${error ? ' is-still' : ''}`}>{error || 'Lecture des budgets…'}</div> : (
         <div className={`cp-bud-body${fresh ? '' : ' is-stale'}`}>
           <div className="cp-bud-main">
             <BudgetHero t={entry.total} lines={lines} isToday={isToday} liveAt={isToday ? liveAt : null} />
@@ -895,6 +896,28 @@ const dayTitle = (day, today) => {
   return name === "Aujourd'hui" || name === 'Hier' ? `${name}, ${date}` : date;
 };
 
+// Le jour en lecture : la forme de la carte se dessine tout de suite (grand chiffre, barre, quatre tuiles), un reflet la
+// parcourt et une barre défile en haut. On voit que ça charge, et rien ne saute quand les chiffres arrivent.
+function AdsDayLoading({ label }) {
+  return (
+    <Motion.div className="cp-skel" role="status" aria-live="polite"
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>
+      <span className="cp-skel-run" aria-hidden="true" />
+      <div className="cp-skel-top">
+        <span className="cp-skel-b is-big" aria-hidden="true" />
+        <span className="cp-skel-label">{label}<span className="cp-skel-dots" aria-hidden="true"><i /><i /><i /></span></span>
+      </div>
+      <span className="cp-skel-b is-bar" aria-hidden="true" />
+      <div className="cp-tiles" aria-hidden="true">
+        {[0, 1, 2, 3].map((i) => (
+          <Motion.span key={i} className="cp-skel-b is-tile" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.06 * i, duration: 0.3, ease: EASE }} />
+        ))}
+      </div>
+    </Motion.div>
+  );
+}
+
 function AdsCard({ ads, month, range }) {
   const today = parisToday();
   const [day, setDay] = useState(null);           // null : le mois entier
@@ -907,6 +930,12 @@ function AdsCard({ ads, month, range }) {
   const now = useAdsSpan(today, today);              // pubs à couper : l'état du jour, quel que soit le mois affiché
   const toCut = (now.data?.to_cut || []).filter((x) => x.active);
   const a = day ? daily.data : ads;
+  // Le jour d'avant se lit en avance : la flèche répond aussitôt.
+  useEffect(() => {
+    if (!day || !daily.data || day <= range.from) return;
+    const before = shiftDay(day, -1);
+    fetchAdsSpan(before, before).catch(() => {});
+  }, [day, daily.data, range.from]);
   const months = ads.by_month || [];
   const max = Math.max(1, ...months.map((m) => m.sales));
   const intake = a?.intake || {};
@@ -935,7 +964,8 @@ function AdsCard({ ads, month, range }) {
           <button type="button" className="cp-round" disabled={day >= range.to} onClick={() => setDay(shiftDay(day, 1))} aria-label="Jour suivant"><ChevronRight size={15} /></button>
         </div>
       )}
-      {day && !a ? <div className="cp-loading">{daily.error || 'Lecture du jour…'}</div> : (
+      {day && !a ? (daily.error ? <div className="cp-loading is-still">{daily.error}</div>
+        : <AdsDayLoading label={`Lecture du ${dayTitle(day, today).toLowerCase()}`} />) : (
         <>
           <div className="cp-big is-ink fst-num">
             <Num value={a.leads} format={whole} duration={600} /><span className="cp-big-unit">{day ? 'leads reçus' : `leads reçus en ${monthName(month)}`}</span>
@@ -958,7 +988,7 @@ function AdsCard({ ads, month, range }) {
             <Mini label="Non affectés" value={count(intake.not_assigned || 0)} sub={reasons} />
             <Mini label="Coût par lead" value={a.cpl_eur == null ? '–' : eur(a.cpl_eur, 2)} sub={metaLate ? 'Meta pas encore à jour' : null} />
             <button type="button" className="cp-mini-link" onClick={() => setDetail(true)} aria-label="Détail de la dépense">
-              <Mini label="Dépensé" value={eur2(a.spend_total_eur ?? a.spend_eur)} sub="Détail" />
+              <Mini label="Dépensé" value={a.spend_eur == null ? '–' : eur2(a.spend_eur)} sub="Détail" />
             </button>
           </div>
           <AdsSectors s={a.sectors} />

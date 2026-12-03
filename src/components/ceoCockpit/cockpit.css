@@ -135,6 +135,34 @@
 .cp-round:active { transform: scale(.92); }
 .cp-round:disabled { opacity: .35; cursor: default; }
 .cp-loading, .cp-error { padding: 40px; text-align: center; color: var(--muted); background: #fff; border-radius: 24px; border: 1px solid #ece9e4; }
+/* Un chargement se voit : une barre défile en haut du bloc et le texte respire. `is-still` : un message, pas une attente. */
+.cp-loading { position: relative; overflow: hidden; animation: cp-breathe 1.6s ease-in-out infinite; }
+.cp-loading::before, .cp-skel-run { content: ''; position: absolute; top: 0; left: 0; height: 3px; width: 38%; border-radius: 999px;
+  background: linear-gradient(90deg, transparent, #4f9a3f, transparent); animation: cp-run 1.15s cubic-bezier(.45, 0, .25, 1) infinite; }
+.cp-loading.is-still { animation: none; }
+.cp-loading.is-still::before { display: none; }
+@keyframes cp-run { 0% { transform: translateX(-110%); } 100% { transform: translateX(290%); } }
+@keyframes cp-breathe { 0%, 100% { color: var(--muted); } 50% { color: #5d5a55; } }
+/* Carte Ads Meta, jour en lecture : la forme des chiffres à venir, parcourue par un reflet. */
+.cp-skel { position: relative; display: flex; flex-direction: column; gap: 14px; padding: 18px 16px 16px; overflow: hidden;
+  background: rgba(255, 255, 255, .72); border: 1px solid #d6ecce; border-radius: 20px; }
+.cp-skel-top { display: flex; align-items: flex-end; gap: 14px; }
+.cp-skel-b { display: block; border-radius: 12px; background: linear-gradient(100deg, #e2f0dc 30%, #f6fbf3 50%, #e2f0dc 70%);
+  background-size: 220% 100%; animation: cp-shimmer 1.25s linear infinite; }
+.cp-skel-b.is-big { width: 96px; height: 52px; border-radius: 14px; }
+.cp-skel-b.is-bar { height: 10px; border-radius: 999px; }
+.cp-skel-b.is-tile { height: 62px; border-radius: 16px; }
+.cp-skel-label { display: inline-flex; align-items: baseline; gap: 2px; padding-bottom: 6px; font-size: 14px; font-weight: 500; color: #2f6a24; }
+.cp-skel-dots { display: inline-flex; gap: 3px; margin-left: 4px; }
+.cp-skel-dots i { width: 4px; height: 4px; border-radius: 50%; background: #4f9a3f; animation: cp-dot 1s ease-in-out infinite; }
+.cp-skel-dots i:nth-child(2) { animation-delay: .15s; }
+.cp-skel-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes cp-shimmer { 0% { background-position: 120% 0; } 100% { background-position: -100% 0; } }
+@keyframes cp-dot { 0%, 100% { transform: translateY(0); opacity: .35; } 40% { transform: translateY(-4px); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .cp-loading, .cp-loading::before, .cp-skel-run, .cp-skel-b, .cp-skel-dots i { animation: none; }
+  .cp-loading::before, .cp-skel-run { width: 100%; opacity: .35; }
+}
 .cp-error { color: var(--red); }
 
 /* Taux de passage entre deux étapes de l'entonnoir. */

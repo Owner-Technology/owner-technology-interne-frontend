@@ -181,7 +181,7 @@ function TopCreas({ T, rows, loading, onOpen, onSeeAll }) {
               <span className={r.ventes ? 'is-sale' : 'is-none'}>{fmtInt(r.ventes || 0)}</span>
             </button>
           ))}
-          {!top.length && <div className="cp-loading">Aucune créa sur cette période.</div>}
+          {!top.length && <div className="cp-loading is-still">Aucune créa sur cette période.</div>}
         </div>
       )}
     </Box>
