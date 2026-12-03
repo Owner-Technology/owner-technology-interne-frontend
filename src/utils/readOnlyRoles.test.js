@@ -73,7 +73,8 @@ test('hr a la barre latérale de finance_director, plus les onglets de la direct
 test('hr gagne la Finance, les Campagnes, le Board et garde Heures de travail', () => {
   const ids = visible('hr').flatMap((s) => s.items);
   // « Auto-affectation » n'y est plus : retirée des menus le 19/11 (utils/hiddenPages.js).
-  for (const id of ['dashboard', 'dispatch', 'campaigns', 'optilex_board', 'webinar', 'sequences', 'work_hours', 'conges', 'variables', 'meta_ads', 'bot_ia']) {
+  // Leads, Webinaire, Meta Ads, Campagnes et Sub Tickets : au menu des admins seulement depuis le 03/12 (utils/hiddenPages.js).
+  for (const id of ['dashboard', 'dispatch', 'optilex_board', 'sequences', 'work_hours', 'conges', 'variables']) {
     assert.ok(ids.includes(id), id);
   }
 });
@@ -95,12 +96,13 @@ test('le contexte RH (navScope hr) suit la même barre, y compris pour un admin'
 });
 
 test('les autres barres latérales ne bougent pas', () => {
-  assert.deepEqual(visible('head_of_acquisition').map((s) => s.key), ['recent', 'acquisition', 'finance']);
-  assert.deepEqual(visible('head_of_acquisition').find((s) => s.key === 'finance').items, ['campaigns']);
+  // Sa section Finance n'avait que Campagnes, au menu des admins seulement depuis le 03/12 : elle ne s'affiche plus.
+  assert.deepEqual(visible('head_of_acquisition').map((s) => s.key), ['recent', 'acquisition']);
   assert.deepEqual(visible('acquisition_director').map((s) => s.key), ['recent', 'acquisition']);
   assert.deepEqual(visible('customer_success_manager').map((s) => s.key), ['acquisition', 'produit']);
   // Le ceo voit tout, sauf les pages retirées des menus le 19/11 (utils/hiddenPages.js).
-  const RETIRED = ['lead_quality', 'funnel_leads', 'leads_management', 'small_leads', 'autoassign'];
+  const RETIRED = ['lead_quality', 'funnel_leads', 'leads_management', 'small_leads', 'autoassign',
+    'leads_dashboard', 'webinar', 'meta_ads', 'campaigns', 'bot_ia'];
   const all = SECTIONS.flatMap((s) => s.items.map((it) => it.id)).filter((id) => !RETIRED.includes(id));
   assert.deepEqual(visible('ceo').flatMap((s) => s.items), all);
 });

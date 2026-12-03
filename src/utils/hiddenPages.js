@@ -10,9 +10,14 @@
 // Masquées pour tout le monde : Qualité Leads, Funnel Leads, Auto-affectation, Leads < 100 k€.
 export const HIDDEN_FOR_ALL = new Set(["lead_quality", "funnel_leads", "autoassign", "small_leads"]);
 
-// Masquée sauf pour les rôles listés : « Gestion des leads » ne reste visible que pour les comptes admin (la direction
-// technique). Aucun nom ni aucune adresse ici : le dépôt est public, et la garde qui fait foi reste celle de la page et de l'API.
-export const VISIBLE_ONLY_TO = new Map([["leads_management", new Set(["admin"])]]);
+// Masquées sauf pour les rôles listés : ces pages ne restent visibles que pour les comptes admin (la direction technique).
+// « Gestion des leads » depuis le 19/11/2026 ; Leads, Webinaire, Meta Ads, Campagnes et Sub Tickets depuis le 03/12/2026
+// (« Gestion des ads » les remplace pour les autres). Aucun nom ni aucune adresse ici : le dépôt est public, et la garde
+// qui fait foi reste celle de la page et de l'API.
+const ADMIN_ONLY = new Set(["admin"]);
+export const VISIBLE_ONLY_TO = new Map(
+  ["leads_management", "leads_dashboard", "webinar", "meta_ads", "campaigns", "bot_ia"].map((tab) => [tab, ADMIN_ONLY]),
+);
 
 // `role` : le rôle de la personne connectée ; dans le menu d'un dashboard de rôle (navScope), le rôle de ce périmètre : un admin
 // y voit la barre de ce rôle, comme pour tous les autres filtres de `sidebarPermissions.js`.

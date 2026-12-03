@@ -24,15 +24,19 @@ test("Qualité Leads, Funnel Leads, Auto-affectation et Leads < 100 k€ sont ma
   for (const tab of HIDDEN_FOR_ALL) for (const role of ROLES) assert.equal(isHiddenTab(tab, role), true, `${tab} / ${role}`);
 });
 
-test("Gestion des leads reste visible pour le rôle admin seulement", () => {
-  assert.deepEqual([...VISIBLE_ONLY_TO.keys()], ["leads_management"]);
-  assert.equal(isHiddenTab("leads_management", "admin"), false);
-  for (const role of ROLES.filter((r) => r !== "admin")) assert.equal(isHiddenTab("leads_management", role), true, String(role));
+const ADMIN_ONLY = ["leads_management", "leads_dashboard", "webinar", "meta_ads", "campaigns", "bot_ia"];
+
+test("Gestion des leads, Leads, Webinaire, Meta Ads, Campagnes et Sub Tickets restent visibles pour le rôle admin seulement", () => {
+  assert.deepEqual([...VISIBLE_ONLY_TO.keys()], ADMIN_ONLY);
+  for (const tab of ADMIN_ONLY) {
+    assert.equal(isHiddenTab(tab, "admin"), false, tab);
+    for (const role of ROLES.filter((r) => r !== "admin")) assert.equal(isHiddenTab(tab, role), true, `${tab} / ${String(role)}`);
+  }
 });
 
 test("aucun autre onglet n'est masqué, y compris un id inconnu ou un nom d'objet", () => {
   const others = ["dashboard", "perf_sales", "leaderboard", "sales_team", "setters_stats", "acquisition_agenda", "sales_recordings",
-    "webinar", "meta_ads", "campaigns", "sequences", "bot_ia", "dispatch", "financial_analysis", "optilex_board", "inconnu",
+    "sequences", "dispatch", "financial_analysis", "optilex_board", "ads_management", "inconnu",
     "constructor", "__proto__", "toString", ""];
   for (const tab of others) for (const role of ROLES) assert.equal(isHiddenTab(tab, role), false, `${tab} / ${role}`);
 });
@@ -42,7 +46,7 @@ test("withoutHiddenTabs retire les onglets masqués, garde l'ordre et les sectio
   const forAdmin = withoutHiddenTabs(SECTIONS, "admin");
   assert.deepEqual(ids(forAdmin), ["dashboard", "perf_sales", "leaderboard", "leads_management", "sequences", "bot_ia", "dispatch"]);
   assert.deepEqual(forAdmin.map((s) => s.key), ["recent", "acquisition", "finance"]);
-  assert.deepEqual(ids(withoutHiddenTabs(SECTIONS, "ceo")), ["dashboard", "perf_sales", "leaderboard", "sequences", "bot_ia", "dispatch"]);
+  assert.deepEqual(ids(withoutHiddenTabs(SECTIONS, "ceo")), ["dashboard", "perf_sales", "leaderboard", "sequences", "dispatch"]);
   assert.equal(JSON.stringify(SECTIONS), before);
   // un séparateur sans `items` passe tel quel
   assert.deepEqual(withoutHiddenTabs([{ section: "ACQUISITION" }], "admin"), [{ section: "ACQUISITION" }]);
@@ -53,7 +57,7 @@ test("le menu construit par getVisibleSections n'a plus les pages retirées, pou
   for (const role of ROLES) {
     const shown = ids(getVisibleSections(SECTIONS, role));
     for (const tab of HIDDEN) assert.equal(shown.includes(tab), false, `${tab} visible pour ${role}`);
-    assert.equal(shown.includes("leads_management"), role === "admin", `Gestion des leads : visibilité inattendue pour ${role}`);
+    for (const tab of ["leads_management", "bot_ia"]) assert.equal(shown.includes(tab), role === "admin", `${tab} : visibilité inattendue pour ${role}`);
   }
   // admin : tout le reste, et Gestion des leads
   assert.deepEqual(ids(getVisibleSections(SECTIONS, "admin")), ["dashboard", "perf_sales", "leaderboard", "leads_management", "sequences", "bot_ia", "dispatch"]);
@@ -80,8 +84,8 @@ test("un admin dans le contexte d'un dashboard de rôle y voit la barre de ce r�
   }
 });
 
-test("les rôles à menu réduit gardent leurs autres onglets (CSM : Leaderboard et Sub Tickets)", () => {
-  assert.deepEqual(ids(getVisibleSections(SECTIONS, "customer_success_manager")), ["leaderboard", "bot_ia"]);
+test("les rôles à menu réduit gardent leurs autres onglets (CSM : Leaderboard ; Sub Tickets admin seul depuis le 03/12)", () => {
+  assert.deepEqual(ids(getVisibleSections(SECTIONS, "customer_success_manager")), ["leaderboard"]);
   assert.ok(ids(getVisibleSections(SECTIONS, "head_of_acquisition")).includes("perf_sales"));
   assert.ok(ids(getVisibleSections(SECTIONS, "acquisition_director")).includes("sequences"));
 });

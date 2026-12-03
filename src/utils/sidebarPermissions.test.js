@@ -16,8 +16,17 @@ const SECTIONS = [
 ];
 const visible = (role) => getVisibleSections(SECTIONS, role).flatMap((s) => s.items.map((it) => it.id));
 
-test("marketing : seulement les pages que leur garde lui ouvre (Webinaire, Meta Ads, Campagnes)", () => {
-  assert.deepEqual(visible("marketing"), ["webinar", "meta_ads", "campaigns"]);
+// Leads, Webinaire, Meta Ads, Campagnes et Sub Tickets : au menu des admins seulement depuis le 03/12/2026 (utils/hiddenPages.js).
+const ADMIN_ONLY = ["leads_dashboard", "webinar", "meta_ads", "campaigns", "bot_ia"];
+
+test("marketing : ses trois pages (Webinaire, Meta Ads, Campagnes) sont au menu des admins seulement : menu vide", () => {
+  assert.deepEqual(visible("marketing"), []);
+});
+
+test("Leads, Webinaire, Meta Ads, Campagnes et Sub Tickets : au menu du seul rôle admin", () => {
+  for (const role of ["ceo", "finance_director", "hr", "acquisition_director", "head_of_acquisition", "head_of_sales_manager",
+    "customer_success_manager", "marketing"]) for (const id of ADMIN_ONLY) assert.ok(!visible(role).includes(id), `${role} ${id}`);
+  for (const id of ADMIN_ONLY) assert.ok(visible("admin").includes(id), id);
 });
 
 test("Absence et Heures de travail : direction, admin et RH seulement", () => {
@@ -33,24 +42,22 @@ test("Absence et Heures de travail : direction, admin et RH seulement", () => {
 
 test("Campagnes : pas pour la direction de l'acquisition (sa page la refuse)", () => {
   assert.ok(!visible("acquisition_director").includes("campaigns"));
-  for (const role of ["ceo", "admin", "marketing", "finance_director", "head_of_acquisition"]) assert.ok(visible(role).includes("campaigns"), role);
 });
 
-test("Client Success : Leaderboard, Sub Tickets et le board (Funnel Leads est retiré de tous les menus)", () => {
-  assert.deepEqual(visible("customer_success_manager").sort(), ["bot_ia", "leaderboard", "optilex_board"]);
+test("Client Success : Leaderboard et le board (Funnel Leads retiré de tous les menus, Sub Tickets admin seul)", () => {
+  assert.deepEqual(visible("customer_success_manager").sort(), ["leaderboard", "optilex_board"]);
   for (const role of ["ceo", "admin", "customer_success_manager", "marketing"]) assert.ok(!visible(role).includes("funnel_leads"), role);
 });
 
 test("CEO et admin voient tout le menu, sauf les pages retirées des menus", () => {
   for (const role of ["ceo", "admin"]) {
     const v = visible(role);
-    for (const id of ["dashboard", "conges", "work_hours", "campaigns", "meta_ads", "dispatch", "optilex_board", "financial_analysis"]) assert.ok(v.includes(id), `${role} ${id}`);
+    for (const id of ["dashboard", "conges", "work_hours", "dispatch", "optilex_board", "financial_analysis"]) assert.ok(v.includes(id), `${role} ${id}`);
   }
 });
 
 test("une section vidée par le filtre ne s'affiche pas", () => {
-  const keys = getVisibleSections(SECTIONS, "marketing").map((s) => s.key);
-  assert.deepEqual(keys, ["acquisition"]);
+  assert.deepEqual(getVisibleSections(SECTIONS, "marketing").map((s) => s.key), []);
 });
 
 test("page d'arrivée de chaque rôle", () => {

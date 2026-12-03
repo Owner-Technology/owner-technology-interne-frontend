@@ -6,8 +6,10 @@ import { getVisibleSections } from './sidebarPermissions.js';
 // leads » (lecture seule de la direction) ; retirée des menus le 19/11 (utils/hiddenPages.js).
 const sections=[{key:'human',items:[{id:'conges'}]},{key:'acquisition',items:[{id:'perf_sales'},{id:'meta_ads'},{id:'leads_management'}]}];
 const ids=(role)=>getVisibleSections(sections,role).flatMap(s=>s.items.map(item=>item.id));
-test('hr sees Meta Ads next to Perf Sales',()=>{
-  assert.deepEqual(ids('hr'),['conges','perf_sales','meta_ads']);
+// Depuis le 03/12/2026, Meta Ads n'est plus au menu que des admins (utils/hiddenPages.js) : la page reste ouverte par son adresse.
+test('Meta Ads is in the menu of admins only',()=>{
+  assert.deepEqual(ids('hr'),['conges','perf_sales']);
+  assert.deepEqual(ids('admin'),['conges','perf_sales','meta_ads','leads_management']);
 });
 for (const role of ['sales','customer_success_manager']) {
   test(`${role} still does not see Meta Ads`,()=>{
