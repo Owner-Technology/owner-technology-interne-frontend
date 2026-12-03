@@ -2,10 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Rational } from "./calculation.js";
 import {
+  addMonths,
   amountInput,
   auditDetail,
   auditValue,
   baseCaption,
+  choiceLabel,
+  choiceMonths,
   crossMonthLabel,
   dayMonthLabel,
   decimalLabel,
@@ -18,6 +21,7 @@ import {
   saleState,
   saleTimeline,
   signedParis,
+  originLabel,
 } from "./presentation.js";
 
 test("CRM reading day is the Paris calendar date, read as written", () => {
@@ -143,4 +147,34 @@ test("cross-month pill: « Signée en septembre » in the payment month, « Comp
   assert.equal(crossMonthLabel("pending", sale, "2026-09"), null);
   assert.equal(crossMonthLabel("counted", { signedMonth: "2025-12" }, "2026-01"), "Signée en décembre 2025");
   assert.equal(monthName("2026-10", "2026-09"), "octobre");
+});
+
+test("choix sur une vente : libellé en clair et pastille de la ligne", () => {
+  assert.equal(choiceLabel(null, "2026-10", "2026-11"), "Selon la règle");
+  assert.equal(choiceLabel({ choice: "forfait" }, "2026-10", "2026-11"), "Au forfait d’octobre");
+  assert.equal(choiceLabel({ choice: "month", month: "2027-01" }, "2026-10", "2026-11"), "Versée en janvier 2027");
+  assert.equal(choiceLabel({ choice: "excluded" }, "2026-10", "2026-11"), "Ne pas compter");
+  assert.equal(rowStatus({ status: "excluded" }).label, "Non comptée");
+  assert.equal(rowStatus({ status: "counted", tiered: true, choice: { choice: "forfait" } }).label, "Au forfait");
+  assert.equal(rowStatus({ status: "counted", choice: { choice: "month", month: "2026-12" } }).label, "Versée ce mois");
+  assert.equal(rowStatus({ status: "deferred", countedMonth: "2026-12", choice: { choice: "month", month: "2026-12" } }).label, "Versée en décembre");
+  assert.deepEqual(groupText("excluded", "2026-11", 2), { tone: "unknown", title: "Non comptées", subtitle: "Choix sur la vente, hors paie · 2 ventes" });
+});
+
+test("mois proposés pour « versée en » : de la signature au mois qui suit le mois en cours", () => {
+  assert.equal(addMonths("2026-12", 1), "2027-01");
+  assert.equal(addMonths("2026-01", -1), "2025-12");
+  assert.deepEqual(choiceMonths("2026-10", "2026-12"), ["2026-10", "2026-11", "2026-12", "2027-01"]);
+  assert.deepEqual(choiceMonths("2027-02", "2026-12"), []);
+});
+
+test("origine du lead en toutes lettres : codes du CRM, canal devant si absent, canal corrigé", () => {
+  assert.equal(originLabel("cc", "CC"), "Cold call");
+  assert.equal(originLabel("setter", "CCS"), "Cold call setter");
+  assert.equal(originLabel("Général interne", "ADS"), "Ads · Général interne");
+  assert.equal(originLabel("Webinaire 10/22", "WEB"), "Webinaire 10/22");
+  assert.equal(originLabel("Parrainage", "ADS"), "Parrainage");
+  assert.equal(originLabel("", "WEB"), "Webinaire");
+  assert.equal(originLabel(null, "UNKNOWN"), "Origine non retrouvée");
+  assert.equal(originLabel("konket", "ADS", "CC"), "Ads · konket → compté Cold call");
 });

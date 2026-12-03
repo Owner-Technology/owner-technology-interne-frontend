@@ -5,6 +5,17 @@ export const CHANNELS = {
   CC: "Cold call",
   CCS: "Cold call setter",
 };
+// Origine exacte du lead, écrite en toutes lettres à côté de l'icône du canal (dev 03/12/2026 : « pas juste un SVG »).
+// Les codes du CRM (« cc », « setter ») prennent le nom de leur canal ; une origine qui ne dit pas son canal le
+// reçoit devant (« Ads · Général interne ») ; un canal corrigé à la main se lit après la flèche.
+const ORIGIN_CODES = { cc: "Cold call", setter: "Cold call setter" };
+export function originLabel(origin, originChannel, channel = originChannel) {
+  const raw = (origin || "").trim();
+  const name = CHANNELS[originChannel];
+  const base = !raw ? name || "Origine non retrouvée"
+    : ORIGIN_CODES[raw.toLowerCase()] || (!name || /webinaire|parrainage/i.test(raw) ? raw : `${name} · ${raw}`);
+  return channel && channel !== originChannel && CHANNELS[channel] ? `${base} → compté ${CHANNELS[channel]}` : base;
+}
 export const initials = (name) =>
   name
     .split(/\s+/)
@@ -213,6 +224,13 @@ const sales = (n) => `${n} vente${n > 1 ? "s" : ""}`;
 // passée et pas payée), upcoming (onboarding ou 1re échéance à venir), lost (client perdu), unknown (non déclarée…).
 export function rowStatus(row) {
   const timeline = row.timeline || undefined;
+  if (row.status === "excluded") return { tone: "unknown", label: "Non comptée", title: timeline };
+  // Au forfait de son mois de signature (choix sur la vente) : dans la paie de ce mois, réglée par le palier.
+  if (row.status === "counted" && row.choice?.choice === "forfait") return { tone: "paid", label: "Au forfait", title: timeline };
+  // Versée un mois choisi à la main : dans la paie de ce mois-là, payée ou non par le client.
+  if (row.status === "counted" && row.choice?.choice === "month") return { tone: "paid", label: "Versée ce mois", title: timeline };
+  if (row.status === "deferred" && row.choice?.choice === "month")
+    return { tone: "later", label: `Versée en ${monthName(row.countedMonth || row.choice.month)}`, title: timeline };
   // Comptée au palier sans être payée dans le mois (dev 28/10) : dans la paie, mais pas « payée ».
   if (row.status === "counted" && row.tiered)
     return { tone: "paid", label: row.paidDay ? `Palier · payée le ${row.paidDay}` : "Comptée au palier", title: timeline };
@@ -228,6 +246,29 @@ export function rowStatus(row) {
   return { tone: "unknown", label: state.short || "À rapprocher", title };
 }
 
+// « 2026-11 » + n mois.
+export function addMonths(period, n) {
+  const [y, m] = String(period).split("-").map(Number);
+  const index = y * 12 + (m - 1) + n;
+  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`;
+}
+// Mois proposés pour « versée en » : du mois de signature au mois qui suit le mois en cours (la paie de M est versée
+// le 1er de M+1 ; un mois déjà versé reste proposé, pour remettre la page d'accord avec ce qui a été payé).
+export function choiceMonths(signed, current) {
+  const months = [];
+  for (let m = signed; m && m <= addMonths(current, 1) && months.length < 36; m = addMonths(m, 1)) months.push(m);
+  return months;
+}
+
+// Choix fait à la main sur une vente (entry.choice, réglage « sale:<contrat> » du brouillon) : ce qu'il dit, en clair.
+// signed : mois de signature (AAAA-MM) ; period : mois affiché (l'année n'apparaît que si elle diffère).
+export function choiceLabel(choice, signed, period) {
+  if (choice?.choice === "excluded") return "Ne pas compter";
+  if (choice?.choice === "forfait") return `Au forfait ${ofMonth(monthName(signed, period))}`;
+  if (choice?.choice === "month") return `Versée en ${monthName(choice.month, period)}`;
+  return "Selon la règle";
+}
+
 // Groupes des tableaux : où va l'argent. Titre, sous-titre (avec le nombre de ventes) et ton de l'en-tête.
 // « counted-before » est un intertitre du groupe « Dans la paie » (même paie, signées un mois précédent).
 export function groupText(key, period, count, laterMonths = []) {
@@ -241,6 +282,8 @@ export function groupText(key, period, count, laterMonths = []) {
       : { tone: "later", title: "Dans une paie suivante", subtitle: `Client payé plus tard · ${sales(count)}` };
   }
   if (key === "pending") return { tone: "waiting", title: "Pas encore payées", subtitle: `Hors paie, en attente du client · ${sales(count)}` };
+  if (key === "excluded") return { tone: "unknown", title: "Non comptées", subtitle: `Choix sur la vente, hors paie · ${sales(count)}` };
+  if (key === "carried") return { tone: "waiting", title: `Signées avant ${month}, pas encore payées`, subtitle: `En caisse · ${sales(count)}` };
   return { tone: "lost", title: "Clients perdus", subtitle: `Hors paie · ${sales(count)}` };
 }
 

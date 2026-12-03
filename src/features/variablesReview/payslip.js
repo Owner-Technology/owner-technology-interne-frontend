@@ -33,7 +33,7 @@ export function payslipOf({ statement, row, model, gross, teamShare, missed, bon
     status: rowStatus(r).label,
     tone: rowStatus(r).tone,
     amount: pdfText(r.value),
-    struck: r.status === "lost",
+    struck: r.status === "lost" || r.status === "excluded",
   });
   const bySigned = (a, b) => String(a.signedAt || "").localeCompare(String(b.signedAt || ""));
   return {

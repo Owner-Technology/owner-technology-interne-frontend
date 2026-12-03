@@ -5,7 +5,7 @@ import { money, Rational } from "./calculation.js";
 import { ChannelIcon } from "./ChannelIcon.jsx";
 import { InfoTip } from "./InfoTip.jsx";
 import { INDICATOR, ROW, ROW_MAX, ROW_STEP } from "./motion.js";
-import { CHANNELS, decimalLabel, euros, rowStatus } from "./presentation.js";
+import { CHANNELS, decimalLabel, euros, originLabel, rowStatus } from "./presentation.js";
 import { StatusIcon, StatusPill } from "./StatusIcon.jsx";
 import { groupSections, saleGroup } from "./team.js";
 import { AutoHeight, Collapse } from "./transitions.jsx";
@@ -13,9 +13,10 @@ import { IconButton } from "./ui.jsx";
 
 // Mêmes mots et mêmes couleurs que les groupes et la carte : où va l'argent.
 const STATUS_CHIPS = [["ALL", "Toutes"], ["counted", "Dans la paie", "paid"], ["deferred", "Paie suivante", "later"],
-  ["pending", "Pas encore payées", "waiting"], ["lost", "Perdues", "lost"]];
-// « Paie suivante » et « Perdues » n'apparaissent que s'il y en a (ou si le filtre est actif).
-const OPTIONAL_CHIPS = new Set(["deferred", "lost"]);
+  ["pending", "Pas encore payées", "waiting"], ["carried", "Mois d’avant", "waiting"], ["lost", "Perdues", "lost"],
+  ["excluded", "Non comptées", "unknown"]];
+// « Paie suivante », « Mois d'avant », « Perdues » et « Non comptées » n'apparaissent que s'il y en a (ou filtre actif).
+const OPTIONAL_CHIPS = new Set(["deferred", "carried", "lost", "excluded"]);
 const CHANNEL_CHIPS = [...Object.entries(CHANNELS), ["UNKNOWN", "Non retrouvée"]];
 const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
 const planLabel = (plan) => (plan === "A" ? "annuel" : "mensuel");
@@ -39,14 +40,14 @@ function Chip({ active, count, group, onClick, children }) {
 // Changement de données : l'ancien corps disparaît dans l'image même, le nouveau est déjà là,
 // ses lignes entrent par un court déplacement en cascade ; la hauteur suit en ressort.
 export function SalesTable({
-  readingDay, period, groups, total, rows, counts, breakdown, filters, onFilters, page, pages, onPage,
-  bodyKey, rowEntry, rowDelay, inline, onInline, onDeal, onEdit,
+  readingDay, period, groups, rows, counts, breakdown, filters, onFilters, page, pages, onPage,
+  bodyKey, rowEntry, rowDelay, inline, onInline, onDeal, onEdit, onChoice, tabs,
 }) {
   const setFilter = (patch) => onFilters({ ...filters, ...patch });
   return (
     <section className="vr-sales" aria-label="Ventes et commissions">
       <div className="vr-sales-head">
-        <h3>Ventes & commissions <span className="vr-count vr-num">{total}</span></h3>
+        {tabs}
         <InfoTip label="Méthode de calcul des ventes" align="start">
           <ul>
             <li>Ventes signées dans le mois (heure de Paris, une seule par lead), et ventes signées avant dont la première échéance est payée dans le mois.</li>
@@ -54,6 +55,7 @@ export function SalesTable({
             <li>Commission = base × coefficient. Base : prix Owner / 12 ; « 80 % » : à partir de 6 salariés en cold call, Ads et cold call setter, (total × 80 %) / 12, total = prix Owner / 0,7. Formule au survol.</li>
             <li>Icône : canal d’origine du lead (légende dans les puces), modifiable au clic.</li>
             <li>Rapprochement Finance par lead, puis par e-mail unique.</li>
+            <li>Pastille de statut : choix sur la vente (au forfait de son mois, versée un mois choisi, non comptée), appliqué par le calcul.</li>
             <li>Barème en vérification. Ventes de la personne seulement ; la part d’équipe d’un head a son propre tableau.</li>
             {readingDay && <li>Données CRM lues le {readingDay}.</li>}
           </ul>
@@ -97,7 +99,7 @@ export function SalesTable({
         <div className="vr-table" role="table" aria-label="Ventes">
           <AutoHeight>
             <SalesBody key={bodyKey} rows={rows} groups={groups} period={period} rowEntry={rowEntry} rowDelay={rowDelay}
-              inline={inline} onInline={onInline} onDeal={onDeal} onEdit={onEdit} />
+              inline={inline} onInline={onInline} onDeal={onDeal} onEdit={onEdit} onChoice={onChoice} />
             {!rows.length && <div className="vr-empty">Aucune vente correspondante</div>}
           </AutoHeight>
         </div>
@@ -200,20 +202,21 @@ export function SectionList({ rows, stats, period, laterMonths, rowEntry, rowDel
 }
 
 // Ventes de la personne : toutes les sections ouvertes.
-function SalesBody({ rows, groups, period, rowEntry, rowDelay, inline, onInline, onDeal, onEdit }) {
+function SalesBody({ rows, groups, period, rowEntry, rowDelay, inline, onInline, onDeal, onEdit, onChoice }) {
   const laterMonths = [...new Set(rows.filter((r) => r.status === "deferred").map((r) => r.countedMonth).filter(Boolean))];
   return (
     <SectionList rows={rows} stats={groups} period={period} laterMonths={laterMonths} rowEntry={rowEntry} rowDelay={rowDelay}
       renderRow={(row, motionProps) => (
         <SaleLine key={row.ref} row={row} motionProps={motionProps} inline={inline?.ref === row.ref ? inline : null}
-          onInline={onInline} onDeal={onDeal} onEdit={onEdit} meta={<SaleMeta row={row} plan />} />
+          onInline={onInline} onDeal={onDeal} onEdit={onEdit} onChoice={onChoice} meta={<SaleMeta row={row} plan />} />
       )} />
   );
 }
 
 // Une vente : à gauche l'origine (icône) et le client, avec une seule ligne de détail ; au milieu le statut
-// (pastille) ; à droite le montant et, dessous, son calcul. Canal, coefficient et montant se modifient au clic.
-export function SaleLine({ row, motionProps, inline, onInline, onDeal, onEdit, meta, label }) {
+// (pastille) ; à droite le montant et, dessous, son calcul. Canal, coefficient et montant se modifient au clic ;
+// la pastille ouvre le choix sur la vente (onChoice) : au forfait, versée un mois choisi, non comptée.
+export function SaleLine({ row, motionProps, inline, onInline, onDeal, onEdit, onChoice, meta, label }) {
   const amount = inline ? (inline.preview ?? "À vérifier") : row.value;
   const editLabel = label || row.client;
   return (
@@ -226,7 +229,19 @@ export function SaleLine({ row, motionProps, inline, onInline, onDeal, onEdit, m
         </span>
       </div>
       <div role="cell" className="vr-line-status">
-        <StatusPill status={rowStatus(row)} />
+        {onChoice ? (
+          <button type="button" className={`vr-status-button${row.choice ? " chosen" : ""}`} onClick={() => onChoice(row)}
+            aria-label={`${rowStatus(row).label}${row.choice ? ", choix sur la vente" : ""} : choisir comment compter cette vente`}
+            title={row.choice ? `Choix sur la vente${row.choice.reason ? ` : ${row.choice.reason}` : ""} · modifier` : "Choisir comment compter cette vente"}>
+            <StatusPill status={rowStatus(row)} />
+            {row.choice && <span className="vr-choice-mark">choix</span>}
+          </button>
+        ) : <StatusPill status={rowStatus(row)} />}
+        {onChoice && (
+          <button type="button" className="vr-fix-button" onClick={() => onChoice(row)} aria-label={`Corriger le compte de ${row.client}`}>
+            <Pencil size={11} />Corriger
+          </button>
+        )}
         {row.alerts?.length > 0 && (
           <span className="vr-badge alert" title={row.alerts.map((a) => `${a.title} : ${a.detail}`).join("\n")}>
             <StatusIcon tone="alert" size={13} />Changée après la paie
@@ -247,6 +262,7 @@ export function SaleMeta({ row, plan = false, prefix = null }) {
   return (
     <>
       {prefix}
+      <span className="vr-meta-origin" title="Origine du lead dans le CRM">{originLabel(row.origin, row.originChannel || row.channel, row.channel)}</span>
       <span className={`vr-meta-signed ${row.signedBefore ? "earlier" : ""}`} title={row.timeline}>Signée le {row.signedDay || "?"}</span>
       <span>{row.range ? `${row.range} salariés` : "Tranche non renseignée"}</span>
       {plan && <span title={row.planDeclared && row.planDeclared !== row.plan ? "Rythme facturé par la Finance, différent de la déclaration" : undefined}>

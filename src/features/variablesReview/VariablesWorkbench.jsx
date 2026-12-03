@@ -1,12 +1,13 @@
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion as Motion } from "framer-motion";
-import { CheckCheck, History, Undo2 } from "lucide-react";
+import { CheckCheck, History } from "lucide-react";
 import { createCalculator, money, ZERO } from "./calculation.js";
 import { emptyDraft, parseDraft, statementModel } from "./model.js";
 import {
   auditDetail,
   auditValue,
   baseCaption,
+  choiceLabel,
   crossMonthLabel,
   paidDayOf,
   saleState,
@@ -46,18 +47,20 @@ import {
 } from "./team.js";
 import { isStaleRevision } from "./api.js";
 import { alertText, payrollAlerts, rowAlerts } from "./payroll.js";
-import { PayrollAlerts } from "./PayrollAlerts.jsx";
 import { Modal } from "./ui.jsx";
+import { stickyColumn } from "./sticky.js";
 import { ActualCellEditor, BonusEditor, DealEditor, FixedEditor, RulesEditor } from "./editors.jsx";
 import { calculationParts, resolveDeal } from "./dealCalculation.js";
 import { RemunerationBreakdown } from "./RemunerationBreakdown.jsx";
 import { MonthNav } from "./MonthNav.jsx";
 import { TeamList } from "./TeamList.jsx";
-import { PersonCard } from "./PersonCard.jsx";
+import { PersonCalc, PersonHero } from "./PersonCard.jsx";
+import { personFigures } from "./ticket.js";
+import { SaleChoice } from "./SaleChoice.jsx";
 import { payslipOf } from "./payslip.js";
 import { SalesTable } from "./SalesTable.jsx";
 import { TeamShareTable } from "./TeamShareTable.jsx";
-import { entryOffset, EXIT, SPRING_UI, TABLE_DELAY } from "./motion.js";
+import { entryOffset, EXIT, INDICATOR, SPRING_UI, TABLE_DELAY } from "./motion.js";
 import "./variables.css";
 
 const STALE_MESSAGE =
@@ -77,6 +80,10 @@ const valueOf = (calc, ref) => {
 };
 // Base « total × 80 % » de l'Excel dans une formule de vente ou de part d'équipe.
 const TOTAL_BASE = /\/0\.7\*0\.8\/12\)?$/;
+// Choix sur une vente (SaleChoice) : réglage « sale:<contrat> » du brouillon, appliqué par le serveur.
+const SALE_KEY = /^sale:/;
+const saleChoicesOf = (d) => JSON.stringify(Object.entries(d?.settings || {}).filter(([k]) => SALE_KEY.test(k)).sort(([a], [b]) => a.localeCompare(b)));
+const SALE_CHOICE_ACTION = "Choix sur une vente";
 
 // source : données CRM lues en direct. initialDraft : brouillon partagé du serveur.
 // saveDraft(body) → { draft } ; rien n'est appliqué tant que le serveur n'a pas répondu.
@@ -101,10 +108,19 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
     [saveError, setSaveError] = useState(""),
     [toast, setToast] = useState(null);
   const saving = useRef(false);
-  const salesSection = useRef(null);
-  const teamSection = useRef(null);
+  const salesPane = useRef(null);
+  const paneRef = useCallback((el) => {
+    salesPane.current = el;
+    const stop = stickyColumn(el);
+    return () => {
+      stop?.();
+      salesPane.current = null;
+    };
+  }, []);
   // Section de la part d'équipe à ouvrir depuis la carte (« Pas encore payées » de l'équipe, etc.).
   const [teamFocus, setTeamFocus] = useState(null);
+  // Panneau de droite, à côté du calcul : ses ventes ou, pour un head, la part d'équipe.
+  const [pane, setPane] = useState("sales");
 
   // Mois de toute la page, puis la liste de l'équipe de ce mois (heads, puis total décroissant).
   const periods = useMemo(() => periodsOf(source), [source]);
@@ -179,11 +195,12 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
       });
   }, [source, calculator, statement]);
 
-  const saleRows = useMemo(() => {
+  // Ventes du mois, et ventes des mois d'avant encore en caisse (même ligne, statut « carried ») : on les voit et on
+  // les corrige depuis le mois en cours (dev 03/12/2026 : retomber sur ce qui a vraiment été payé).
+  const { saleRows, carriedRows } = useMemo(() => {
     const statusOf = statusFor(statement);
-    return linkedRows.map((entry) => {
+    const toRow = (entry, status) => {
       const ref = entry.amountCell;
-      const status = statusOf(entry);
       const deal = resolveDeal(source, entry, settings.deals?.[ref], calculator);
       const applied = !!model?.appliedAcquisition[ref];
       const calc = applied ? model.calculator : calculator;
@@ -214,19 +231,26 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
         signedDay: signedDayOf(entry),
         paidDay: status === "counted" || status === "deferred" ? paidDayOf(entry) : "",
         saleState: saleState(entry, currentMonth),
-        signedBefore: status === "counted" && !!signedMonthOf(entry) && signedMonthOf(entry) < statement.period,
+        signedBefore: (status === "counted" || status === "carried") && !!signedMonthOf(entry) && signedMonthOf(entry) < statement.period,
         tiered: status === "counted" && entry.tierMonth === statement.period && entry.paidMonth !== statement.period,
         countedMonth: entry.countedMonth,
+        choice: entry.choice || null,
         alerts: rowAlerts(alerts, entry.crmLeadId, "own", statement.period).map((a) => alertText(source, a)),
         boardState: entry.finance?.boardState || null,
         boardLost: !!entry.finance?.boardLost,
         amount: valueOf(calc, ref),
         value: calculator.raw(ref) === "" && !applied ? "Non calculée" : safeMoney(calc, ref),
-        edited: Object.hasOwn(draft.changes, ref) || !!settings.deals?.[ref],
+        edited: Object.hasOwn(draft.changes, ref) || !!settings.deals?.[ref] || !!entry.choice,
         search: `${entry.client} ${entry.origin || ""}`,
       };
-    });
-  }, [linkedRows, source, settings, calculator, model, draft.changes, statement, currentMonth, alerts]);
+    };
+    const carriedRefs = new Set(carried?.own.refs || []);
+    return {
+      saleRows: linkedRows.map((entry) => toRow(entry, statusOf(entry))),
+      carriedRows: (source.entries || []).filter((e) => carriedRefs.has(e.amountCell)).map((e) => toRow(e, "carried")),
+    };
+  }, [linkedRows, source, settings, calculator, model, draft.changes, statement, currentMonth, alerts, carried]);
+  const paneRows = useMemo(() => [...saleRows, ...carriedRows], [saleRows, carriedRows]);
 
   // Tableau « Part d'équipe » d'un head : ventes de son équipe comptées ce mois, puis hors rémunération du mois
   // par raison (versées plus tard, clients pas encore payés, perdus), comme le manque à gagner de la carte.
@@ -274,14 +298,18 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
     };
   }, [teamShare, missed, teamEntries, model, source, settings, draft.changes, currentMonth, statement.period, alerts]);
 
-  const visible = useMemo(() => sortSales(filterSales(saleRows, filters)), [saleRows, filters]);
+  const visible = useMemo(() => sortSales(filterSales(paneRows, filters)), [paneRows, filters]);
   const groups = useMemo(() => groupTotals(visible), [visible]);
-  const counts = useMemo(() => saleCounts(saleRows, filters), [saleRows, filters]);
+  const counts = useMemo(() => saleCounts(paneRows, filters), [paneRows, filters]);
   const breakdown = useMemo(() => pendingBreakdown(filterSales(saleRows, { ...filters, status: "ALL" })), [saleRows, filters]);
   const pages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
   const currentPage = Math.min(page, pages);
   const shown = visible.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
-  const changedCount = Object.keys(draft.changes).length + Object.keys(draft.settings).length;
+  const fixedMissing = !!model?.fixedCell && statement.fixedNeedsReview && model.fixed.n === 0n;
+  const figures = useMemo(() => personFigures({ period: statement.period, model, gross, teamShare, missed, carried,
+    bonuses: settings.bonuses || [], fixedMissing }), [statement.period, model, gross, teamShare, missed, carried, settings.bonuses, fixedMissing]);
+  // Ligne du calcul dont les ventes sont affichées à droite.
+  const activeLine = pane === "team" && teamTable ? "team" : `sales:${filters.status}`;
   // Tout change dans la même image ; seul le déplacement diffère. Le tableau part 60 ms
   // après la liste et la carte quand la personne ou le mois change, tout de suite sinon.
   const entry = { axis: motionState.cause === "month" ? "x" : "y", direction: motionState.direction };
@@ -315,7 +343,8 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
       setMotionState({ direction: 1, cause: "edit" });
       // Le serveur décide si le palier joue avec le fixe du mois (et les primes avant novembre 2026) : s'ils changent, la source est relue
       // (le palier solde les ventes du mois, ou les rend au mois où le client paie).
-      if (statement.tier?.reached && tierInputs(next) !== tierInputs(draft)) {
+      // Un choix sur une vente (ou leur remise à zéro) est appliqué par le serveur : la source est relue aussi.
+      if ((statement.tier?.reached && tierInputs(next) !== tierInputs(draft)) || saleChoicesOf(next) !== saleChoicesOf(draft)) {
         try {
           const data = await reload();
           setDraft(parseDraft(data.draft));
@@ -392,6 +421,22 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
       setPayslipBusy(false);
     }
   }
+  // Choix sur une vente : le brouillon (« sale:<contrat> ») puis la source relue (commit). next null = selon la règle.
+  async function saveSaleChoice(row, next) {
+    const key = `sale:${row.entry.contractId}`;
+    const nextSettings = { ...draft.settings };
+    if (next) nextSettings[key] = next;
+    else delete nextSettings[key];
+    const label = choiceLabel(next, signedMonthOf(row.entry), statement.period);
+    const saved = await commit({ ...draft, settings: nextSettings }, SALE_CHOICE_ACTION,
+      [row.client, label, next?.reason].filter(Boolean).join(" · "),
+      { sale: row.entry.contractId, ...(draft.settings[key] || { choice: null }) }, { sale: row.entry.contractId, ...(next || { choice: null }) });
+    if (saved) {
+      setPanel(null);
+      notify("Choix enregistré, calcul mis à jour");
+    }
+    return saved;
+  }
   async function updateSettings(next, action, detail) {
     const saved = await commit({ ...draft, settings: { ...draft.settings, [statement.id]: next } }, action, detail, settings, next);
     if (saved) notify("Modifications enregistrées");
@@ -417,6 +462,7 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
     setPage(1);
     setInline(null);
     setTeamFocus(null);
+    setPane("sales");
   }
   function changePeriod(next) {
     if (!periods.includes(next) || next === period) return;
@@ -429,17 +475,6 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
     setInline(null);
     setTeamFocus(null);
   }
-  // Alerte ouverte depuis la liste : le mois de la paie concernée, la personne concernée.
-  function openAlert(alert) {
-    const month = periods.includes(alert.month) ? alert.month : period;
-    setMotionState({ direction: month >= period ? 1 : -1, cause: month === period ? "person" : "month" });
-    setPeriod(month);
-    if (alert.person) setPerson(alert.person);
-    setFilters(NO_FILTERS);
-    setPage(1);
-    setInline(null);
-    setTeamFocus(null);
-  }
   function changeFilters(next) {
     const onlySearch = next.status === filters.status && next.channel === filters.channel;
     if (!onlySearch) setMotionState({ direction: 1, cause: "filter" });
@@ -447,14 +482,31 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
     setPage(1);
     setInline(null);
   }
-  function showTeam() {
-    teamSection.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  // Le panneau de droite reste à côté du calcul ; il ne défile que s'il est sorti de l'écran.
+  function revealPane() {
+    requestAnimationFrame(() => {
+      const el = salesPane.current;
+      if (!el) return;
+      const { top, bottom } = el.getBoundingClientRect();
+      if (bottom < 120 || top > window.innerHeight * 0.6) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
   }
-  // Ligne du manque à gagner : les ventes concernées (filtre du tableau), ou le tableau de la part d'équipe.
+  function showTeam() {
+    setPane("team");
+    setTeamFocus(null);
+    revealPane();
+  }
+  // Ligne du calcul : les ventes concernées (filtre du tableau, un second clic l'enlève), ou la part d'équipe.
   function showMissed(scope, status) {
-    if (scope === "team") return setTeamFocus({ key: status });
-    changeFilters({ ...NO_FILTERS, status });
-    salesSection.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (scope === "team") {
+      setPane("team");
+      setTeamFocus({ key: status });
+      revealPane();
+      return;
+    }
+    setPane("sales");
+    changeFilters({ ...NO_FILTERS, status: pane === "sales" && filters.status === status ? "ALL" : status });
+    revealPane();
   }
   function openEdit(ref, label) {
     if (ref === statement.totalCell) {
@@ -464,7 +516,7 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
     setEditor({ ref, label });
   }
 
-  const inlineRow = inline && saleRows.find((r) => r.ref === inline.ref);
+  const inlineRow = inline && paneRows.find((r) => r.ref === inline.ref);
   const inlineView = inline && inlineRow && (() => {
     const valid = COEFFICIENT.test(inline.text.trim());
     let preview = null;
@@ -500,41 +552,29 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
       <div className={`vr-app vr-embedded ${darkMode ? "vr-dark" : ""}`}>
         <main className="vr-main">
           <header className="vr-heading">
-            <div><div className="vr-eyebrow">ÉQUIPE COMMERCIALE</div><h1>Variables & rémunérations</h1></div>
+            <div><h1>Variables & rémunérations</h1><p className="vr-sub">Équipe commerciale</p></div>
             <div className="vr-heading-actions">
-              {changedCount > 0 && (
-                <button type="button" className="vr-text-button" onClick={() => setPanel("reset")}><Undo2 size={14} />Annuler les ajustements</button>
-              )}
               <MonthNav periods={periods} value={period} direction={motionState.direction} onChange={changePeriod} />
             </div>
           </header>
           {(blockingError || saveError) && <div className="vr-error vr-banner" role="alert">{blockingError || saveError}</div>}
-          <PayrollAlerts source={source} alerts={alerts} onOpen={openAlert} />
           <div className="vr-layout">
             <TeamList source={source} period={period} rows={team} totals={totals} selected={row.person} direction={motionState.direction} onSelect={selectPerson} />
             <section className="vr-content">
-              <PersonCard
+              <PersonHero
                 source={source}
                 row={row}
                 model={model}
                 error={result.error}
+                figures={figures}
                 settings={settings}
                 monthText={monthText}
                 readingDay={readingDay}
                 entry={entry}
                 teamShare={teamShare}
-                missed={missed}
-                gross={gross}
-                carried={carried}
                 onCoefficients={() => setPanel("coefficients")}
                 onTiers={() => setPanel("rules")}
                 onHistory={() => setPanel("history")}
-                onFixed={() => setPanel("fixed")}
-                onBreakdown={() => setPanel("breakdown")}
-                onTeam={showTeam}
-                onMissed={showMissed}
-                onBonusAdd={() => setPanel("bonus")}
-                onBonusRemove={(b) => updateSettings({ ...settings, bonuses: settings.bonuses.filter((x) => x.id !== b.id) }, "Retrait de prime", b.label)}
                 tierPending={tierPending?.statementId === statement.id ? tierPending : null}
                 onTierValidate={async (next) => {
                   if (tierPending) return;
@@ -547,49 +587,69 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
                     setTierPending(null);
                   }
                 }}
-                onCheckRules={() => setPanel("rules")}
                 onPayslip={downloadPayslip}
                 payslipBusy={payslipBusy}
               />
-              <div ref={salesSection} className="vr-sales-anchor">
-                <SalesTable
-                  readingDay={readingDay}
-                  period={period}
-                  groups={groups}
-                  total={saleRows.length}
-                  rows={shown}
-                  counts={counts}
-                  breakdown={breakdown}
-                  filters={filters}
-                  onFilters={changeFilters}
-                  page={currentPage}
-                  pages={pages}
-                  onPage={(p) => { setMotionState({ direction: p > currentPage ? 1 : -1, cause: "filter" }); setPage(p); }}
-                  bodyKey={`${statement.id}|${filters.status}|${filters.channel}|${currentPage}`}
-                  rowEntry={rowEntry}
-                  rowDelay={navigating ? TABLE_DELAY : 0}
-                  inline={inlineView}
-                  onInline={inlineApi}
-                  onDeal={(r) => setPanel({ type: "deal", row: r })}
-                  onEdit={openEdit}
-                />
-              </div>
-              {teamTable && (
-                <div ref={teamSection} className="vr-sales-anchor">
-                  <TeamShareTable
-                    source={source}
-                    groups={teamTable}
-                    period={period}
-                    total={teamShare.amount}
-                    missedTotal={teamTable.missed}
-                    settings={settings}
-                    bodyKey={statement.id}
-                    rowEntry={rowEntry}
-                    rowDelay={navigating ? TABLE_DELAY : 0}
-                    onEdit={openEdit}
-                    focus={teamFocus}
-                    onRules={() => setPanel("coefficients")}
+              {!result.error && (
+                <div className="vr-split">
+                  <PersonCalc
+                    row={row}
+                    model={model}
+                    figures={figures}
+                    entry={entry}
+                    missed={missed}
+                    carried={carried}
+                    active={activeLine}
+                    onTiers={() => setPanel("rules")}
+                    onFixed={() => setPanel("fixed")}
+                    onBreakdown={() => setPanel("breakdown")}
+                    onTeam={showTeam}
+                    onMissed={showMissed}
+                    onBonusAdd={() => setPanel("bonus")}
+                    onBonusRemove={(b) => updateSettings({ ...settings, bonuses: settings.bonuses.filter((x) => x.id !== b.id) }, "Retrait de prime", b.label)}
                   />
+                  <div ref={paneRef} className="vr-pane">
+                    {pane === "team" && teamTable ? (
+                      <TeamShareTable
+                        tabs={<PaneTabs pane={pane} onPane={setPane} sales={saleRows.length} team={teamTable.counted.length} />}
+                        source={source}
+                        groups={teamTable}
+                        period={period}
+                        total={teamShare.amount}
+                        missedTotal={teamTable.missed}
+                        settings={settings}
+                        bodyKey={statement.id}
+                        rowEntry={rowEntry}
+                        rowDelay={navigating ? TABLE_DELAY : 0}
+                        onEdit={openEdit}
+                        focus={teamFocus}
+                        onRules={() => setPanel("coefficients")}
+                      />
+                    ) : (
+                      <SalesTable
+                        tabs={<PaneTabs pane="sales" onPane={setPane} sales={saleRows.length} team={teamTable ? teamTable.counted.length : null} />}
+                        readingDay={readingDay}
+                        period={period}
+                        groups={groups}
+                        rows={shown}
+                        counts={counts}
+                        breakdown={breakdown}
+                        filters={filters}
+                        onFilters={changeFilters}
+                        page={currentPage}
+                        pages={pages}
+                        onPage={(p) => { setMotionState({ direction: p > currentPage ? 1 : -1, cause: "filter" }); setPage(p); }}
+                        bodyKey={`${statement.id}|${filters.status}|${filters.channel}|${currentPage}`}
+                        rowEntry={rowEntry}
+                        rowDelay={navigating ? TABLE_DELAY : 0}
+                        inline={inlineView}
+                        onInline={inlineApi}
+                        onDeal={(r) => setPanel({ type: "deal", row: r })}
+                        onEdit={openEdit}
+                        onChoice={(r) => setPanel({ type: "choice", ref: r.ref })}
+                      />
+                    )}
+                  </div>
                 </div>
               )}
             </section>
@@ -700,6 +760,21 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
               }}
             />
           )}
+          {panel?.type === "choice" && paneRows.some((r) => r.ref === panel.ref) && (() => {
+            const choiceRow = paneRows.find((r) => r.ref === panel.ref);
+            const contractId = choiceRow.entry.contractId;
+            return (
+              <SaleChoice
+                key={`choice-${panel.ref}`}
+                row={choiceRow}
+                period={statement.period}
+                currentMonth={currentMonth || statement.period}
+                history={draft.audit.filter((a) => a.action === SALE_CHOICE_ACTION && (a.after?.sale === contractId || a.before?.sale === contractId))}
+                onClose={() => setPanel(null)}
+                onSave={(next) => saveSaleChoice(choiceRow, next)}
+              />
+            );
+          })()}
           {panel === "history" && (
             <Modal key="history" title="Historique des modifications" subtitle={who} onClose={() => setPanel(null)} wide>
               <div className="vr-history">
@@ -723,26 +798,24 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
               </div>
             </Modal>
           )}
-          {panel === "reset" && (
-            <Modal key="reset" title="Revenir aux valeurs calculées ?" subtitle="Tous les ajustements de l’équipe, sur tous les mois. L’historique est conservé." onClose={() => setPanel(null)}>
-              <div className="vr-dialog-footer">
-                <button type="button" className="vr-button" onClick={() => setPanel(null)}>Annuler</button>
-                <button
-                  type="button"
-                  className="vr-button primary"
-                  onClick={async () => {
-                    const saved = await commit({ ...emptyDraft(source.sha256), audit: draft.audit }, "Réinitialisation", "Tous les ajustements", draft.changes, {});
-                    setPanel(null);
-                    if (saved) notify("Valeurs calculées restaurées");
-                  }}
-                >
-                  Revenir aux valeurs calculées
-                </button>
-              </div>
-            </Modal>
-          )}
         </AnimatePresence>
       </div>
     </MotionConfig>
+  );
+}
+
+// Onglets du panneau de droite (head : ses ventes ou la part d'équipe), pastille blanche qui glisse.
+function PaneTabs({ pane, onPane, sales, team }) {
+  const tabs = [["sales", "Ses ventes", sales], ...(team == null ? [] : [["team", "Part d’équipe", team]])];
+  if (tabs.length === 1) return <h3 className="vr-pane-title">Ses ventes <span className="vr-count vr-num">{sales}</span></h3>;
+  return (
+    <div className="vr-pane-tabs" role="tablist" aria-label="Ventes affichées">
+      {tabs.map(([key, label, count]) => (
+        <button type="button" role="tab" key={key} aria-selected={pane === key} className={pane === key ? "active" : ""} onClick={() => onPane(key)}>
+          {pane === key && <Motion.span layoutId="vr-pane-thumb" className="vr-pane-thumb" transition={INDICATOR} />}
+          <span>{label}</span><span className="vr-count vr-num">{count}</span>
+        </button>
+      ))}
+    </div>
   );
 }
