@@ -11,6 +11,7 @@ import { ContactMore, RankTag, useContactEntries, WhatsAppTag } from '../compone
 import { Barcode, OnboardedPass, OnboardedSeal } from '../components/OnboardingPass.jsx';
 import WeatherCaseComposer, { WeatherQualification, WeatherScaleGuide } from '../components/WeatherCaseComposer';
 import { WEATHER, weatherPresentation, weatherFilter, weatherRatingLabel } from '../utils/weatherCase';
+import { departementLabel } from '../utils/departements';
 import AppointmentConfirmation from "../components/booking/AppointmentConfirmation";
 import LaunchRescheduleModal from "../components/BoardLaunchReschedule";
 import BoardIntegrationSheet from "../components/BoardIntegrationSheet";
@@ -335,7 +336,8 @@ const splitName = (full) => {
 // Colonnes de base (format de la feuille RH). "Scoring" = note météo (1-5) ; Statut/Suivi
 // planifié restent vides (renseignés par l'équipe). + colonnes météo (bande/note/auteur/date)
 // pour permettre l'automatisation en aval.
-const CSV_HEADERS = ["Client", "Scoring", "Statut", "Suivi planifié", "Numéro", "First name", "Last name", "email", "Météo (bande)", "Note météo", "Noté par", "Noté le"];
+const CSV_HEADERS = ["Client", "Scoring", "Statut", "Suivi planifié", "Numéro", "First name", "Last name", "email", "Météo (bande)", "Note météo", "Noté par", "Noté le",
+  "N° client", "Ville", "Code postal", "Département", "Secteur"];
 const _csvCell = (v) => {
   const s = (v ?? "").toString();
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
@@ -357,7 +359,9 @@ const rowToCsvCells = (r) => {
   const email = ov(r, "email_ovr", "email") || "";
   const band = weatherPresentation(r.meteo_score, r.meteo_context)?.label || "";
   const meteoAt = r.meteo_at ? String(r.meteo_at).slice(0, 16).replace("T", " ") : "";
-  return [client, r.meteo_score ?? "", "", "", phone, first, last, email, band, r.meteo_note || "", r.meteo_by || "", meteoAt];
+  return [client, r.meteo_score ?? "", "", "", phone, first, last, email, band, r.meteo_note || "", r.meteo_by || "", meteoAt,
+    r.numero_client || "", r.client_city || "", r.client_postal_code || "", departementLabel(r.client_department),
+    r.secteur_activite ? secteurLabel(r.secteur_activite) : ""];
 };
 const exportRowsToCsv = (rows, label) => {
   const lines = [CSV_HEADERS, ...rows.map(rowToCsvCells)].map((cells) => cells.map(_csvCell).join(","));
@@ -411,6 +415,14 @@ const ROW_TD = { padding: "12px 14px", fontSize: 13, color: TEXT, borderTop: "1p
 // Type d'entreprise du NDA (client_data.business_type), déduit du code NAF trouvé sur Pappers.
 // Seule l'orthographe de la valeur enregistrée « Micro créche » est corrigée à l'affichage.
 const secteurLabel = (v) => (v === "Micro créche" ? "Micro-crèche" : v);
+// Secteurs proposés quand on corrige celui d'un client (dev 03/12/2026) : ceux du NDA et les niches du registre.
+// Un autre secteur peut être saisi.
+const SECTEUR_CHOICES = ["Micro créche", "Restauration", "BTP", "Transport et logistique", "Commerce de détail", "Conseil",
+  "Services à la personne", "Commerce de gros", "Services aux entreprises", "Holding", "Boulangerie", "Nettoyage", "Esthétique",
+  "Industrie", "Formation", "Automobile", "Architecture et ingénierie", "Hôtellerie", "Immobilier", "Santé", "Ambulance",
+  "Sport et loisirs", "Salle de sport", "Grande Distribution", "Tech", "Coiffure", "Communication et médias",
+  "Finance et assurance", "Dentiste", "Agriculture", "Sécurité", "Pharmacie", "Tertiaire", "Générales"];
+const sectorKey = (r) => r.secteur_activite || "none";
 // Une icône dessinée par secteur de la liste du NDA, en deux tons : trait marine, volumes en bleu
 // Owner pâle ; seuls la croix de l'ambulance et celle de la pharmacie gardent leur couleur.
 // Secteur inconnu : l'immeuble de « Générales ».
@@ -993,10 +1005,13 @@ const SIG_MENU_H = 300;
 // scroll/resize, flip vers le haut près du bord). Sert les familles « Onboarding »
 // et « Programmes » (demande dev 2026-09-03 : moins de gros blocs dans la barre).
 // Multi-sélection = UNION au sein du menu. `items` : [{ key, label, icon, count }].
-function ChecklistMenu({ label, title, icon, items, selected, onToggle, onClear }) {
+function ChecklistMenu({ label, title, icon, items, selected, onToggle, onClear, searchable = false }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState(null);
+  const [find, setFind] = useState("");
   const btnRef = useRef(null);
+  const fold = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const shown = searchable && find.trim() ? items.filter((it) => fold(it.label).includes(fold(find.trim()))) : items;
   useEffect(() => {
     if (!open) return undefined;
     const close = () => setOpen(false);
@@ -1009,8 +1024,10 @@ function ChecklistMenu({ label, title, icon, items, selected, onToggle, onClear 
     e.stopPropagation();
     if (open) { setOpen(false); return; }
     const r = btnRef.current.getBoundingClientRect();
-    const up = r.bottom + 240 > window.innerHeight && r.top > 240;
+    const h = searchable ? 420 : 240;
+    const up = r.bottom + h > window.innerHeight && r.top > h;
     setPos({ top: up ? r.top - 4 : r.bottom + 4, left: r.left, up });
+    setFind("");
     setOpen(true);
   };
   return (
@@ -1027,12 +1044,16 @@ function ChecklistMenu({ label, title, icon, items, selected, onToggle, onClear 
       {open && pos && createPortal(
         <>
           <div onClick={() => setOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 10050 }} />
-          <div style={{ position: "fixed", ...(pos.up ? { bottom: window.innerHeight - pos.top } : { top: pos.top }), left: pos.left, zIndex: 10051, background: CARD, border: `1px solid ${BORDER}`, borderRadius: 14, boxShadow: "0 14px 34px rgba(28,27,25,.10), 0 2px 6px rgba(28,27,25,.04)", padding: 5, minWidth: 236, fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif", animation: "obMenuIn 0.15s cubic-bezier(0.16,1,0.3,1) both", transformOrigin: pos.up ? "bottom left" : "top left" }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "6px 8px 8px" }}>
+          <div style={{ position: "fixed", ...(pos.up ? { bottom: window.innerHeight - pos.top } : { top: pos.top }), left: pos.left, zIndex: 10051, background: CARD, border: `1px solid ${BORDER}`, borderRadius: 14, boxShadow: "0 14px 34px rgba(28,27,25,.10), 0 2px 6px rgba(28,27,25,.04)", padding: 5, minWidth: searchable ? 280 : 236, fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif", animation: "obMenuIn 0.15s cubic-bezier(0.16,1,0.3,1) both", transformOrigin: pos.up ? "bottom left" : "top left" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "6px 8px 8px" }}>
               <span style={{ fontSize: 11, fontWeight: 500, color: MUTED, textTransform: "uppercase", letterSpacing: "0.04em" }}>{title}</span>
               {active && <button type="button" onClick={onClear} style={{ border: "none", background: "transparent", color: "#55514b", fontSize: 11.5, fontWeight: 500, cursor: "pointer", fontFamily: "inherit", padding: 0 }}>Tout effacer</button>}
             </div>
-            {items.map((it) => {
+            {searchable && (
+              <input value={find} onChange={(e) => setFind(e.target.value)} autoFocus placeholder="Rechercher…" className="ob-menu-find" />
+            )}
+            <div style={searchable ? { maxHeight: 340, overflowY: "auto" } : undefined}>
+            {shown.map((it) => {
               const on = selected.includes(it.key);
               return (
                 <button key={it.key} type="button" onClick={() => onToggle(it.key)}
@@ -1055,6 +1076,7 @@ function ChecklistMenu({ label, title, icon, items, selected, onToggle, onClear 
                 </button>
               );
             })}
+            </div>
           </div>
         </>,
         document.body,
@@ -1407,6 +1429,9 @@ export default function OptilexBoard({ embed = false }) {
   // Familles regroupées en menus (demande dev 2026-09-03, barre trop chargée) :
   // multi-sélection = UNION au sein du menu, la famille reste en ET avec le reste.
   const [programmeSel, setProgrammeSel] = useState([]);    // clés de CS_FILTERS (menu « Programmes »)
+  // Département et secteur (dev 03/12/2026, préparation des témoignages) : union des cases cochées, « none » = non renseigné.
+  const [depSel, setDepSel] = useState([]);
+  const [sectorSel, setSectorSel] = useState([]);
   const [onboardingSel, setOnboardingSel] = useState([]);  // 'venir' | 'done' | 'confirm' | 'todo' | 'noshow' | 'recaler'
   // Portefeuille client (dev 13/11/2026) : CSM du board (serveur) et CSM cochés dans « Affiner » (union, « none » =
   // sans CSM). Coché, le board entier se réduit au portefeuille : onglets, compteurs et liste.
@@ -1547,7 +1572,8 @@ export default function OptilexBoard({ embed = false }) {
     const situationOf = (r) => onboardingSituation(r, today, {
       exited: isOutOfOnboarding(displayEtat(r)), includeExited: etatsSel.length > 0,
     });
-    const passes = (r, withOnboarding = true) => {
+    // `skip` : même vue sans le menu Département ou Secteur, socle de ses propres compteurs.
+    const passes = (r, withOnboarding = true, skip = null) => {
       // « Tous » regroupe les clients actuels et anciens, pas les prospects.
       // Le statut du contrat ne suffit pas : un client peut avoir un contrat expiré.
       if (activeCats.length === 0 && r.is_pending_contract) return false;
@@ -1555,6 +1581,8 @@ export default function OptilexBoard({ embed = false }) {
       if (critsSel.length > 0 && !critsSel.every((cat) => matchesCat(r, cat))) return false;
       // Menu « Programmes » : UNION des cases cochées (CS_FILTERS).
       if (programmeSel.length > 0 && !CS_FILTERS.some((f) => programmeSel.includes(f.key) && f.test(r))) return false;
+      if (skip !== "dep" && depSel.length > 0 && !depSel.includes(r.client_department || "none")) return false;
+      if (skip !== "sector" && sectorSel.length > 0 && !sectorSel.includes(sectorKey(r))) return false;
       // Menu « Onboarding » : UNION des situations cochées, qui sont EXCLUSIVES (voir situationOf).
       if (withOnboarding && onboardingSel.length > 0) {
         const situation = situationOf(r);
@@ -1578,7 +1606,7 @@ export default function OptilexBoard({ embed = false }) {
       return true;
     };
     return { passes, situationOf };
-  }, [etatFilter, multiFilter, sigRange, dateTarget, q, programmeSel, onboardingSel]);
+  }, [etatFilter, multiFilter, sigRange, dateTarget, q, programmeSel, onboardingSel, depSel, sectorSel]);
 
   // Base : toutes les lignes passant les filtres SAUF la météo. Sert de socle à la vue finale
   // ET aux compteurs par bande (qui restent stables quand on coche/décoche une bande météo).
@@ -1617,6 +1645,20 @@ export default function OptilexBoard({ embed = false }) {
     }
     return c;
   }, [preMeteoRows]);
+
+  // Compteurs des menus Département et Secteur : la vue affichée (onglet, filtres, météo) sans ce menu.
+  const facetCounts = useMemo(() => {
+    const dep = {}, sector = {};
+    for (const r of portfolioRows) {
+      if (!matchesMeteo(r, meteoFilter)) continue;
+      if (viewFilter.passes(r, true, "dep")) { const k = r.client_department || "none"; dep[k] = (dep[k] || 0) + 1; }
+      if (viewFilter.passes(r, true, "sector")) { const k = sectorKey(r); sector[k] = (sector[k] || 0) + 1; }
+    }
+    return { dep, sector };
+  }, [portfolioRows, viewFilter, meteoFilter]);
+  const facetItems = (counts, selected, label, icon) => [...new Set([...Object.keys(counts), ...selected])]
+    .map((key) => ({ key, label: key === "none" ? "Non renseigné" : label(key), count: counts[key] || 0, icon: icon?.(key) }))
+    .sort((a, b) => (a.key === "none") - (b.key === "none") || b.count - a.count || a.label.localeCompare(b.label, "fr"));
 
   // Vue finale = base pré-météo + filtre bande météo (union des bandes cochées ; "none" = non noté).
   const filtered = useMemo(() => {
@@ -1683,8 +1725,9 @@ export default function OptilexBoard({ embed = false }) {
     mutSeq.current += 1;
     let snapshot = null;   // ligne d'avant la MAJ optimiste, pour rollback si le PATCH échoue
     // Le Client Success qui coche ou décoche l'onboarding tranche un « à confirmer » : le back efface le marqueur.
-    const local = ("rdv_onboarding_done" in changes && ONBOARDING_FLOW_ROLES.includes(roleOf()))
+    let local = ("rdv_onboarding_done" in changes && ONBOARDING_FLOW_ROLES.includes(roleOf()))
       ? { ...changes, onboarding_to_confirm: false } : changes;
+    if (changes.client_sector) local = { ...local, secteur_activite: changes.client_sector };
     setRows((prev) => prev.map((r) => {
       if (r.numero_client !== numero) return r;
       snapshot = r;
@@ -1933,6 +1976,8 @@ export default function OptilexBoard({ embed = false }) {
     ...(sigRange.from || sigRange.to ? [{ key: "date", group: dateTarget === "onboarding" ? "Onboarding" : "Signature", label: sigRangeLabel(sigRange.from, sigRange.to), clear: () => setSigRange({ from: "", to: "" }) }] : []),
     ...onboardingSel.map((k) => ({ key: `onb-${k}`, group: "Onboarding", label: ONBOARDING_TAGS[k] || k, clear: () => setOnboardingSel((p) => p.filter((x) => x !== k)) })),
     ...programmeSel.map((k) => ({ key: `prog-${k}`, group: "Programme", label: CS_FILTERS.find((f) => f.key === k)?.tag || k, clear: () => setProgrammeSel((p) => p.filter((x) => x !== k)) })),
+    ...depSel.map((k) => ({ key: `dep-${k}`, group: "Département", label: k === "none" ? "Non renseigné" : departementLabel(k), clear: () => setDepSel((p) => p.filter((x) => x !== k)) })),
+    ...sectorSel.map((k) => ({ key: `sect-${k}`, group: "Secteur", label: k === "none" ? "Non renseigné" : secteurLabel(k), clear: () => setSectorSel((p) => p.filter((x) => x !== k)) })),
     ...csmSel.map((k) => ({ key: `csm-${k}`, group: "CSM", label: csmTagLabel(k, csmById), clear: () => setCsmSel((p) => p.filter((x) => x !== k)) })),
     ...(q ? [{ key: "q", group: "Recherche", label: `« ${q} »`, clear: () => setQ("") }] : []),
   ];
@@ -1959,6 +2004,8 @@ export default function OptilexBoard({ embed = false }) {
     setSigRange({ from: "", to: "" });
     setOnboardingSel([]);
     setProgrammeSel([]);
+    setDepSel([]);
+    setSectorSel([]);
     setCsmSel([]);
     setQ("");
   };
@@ -2008,6 +2055,19 @@ export default function OptilexBoard({ embed = false }) {
         .ag-item.is-cancelled .ag-time,.ag-item.is-cancelled .ag-tx strong{color:#a8a39b}
         .ag-item.is-cancelled .ag-tx strong{text-decoration:line-through}
         .ob-contact{gap:8px}
+        /* Menus longs (Département, Secteur) : recherche en tête. */
+        .ob-menu-find{box-sizing:border-box;width:calc(100% - 12px);margin:0 6px 6px;padding:8px 10px;border:1px solid #e8e4de;border-radius:9px;font:inherit;font-size:12.5px;color:${TEXT};outline:0}
+        .ob-menu-find:focus{border-color:#d8d3cb;box-shadow:0 0 0 3px rgba(43,41,39,.05)}
+        /* Secteur corrigé à la main dans la fiche. */
+        .ob-sector-pick{position:relative;display:inline-flex;min-width:0}
+        .ob-sector-btn{display:inline-flex;align-items:center;min-width:0;margin:-4px -8px;padding:4px 8px;border:0;border-radius:8px;background:transparent;font:inherit;color:inherit;cursor:pointer;text-align:left}
+        .ob-sector-btn:hover{background:#f7f5f2}
+        .ob-sector-pop{position:absolute;top:calc(100% + 8px);left:-8px;z-index:40;width:280px;padding:8px;border:1px solid #ece9e4;border-radius:16px;background:${CARD};box-shadow:0 14px 34px rgba(28,27,25,.10),0 2px 6px rgba(28,27,25,.04)}
+        .ob-sector-pop input{box-sizing:border-box;width:100%;margin-bottom:6px;padding:8px 10px;border:1px solid #e8e4de;border-radius:9px;font:inherit;font-size:12.5px;color:${TEXT};outline:0}
+        .ob-sector-pop input:focus{border-color:#d8d3cb;box-shadow:0 0 0 3px rgba(43,41,39,.05)}
+        .ob-sector-list{max-height:260px;overflow-y:auto}
+        .ob-sector-list button{display:flex;align-items:center;gap:9px;width:100%;padding:7px 8px;border:0;border-radius:7px;background:transparent;font:inherit;font-size:12.5px;font-weight:500;color:${TEXT};text-align:left;cursor:pointer}
+        .ob-sector-list button:hover,.ob-sector-list button.is-on{background:#f7f5f2}
         /* Témoignage : petite fenêtre « un mot pour Morgane ». */
         .tm-anchor{position:relative;display:inline-flex}
         .tm-pop{position:absolute;top:calc(100% + 8px);right:0;z-index:40;width:330px;padding:16px;border:1px solid #ece9e4;border-radius:20px;background:${CARD};box-shadow:0 14px 34px rgba(28,27,25,.10),0 2px 6px rgba(28,27,25,.04);transform-origin:top right;font-weight:500}
@@ -2718,6 +2778,18 @@ export default function OptilexBoard({ embed = false }) {
                 selected={programmeSel}
                 onToggle={(k) => setProgrammeSel((p) => (p.includes(k) ? p.filter((x) => x !== k) : [...p, k]))}
                 onClear={() => setProgrammeSel([])} />
+              <ChecklistMenu label="Département" title="Département du client" searchable
+                icon={(c) => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" /><circle cx="12" cy="10" r="3" /></svg>}
+                items={facetItems(facetCounts.dep, depSel, departementLabel)}
+                selected={depSel}
+                onToggle={(k) => setDepSel((p) => (p.includes(k) ? p.filter((x) => x !== k) : [...p, k]))}
+                onClear={() => setDepSel([])} />
+              <ChecklistMenu label="Secteur" title="Secteur d'activité" searchable
+                icon={(c) => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" /><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" /></svg>}
+                items={facetItems(facetCounts.sector, sectorSel, secteurLabel, (k) => (k === "none" ? null : <SectorIcon secteur={k} size={16} />))}
+                selected={sectorSel}
+                onToggle={(k) => setSectorSel((p) => (p.includes(k) ? p.filter((x) => x !== k) : [...p, k]))}
+                onClear={() => setSectorSel([])} />
               {/* Portefeuille client (dev 13/11/2026) : un ou plusieurs CSM, ou les clients sans CSM. Nombre de clients
                   de chaque portefeuille, tous états confondus ; coché, tout le board ne montre plus que ces clients. */}
               {csmList.length > 0 && (
@@ -3623,6 +3695,52 @@ function FirstNameValue({ first, others }) {
     </span>
   );
 }
+// Secteur corrigé à la main (dev 03/12/2026, « beaucoup d'erreurs ») : un secteur de la liste ou un autre saisi.
+// Il prime sur le registre et le NDA ; tout le board le reprend (tableau, filtre, export).
+function SectorPicker({ value, editable, onSave }) {
+  const [open, setOpen] = useState(false);
+  const [find, setFind] = useState("");
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const down = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    const key = (e) => { if (e.key === "Escape") { e.stopPropagation(); setOpen(false); } };
+    document.addEventListener("mousedown", down);
+    document.addEventListener("keydown", key, true);
+    return () => { document.removeEventListener("mousedown", down); document.removeEventListener("keydown", key, true); };
+  }, [open]);
+  const fold = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const typed = find.trim().replace(/\s+/g, " ");
+  const choices = SECTEUR_CHOICES.filter((c) => !typed || fold(secteurLabel(c)).includes(fold(typed)));
+  const exact = SECTEUR_CHOICES.some((c) => fold(secteurLabel(c)) === fold(typed) || fold(c) === fold(typed));
+  const pick = (v) => { setOpen(false); setFind(""); if (v && v !== value) onSave(v); };
+  const current = value
+    ? <span className="ob-pv-line"><SectorIcon secteur={value} size={18} />{secteurLabel(value)}</span>
+    : <span className="ob-pv-none">Non renseigné</span>;
+  if (!editable) return current;
+  return (
+    <span ref={ref} className="ob-sector-pick">
+      <button type="button" className="ob-sector-btn" onClick={() => setOpen((o) => !o)} aria-expanded={open}>{current}</button>
+      {open && (
+        <div role="dialog" aria-label="Secteur d'activité" className="ob-sector-pop">
+          <input value={find} onChange={(e) => setFind(e.target.value)} autoFocus maxLength={80} placeholder="Secteur…"
+            onKeyDown={(e) => { if (e.key === "Enter" && typed) { e.preventDefault(); pick(choices.length === 1 ? choices[0] : typed); } }} />
+          <div className="ob-sector-list">
+            {choices.map((c) => (
+              <button key={c} type="button" className={c === value ? "is-on" : ""} onClick={() => pick(c)}>
+                <SectorIcon secteur={c} size={16} />{secteurLabel(c)}
+              </button>
+            ))}
+            {typed && !exact && (
+              <button type="button" onClick={() => pick(typed)}><SectorIcon secteur="Générales" size={16} />« {typed} »</button>
+            )}
+          </div>
+        </div>
+      )}
+    </span>
+  );
+}
+
 function PropRow({ icon, label, children, top = 0, wrap = false, copy, copyLabel }) {
   return (
     <div className={`ob-prop${top ? " is-top" : ""}${wrap ? " is-wrap" : ""}`}>
@@ -3849,9 +3967,8 @@ function ClientInfoSection({ row, num, patch, onEmailSaved, changeEtat, onContac
               </span>
             </PropRow>
             <PropRow icon="secteur" label="Secteur">
-              {row.secteur_activite
-                ? <span className="ob-pv-line"><SectorIcon secteur={row.secteur_activite} size={18} />{secteurLabel(row.secteur_activite)}</span>
-                : <span className="ob-pv-none">Non renseigné</span>}
+              <SectorPicker value={row.secteur_activite} editable={!!num && !isBoardReadOnly()}
+                onSave={(v) => patch(num, { client_sector: v })} />
             </PropRow>
             {/* CSM attitré et suivi Client Success (lettre de mission, Trustpilot, programmes) : ici depuis le 16/11/2026. */}
             <CsmRows row={row} num={num} patch={patch} onChanged={onChanged} />
@@ -3875,6 +3992,9 @@ function ClientInfoSection({ row, num, patch, onEmailSaved, changeEtat, onContac
                 n'apparaissent qu'au clic sur « voir le détail ». */}
             <PropRow icon="contact" label="Prénom du client" copy={row.client_first_name} copyLabel="le prénom du client">{row.client_first_name ? <FirstNameValue first={row.client_first_name} others={row.client_other_first_names} /> : <span className="ob-pv-none">À compléter</span>}</PropRow>
             <PropRow icon="ville" label="Ville" copy={row.client_city} copyLabel="la ville">{row.client_city ? <span className="ob-pv-text" title={row.client_city}>{row.client_city}</span> : <span className="ob-pv-none">À compléter</span>}</PropRow>
+            <PropRow icon="ville" label="Département" copy={row.client_postal_code || ""} copyLabel="le code postal">{row.client_department
+              ? <span className="ob-pv-text">{departementLabel(row.client_department)} <span className="ob-pv-none">· {row.client_postal_code}</span></span>
+              : <span className="ob-pv-none">Non renseigné</span>}</PropRow>
             <PropRow icon="societe" label="Société" copy={companyName(row)} copyLabel="la société">{companyName(row) ? <span className="ob-pv-text" title={companyName(row)}>{companyName(row)}</span> : <span className="ob-pv-none">—</span>}</PropRow>
             <PropRow icon="numero" label="N° client" copy={num} copyLabel="le numéro client">{num || <span className="ob-pv-none">Contrat en cours d'envoi</span>}</PropRow>
             <PropRow icon="siren" label="SIREN" copy={sirenDigits(ov(row, "siren_ovr", "siren"))} copyLabel="le SIREN">{fmtSiren(ov(row, "siren_ovr", "siren")) || <span className="ob-pv-none">—</span>}</PropRow>
