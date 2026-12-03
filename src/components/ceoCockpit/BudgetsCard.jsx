@@ -168,7 +168,7 @@ function CampaignRow({ c, hue, withPeriod, cplMax }) {
   return (
     <li className="cp-cap-camp" style={{ '--hue': hue }}>
       <span className="cp-cap-camp-name"><i /><span>{c.name}</span>{c.active === false && <em>en pause</em>}</span>
-      <b className="fst-num">{eur2(spend)}</b>
+      <b className={`fst-num${c.over_period ? ' is-over' : ''}`}>{eur2(spend)}</b>
       <span className="fst-num">{count(leads || 0)}</span>
       <span className={`fst-num${dear ? ' is-over' : ''}`}>{leads ? eur2(spend / leads) : spend > 0 ? 'aucun lead' : '–'}</span>
       {cap != null && (
@@ -176,7 +176,7 @@ function CampaignRow({ c, hue, withPeriod, cplMax }) {
           <span className="cp-cap-camp-gauge" aria-hidden="true">
             <Motion.i initial={false} animate={{ width: `${Math.min(spend / cap, 1) * 100}%` }} transition={{ duration: 0.6, ease: EASE }} />
           </span>
-          {c.over_period ? `${signed(spend - cap)} au-dessus de sa part de ${euros(cap)}` : `${Math.round((spend / cap) * 100)} % de sa part de ${euros(cap)}`}
+          {c.over_period ? `${signed(spend - cap)} au-dessus de ${euros(cap)}` : `sur ${euros(cap)}`}
         </span>
       )}
     </li>

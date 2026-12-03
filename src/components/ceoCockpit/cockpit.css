@@ -680,10 +680,11 @@
 .cp-cap-camp-name i { flex: none; width: 9px; height: 9px; border-radius: 3px; background: var(--hue); }
 .cp-cap-camp-name > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cp-cap-camp-name em { flex: none; padding: 1px 7px; border-radius: 999px; background: #f0ede7; font-style: normal; font-size: 11px; font-weight: 400; color: var(--muted, #7c776f); }
-.cp-cap-camp > .cp-cap-share { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding-left: 17px; text-align: left; font-size: 12.5px; color: var(--muted, #7c776f); }
-.cp-cap-camp-gauge { flex: 1; height: 4px; border-radius: 2px; background: #f1eee9; overflow: hidden; }
-.cp-cap-camp-gauge i { display: block; height: 100%; border-radius: 2px; background: var(--hue); }
-.cp-cap-share.is-over .cp-cap-camp-gauge i { background: #c75a4f; }
+.cp-cap-camp > .cp-cap-share { grid-column: 1 / 3; display: flex; align-items: center; gap: 12px; margin-top: -2px; padding-left: 17px; text-align: right; font-size: 11.5px; font-weight: 400; color: var(--faint, #a29d94); }
+.cp-cap-camp-gauge { flex: 1; height: 3px; border-radius: 2px; background: #f4f1ec; overflow: hidden; }
+.cp-cap-camp-gauge i { display: block; height: 100%; border-radius: 2px; background: var(--hue); opacity: .55; }
+.cp-cap-share.is-over .cp-cap-camp-gauge i { background: #c75a4f; opacity: .7; }
+.cp-cap-camp > .cp-cap-share.is-over { font-weight: 400; color: #b4635a; }
 .cp-cap-more { align-self: flex-start; padding: 0; border: 0; background: none; font: inherit; font-size: 12.5px; color: var(--ink-2, #4a463f); text-decoration: underline;
   text-underline-offset: 3px; cursor: pointer; }
 
