@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { Pencil } from 'lucide-react';
 import apiClient from '../services/apiClient';
+import { READ_ONLY_PROPS } from '../utils/readOnlyRoles.js';
 
 const button = { padding: '7px 11px', borderRadius: 8, border: '1px solid #ece9e4', background: '#fff', color: '#1c1b19', fontFamily: 'inherit', fontSize: 12, fontWeight: 500, cursor: 'pointer' };
 
-export default function BoardOnboardingDateCorrection({ numero, initialDate, onSaved, completed = false }) {
+// `readOnly` : le bouton reste visible et désactivé (rôles en lecture seule du board).
+export default function BoardOnboardingDateCorrection({ numero, initialDate, onSaved, completed = false, readOnly = false }) {
   const [editing, setEditing] = useState(false);
   const [date, setDate] = useState(initialDate || '');
   const [busy, setBusy] = useState(false);
@@ -33,7 +35,8 @@ export default function BoardOnboardingDateCorrection({ numero, initialDate, onS
 
   return <div style={{ marginTop: -3 }}>
     {!editing ? <>
-      <button type="button" onClick={() => { setDate(initialDate || ''); setError(''); setSaved(false); setEditing(true); }} style={{ ...button, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+      <button type="button" onClick={() => { setDate(initialDate || ''); setError(''); setSaved(false); setEditing(true); }} style={{ ...button, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+        {...(readOnly ? READ_ONLY_PROPS : {})}>
         <Pencil size={13} />{completed ? 'Modifier la date de réalisation' : 'Corriger la date'}
       </button>
       {saved && <span role="status" style={{ marginLeft: 9, fontSize: 12, color: '#0b7a4b' }}>Date enregistrée</span>}

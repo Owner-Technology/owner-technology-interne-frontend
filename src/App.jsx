@@ -76,6 +76,7 @@ const OnboardingTest = lazy(() => import("./pages/OnboardingTest.jsx"));
 
 import ProtectedRoute from "./routes/ProtectedRoute.jsx";
 import { READ_ONLY_DIRECTION_ROLES } from "./utils/readOnlyRoles.js";
+import { BOARD_READ_PERMISSION, CEO_BOARD_ROLES, opensCeoBoard } from "./utils/boardAccess.js";
 import { ADS_MANAGEMENT_ROLES, WEBINAR_LEADS_ROLES } from "./utils/sidebarPermissions.js";
 import MouseDot from "./components/MouseDot.jsx";
 import CancelReasonPrompt from "./components/CancelReasonPrompt.jsx";
@@ -250,7 +251,7 @@ function App() {
         <Route
           path="/ceo/optilex-board"
           element={
-            <ProtectedRoute allowedRoles={['admin', 'ceo', 'customer_success_manager', 'finance_director', ...READ_ONLY_DIRECTION_ROLES]}>
+            <ProtectedRoute allowedRoles={[...CEO_BOARD_ROLES, ...READ_ONLY_DIRECTION_ROLES]} allowedPermission={BOARD_READ_PERMISSION}>
               <CeoOptilexBoardView />
             </ProtectedRoute>
           }
@@ -379,7 +380,9 @@ function App() {
         <Route
           path="/optilex-board"
           element={
-            <ProtectedRoute allowedRoles={['admin', 'optilex', 'finance_team']}>
+            // Les comptes du board de la direction qui suivent un lien de ce board (anciens e-mails) y sont menus, fiche comprise.
+            <ProtectedRoute allowedRoles={['admin', 'optilex', 'finance_team']}
+              refusedTo={(u) => (opensCeoBoard(u.role) ? "/ceo/optilex-board" : null)}>
               <OptilexBoardPage />
             </ProtectedRoute>
           }

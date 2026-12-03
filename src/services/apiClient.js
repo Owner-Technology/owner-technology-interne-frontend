@@ -296,6 +296,11 @@ class ApiClient {
     if (userData?.id) {
       localStorage.setItem(USER_KEY, JSON.stringify(userData));
     }
+    // Permissions relues à chaque vérification de session (dev 03/12/2026) : un accès nominatif accordé ou retiré par le
+    // serveur se voit sans reconnexion.
+    if (userData?.id && userData.permissions && typeof userData.permissions === 'object') {
+      this.setPermissions(userData.permissions);
+    }
 
     return data;
   }

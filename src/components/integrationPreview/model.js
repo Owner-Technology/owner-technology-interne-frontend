@@ -58,6 +58,7 @@ export const freshDraft = () => ({
   notes: "",
   personal_situation: "",
   professional_situation: "",
+  client_info: "",
   priorities: "",
   missions: [],
   mission_notes: "",

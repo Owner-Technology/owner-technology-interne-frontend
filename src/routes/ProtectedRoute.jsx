@@ -23,6 +23,9 @@ const ROLE_PERMISSIONS = {
 };
 
 const roleAllowed = (user, allowedRoles) => !allowedRoles || allowedRoles.includes(user.role) || user.role === 'admin';
+// `allowedPermission` : une permission servie par le serveur ouvre aussi la page (accès nominatif, ex. le board en lecture
+// seule, utils/boardAccess.js). Le serveur reste juge de chaque appel de la page.
+const permissionAllowed = (permission) => !!permission && apiClient.getPermissions()[permission] === true;
 const recentlyVerified = () => {
   const token = apiClient.getToken();
   return !!token && verified.token === token && Date.now() - verified.at < VERIFIED_FOR_MS;
@@ -31,7 +34,7 @@ const recentlyVerified = () => {
 // Toutes les routes passent par ce composant au même endroit de l'arbre : React le garde d'une page à l'autre. Le rôle est
 // donc relu à chaque rendu (jamais un état hérité de la page précédente), et la session revérifiée à chaque changement
 // de page si la dernière vérification a plus d'une minute.
-export default function ProtectedRoute({ children, allowedRoles = null }) {
+export default function ProtectedRoute({ children, allowedRoles = null, allowedPermission = null, refusedTo = null }) {
   const { pathname, search } = useLocation();
   const token = apiClient.getToken();
   const user = apiClient.getUser();
@@ -72,7 +75,13 @@ export default function ProtectedRoute({ children, allowedRoles = null }) {
     return <Navigate to="/login" replace state={{ from: `${pathname}${search}` }} />;
   }
 
-  if (!roleAllowed(user, allowedRoles)) {
+  // Page qu'une permission peut ouvrir : pas de refus avant la vérification de session. Les permissions stockées datent de
+  // la connexion ; /auth/me sert celles du moment (un accès accordé depuis s'ouvre dès le premier clic sur un lien).
+  const waitsForPermissions = status === 'checking' && !!(allowedPermission || refusedTo);
+  if (!roleAllowed(user, allowedRoles) && !permissionAllowed(allowedPermission) && !waitsForPermissions) {
+    // `refusedTo(user)` : une autre adresse de la même page pour ce compte (ex. un ancien lien du board du cabinet).
+    const elsewhere = refusedTo ? refusedTo(user) : null;
+    if (elsewhere) return <Navigate to={`${elsewhere}${search}`} replace />;
     const home = homeRouteFor(user.role);
     if (home !== pathname) return <Navigate to={home} replace state={{ refusedFrom: pathname }} />;
     return (

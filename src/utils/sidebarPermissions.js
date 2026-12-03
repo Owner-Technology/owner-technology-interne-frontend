@@ -15,6 +15,7 @@
 // dépôt est public, la liste nominative vit dans le backend.
 import { READ_ONLY_DIRECTION_ROLES } from "./readOnlyRoles.js";
 import { withoutHiddenTabs } from "./hiddenPages.js";
+import { hasBoardReadGrant } from "./boardAccess.js";
 
 export const SUB_TICKETS_ROLES = new Set(["admin", "ceo", "head_of_acquisition", "acquisition_director", "finance_director", "hr", "customer_success_manager"]);
 
@@ -96,6 +97,10 @@ const ITEM_ROLE_GATE = {
   campaigns: new Set(["ceo", "admin", "marketing", "finance_director", "head_of_acquisition", ...READ_ONLY_DIRECTION_ROLES]),
 };
 
+// Accès nominatif au board en lecture (permission servie par le serveur, utils/boardAccess.js, dev 03/12/2026) : l'onglet
+// du board rejoint la barre d'un rôle qui ne l'a pas. Rien d'autre de la section ne s'ouvre.
+const BOARD_READ_ITEMS = { produit: new Set(["optilex_board"]) };
+
 // ── Scope de navigation persistant (sessionStorage) ────────────────
 // Les vues /ceo/* sont PARTAGÉES entre contextes (CEO, RH, Acquisition) et
 // filtrent la sidebar selon le rôle du viewer -> un admin/ceo y voit TOUT.
@@ -114,8 +119,9 @@ export function setNavScope(scope) {
  * Retourne la liste des sections autorisées pour ce rôle (ou le navScope
  * actif s'il est posé). Si aucune restriction, on retourne la liste complète
  * (admin et ceo voient tout ; la direction financière et les RH, tout sauf les onglets réservés).
+ * `permissions` : celles du compte connecté (stockées à la connexion par défaut) ; seul l'accès nominatif au board y est lu.
  */
-export function getVisibleSections(allSections, role) {
+export function getVisibleSections(allSections, role, permissions) {
   let effective = role;
   try {
     const scope = sessionStorage.getItem("navScope");
@@ -133,12 +139,15 @@ export function getVisibleSections(allSections, role) {
   const allowed = ROLE_SECTIONS[effective];
   if (!allowed) return allSections;
   const itemsFilter = ROLE_ITEMS[effective];
+  const extra = hasBoardReadGrant(permissions) ? BOARD_READ_ITEMS : {};
   return allSections
-    .filter((s) => allowed.has(s.key))
+    .filter((s) => allowed.has(s.key) || extra[s.key])
     .map((s) => {
+      const add = extra[s.key];
+      if (!allowed.has(s.key)) return { ...s, items: (s.items || []).filter((it) => add.has(it.id)) };
       const f = itemsFilter && itemsFilter[s.key];
       if (!f) return s;
-      return { ...s, items: (s.items || []).filter((it) => f.has(it.id)) };
+      return { ...s, items: (s.items || []).filter((it) => f.has(it.id) || (add && add.has(it.id))) };
     })
     // Une section vidée par le filtre d'onglets ne s'affiche pas.
     .filter((s) => (s.items || []).length > 0);
