@@ -103,7 +103,7 @@ import ContactList from './ContactList.jsx';
 import ResponsibleSelect from './components/ResponsibleSelect.jsx';
 // État board Owner/Opti'Lex : briques exportées par le board (source de
 // vérité des états) + cellule picker partagée avec la TableView.
-import { ETAT_STYLE, displayEtat } from '../OptilexBoard.jsx';
+import { ETAT_STYLE, displayEtat, secteurLabel, SectorIcon } from '../OptilexBoard.jsx';
 import BoardEtatCell from './components/BoardEtatCell.jsx';
 import ExitClientDialog from './components/ExitClientDialog.jsx';
 import FreeMonthDialog from './components/FreeMonthDialog.jsx';
@@ -1781,7 +1781,7 @@ const CONTRACT_GROUPS = [
   { key: 'identity', label: 'Identité' },
   { key: 'contract', label: 'Contrat' },
 ];
-const IDENTITY_ROW_LABELS = new Set(['Client n°', 'Société', 'Nom du client', 'Personnes du NDA', 'Sales']);
+const IDENTITY_ROW_LABELS = new Set(['Client n°', 'Société', 'Secteur', 'Nom du client', 'Personnes du NDA', 'Sales', 'Référente']);
 
 function ContractInfoList({
   client, profile, focusedRow, boardRow, canEdit, canEditMoney, onCopied, readOnly = false,
@@ -1948,6 +1948,15 @@ function ContractInfoList({
         ),
         edit: { key: 'societe', allowed: canEdit, label: 'Modifier les sociétés' },
       },
+    // Secteur d'activité du board Owner / Opti'Lex, en lecture : sous « Société », plus dans le tableau.
+    { Icon: CompanyIcon, label: 'Secteur',
+      value: boardRow?.secteur_activite ? secteurLabel(boardRow.secteur_activite) : undefined,
+      node: boardRow?.secteur_activite ? (
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 13.5, fontWeight: 500, color: N.text }}>
+          <SectorIcon secteur={boardRow.secteur_activite} size={17} />
+          {secteurLabel(boardRow.secteur_activite)}
+        </span>
+      ) : undefined },
     {
       Icon: profile?.representatives?.length > 1 ? PeopleIcon : ClientIcon,
       label: profile?.representatives?.length > 1 ? 'Personnes du NDA' : 'Nom du client',
@@ -2004,6 +2013,8 @@ function ContractInfoList({
           <LatestSalesComment note={salesNote} onOpen={() => onOpenSalesNote?.(salesNote.id)} />
         </span>
       ) : undefined },
+    // La personne de la finance qui suit le dossier : le « Responsable » choisi en haut de la fiche, en lecture ici.
+    { Icon: PersonIcon, label: 'Référente', value: profile?.responsible_name },
     // RDV d'onboarding : c'est lui qui déclenche la facturation — premier
     // mois facturé, départ de l'engagement 12 mois, et bascule en retard
     // (demande dev 2026-08-26). C'est le rendez-vous RETENU PAR LA FINANCE,

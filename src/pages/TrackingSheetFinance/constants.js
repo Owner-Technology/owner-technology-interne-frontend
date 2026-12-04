@@ -167,7 +167,6 @@ export const SCOPED_COMMENT_FIELDS = {
 export const COLUMN_LABELS = {
   numero:               'Numéro client',
   societe:              'Nom client + entreprise',
-  secteur:              'Secteur d\'activité',
   etat:                 'État',
   rdvLancement:         'RDV lancement',
   rdvOnboarding:        'RDV onboarding',
