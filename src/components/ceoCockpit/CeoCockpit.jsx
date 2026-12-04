@@ -312,8 +312,11 @@ function AdsIntake({ i }) {
         <i className="is-hatch" style={{ flexGrow: i.not_assigned || 0 }} />
       </div>
       <div className="cp-ads-legend fst-num">
-        <span><i /><b>{count(i.assigned || 0)}</b> affectés à un sales</span>
-        <span><i className="is-hatch" /><b>{count(i.not_assigned || 0)}</b> non affectés{reasons && <small>{reasons}</small>}</span>
+        <span className="cp-ads-leg"><span className="cp-ads-leg-line"><i /><b>{count(i.assigned || 0)}</b>affectés à un sales</span></span>
+        <span className="cp-ads-leg is-end">
+          <span className="cp-ads-leg-line"><i className="is-hatch" /><b>{count(i.not_assigned || 0)}</b>non affectés</span>
+          {reasons && <small>{reasons}</small>}
+        </span>
       </div>
     </section>
   );
@@ -337,20 +340,26 @@ function AdsSectors({ s, windowLabel }) {
       <div className="cp-ads-bar" aria-hidden="true">
         {parts.map((x, k) => <i key={x.key} className={x.hatch ? 'is-hatch' : ''} style={{ flexGrow: x.n, background: x.hatch ? undefined : SECTOR_TONES[Math.min(k, 3)] }} />)}
       </div>
-      <div className="cp-ads-chips fst-num">
-        {parts.map((x, k) => {
-          const Icon = SECTOR_ICON[x.key];
-          return (
-            <span key={x.key} className="cp-ads-chip">
-              <i className={x.hatch ? 'is-hatch' : ''} style={x.hatch ? undefined : { background: SECTOR_TONES[Math.min(k, 3)] }} />
-              {Icon && <Icon size={13} strokeWidth={2} />}{x.label}<b>{x.n}</b>
-            </span>
-          );
-        })}
+      <div className="cp-ads-legend fst-num">
+        <span className="cp-ads-leg-group">
+          {parts.filter((x) => !x.hatch).map((x, k) => {
+            const Icon = SECTOR_ICON[x.key];
+            return (
+              <span key={x.key} className="cp-ads-leg-line">
+                <i style={{ background: SECTOR_TONES[Math.min(k, 3)] }} /><b>{x.n}</b>{Icon && <Icon size={13} strokeWidth={2} />}{x.label}
+              </span>
+            );
+          })}
+        </span>
+        {parts.filter((x) => x.hatch).map((x) => (
+          <span key={x.key} className="cp-ads-leg is-end">
+            <span className="cp-ads-leg-line"><i className="is-hatch" /><b>{x.n}</b>{x.label.toLowerCase()}</span>
+          </span>
+        ))}
       </div>
       {best && (
         <p className="cp-ads-note fst-num">
-          Meilleur closing, leads {windowLabel} : <b>{SECTOR_SHORT[best.key] || best.label} {pct1(best.closing_pct)}</b> ({plural(best.sales, 'vente')} sur {count(best.leads)})
+          Meilleur closing, leads {windowLabel} : <b>{SECTOR_SHORT[best.key] || best.label} {pct1(best.closing_pct)}</b> <span className="cp-nowrap">({plural(best.sales, 'vente')} sur {count(best.leads)})</span>
           {s.broad?.closing_pct != null && <>, sans secteur {pct1(s.broad.closing_pct)}</>}
         </p>
       )}

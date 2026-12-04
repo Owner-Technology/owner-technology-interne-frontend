@@ -774,18 +774,21 @@
 .cp-ads-sub { margin: 4px 0 0; font-size: 12.5px; color: var(--ads-muted); }
 .cp-ads-bar { display: flex; gap: 3px; height: 12px; }
 .cp-ads-bar i { display: block; min-width: 6px; height: 100%; border-radius: 999px; background: var(--ads-solid); }
-.cp-ads-bar i.is-hatch, .cp-ads-legend i.is-hatch, .cp-ads-chip i.is-hatch { background: var(--ads-hatch); }
-.cp-ads-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; font-size: 13px; color: var(--ads-text); }
-.cp-ads-legend > span { display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; min-width: 0; }
-.cp-ads-legend i { flex: none; width: 10px; height: 10px; margin-right: 2px; border-radius: 3px; background: var(--ads-solid); }
-.cp-ads-legend b { font-weight: 500; color: var(--ads-ink); }
-.cp-ads-legend small { flex-basis: 100%; padding-left: 18px; font-size: 12px; color: var(--ads-muted); }
-.cp-ads-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.cp-ads-chips { gap: 6px 16px; }
-.cp-ads-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ads-text); }
-.cp-ads-chip i { width: 8px; height: 8px; border-radius: 2px; }
-.cp-ads-chip svg { color: var(--ads-muted); }
-.cp-ads-chip b { margin-left: 2px; font-weight: 500; color: var(--ads-ink); }
+/* Légendes placées sous leur segment (dev 04/12/2026) : ce qui est dans le flux part du bord gauche, sous le plein ; le
+   hachuré se cale sur le bord droit, sous le hachuré. Même ordre que la barre, même ligne de base, même carré de 8 px,
+   toujours le nombre puis le mot. */
+.cp-ads-bar i.is-hatch, .cp-ads-leg-line i.is-hatch { background: var(--ads-hatch); }
+.cp-ads-legend { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px 24px; font-size: 13px;
+  line-height: 18px; color: var(--ads-text); }
+.cp-ads-leg { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cp-ads-leg.is-end { align-items: flex-end; text-align: right; }
+.cp-ads-leg-group { display: flex; flex-wrap: wrap; gap: 4px 16px; min-width: 0; }
+.cp-ads-leg-line { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.cp-ads-leg-line i { flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--ads-solid); }
+.cp-ads-leg-line b { font-weight: 500; color: var(--ads-ink); }
+.cp-ads-leg-line svg { flex: none; color: var(--ads-muted); }
+.cp-ads-leg small { font-size: 12px; line-height: 16px; color: var(--ads-muted); }
+.cp-nowrap { white-space: nowrap; }
 .cp-ads-note { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--ads-muted); }
 .cp-ads-note b { font-weight: 500; color: var(--ads-ink); white-space: nowrap; }
 
@@ -803,6 +806,5 @@
 @media (max-width: 560px) {
   .cp-ads-top { grid-template-columns: 1fr; }
   .cp-ads-n { font-size: 56px; }
-  .cp-ads-legend { grid-template-columns: 1fr; }
   .cp-ads-row { grid-template-columns: 112px 1fr 24px; }
 }
