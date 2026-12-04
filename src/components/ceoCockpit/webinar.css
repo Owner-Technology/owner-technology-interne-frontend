@@ -1,84 +1,101 @@
-/* Onglet Webinaire (04/12/2026) : la cohorte et son verdict, les ventes du mois en carte d'accent rose (couleur du
-   canal webinaire), puis qui s'inscrit, la présence aux RDV et les cohortes. Même grille que la vue d'ensemble. */
-.cp-box.cp-wb-cohort { grid-column: span 7; }
-.cp-box.is-web { grid-column: span 5; background: #fdeef2; border-color: #f6d3dc; }
-.cp-box.cp-wb-who { grid-column: span 7; }
-.cp-box.cp-wb-presence { grid-column: span 5; }
-.cp-box.cp-wb-cohorts { grid-column: span 12; }
-@media (max-width: 1100px) { .cp-box.cp-wb-cohort, .cp-box.is-web, .cp-box.cp-wb-who, .cp-box.cp-wb-presence { grid-column: span 12; } }
+/* Onglet Webinaire (04/12/2026), d'après les références du tableau de bord : cartes blanches sans icône de titre, grand
+   chiffre à l'encre, sous-titre gris, lignes clé / valeur à filet fin, barres hachurées, instantané en traits. Une seule
+   couleur d'accent, le rose du canal webinaire. */
+.wb-grid { align-items: stretch; }
+.wb-card { grid-column: span 4; display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 22px 24px 22px;
+  background: var(--card); border: 1px solid #ece9e4; border-radius: 24px; box-shadow: var(--shadow-1); }
+.wb-card.wb-who { grid-column: span 7; }
+.wb-card.wb-cohorts { grid-column: span 5; }
+@media (max-width: 1240px) {
+  .wb-card { grid-column: span 6; }
+  .wb-card.wb-month { grid-column: span 12; }
+  .wb-card.wb-who, .wb-card.wb-cohorts { grid-column: span 12; }
+}
+@media (max-width: 760px) { .wb-card { grid-column: span 12; } }
 
-.cp-wb-tags { display: flex; gap: 6px; }
-.is-web .cp-box-icon { background: #fff; border-color: #f6d3dc; color: #a8405b; }
-.is-web .cp-mini-label { color: #9a6573; }
-.cp-big.is-web { color: #7d2e44; }
-.cp-tiles.cp-wb-tiles .cp-mini { background: rgba(255, 255, 255, .72); border-color: #f6d3dc; }
+.wb-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.wb-title { margin: 0; font-size: 15px; font-weight: 500; letter-spacing: -.01em; color: var(--ink); }
+.wb-sub { margin: 3px 0 0; font-size: 12.5px; color: var(--muted); }
 
-/* Verdict de la cohorte : le chiffre qui décide, sur fond sombre comme le closing. */
-.cp-wb-verdict { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 16px 20px; border-radius: 18px;
-  background: var(--charcoal); color: #fff; }
-.cp-wb-verdict-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.cp-wb-verdict-label { font-size: 12.5px; color: rgba(255, 255, 255, .7); }
-.cp-wb-verdict-big { font-size: 44px; font-weight: 450; letter-spacing: -.03em; line-height: 1; color: #9fe0a8; }
-.cp-wb-verdict.is-loss .cp-wb-verdict-big { color: #f3a8a3; }
-.cp-wb-verdict-sub { font-size: 13px; color: rgba(255, 255, 255, .75); }
-.cp-wb-verdict-lines { display: flex; flex-direction: column; gap: 6px; min-width: 150px; }
-.cp-wb-verdict-lines div { display: flex; justify-content: space-between; gap: 14px; font-size: 13px; color: rgba(255, 255, 255, .7);
-  padding: 8px 12px; border-radius: 12px; background: rgba(255, 255, 255, .08); }
-.cp-wb-verdict-lines b { font-weight: 500; color: #fff; }
-.cp-wb-facts { gap: 28px; }
+.wb-big { font-size: 52px; font-weight: 450; letter-spacing: -.035em; line-height: 1; color: var(--ink); }
 
-/* Du visiteur à la vente : une ligne par étape, la barre rapportée à la plus grande, le taux face à l'étape d'avant. */
-.cp-wb-funnel { display: flex; flex-direction: column; gap: 2px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
-.cp-wb-step { display: grid; grid-template-columns: minmax(150px, 1.1fr) 2fr 56px 58px; align-items: center; gap: 12px; padding: 5px 0; font-size: 13px; }
-.cp-wb-step-label { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cp-wb-step-track { height: 8px; border-radius: 999px; background: var(--track); overflow: hidden; }
-.cp-wb-step-track i { display: block; height: 100%; border-radius: 999px; background: #f4a7b9; transition: width .7s var(--ease); }
-.cp-wb-step b { font-weight: 500; text-align: right; }
-.cp-wb-step-rate { text-align: right; font-size: 12px; color: var(--muted); }
-.cp-wb-step.is-last .cp-wb-step-label { color: var(--ink); font-weight: 500; }
-.cp-wb-step.is-last .cp-wb-step-track i { background: #a8405b; }
-.cp-wb-foot { display: flex; gap: 18px; font-size: 12.5px; color: var(--muted); }
-.cp-wb-foot b { font-weight: 500; color: var(--ink-2); margin-left: 4px; }
+/* Lignes clé / valeur : filet fin, valeur à droite, une note grise avant la valeur au besoin. */
+.wb-lines { display: flex; flex-direction: column; margin-top: auto; }
+.wb-line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 0; font-size: 13.5px;
+  color: var(--ink-2); border-top: 1px solid var(--line-soft); }
+.wb-line-value { display: inline-flex; align-items: baseline; gap: 10px; }
+.wb-line b { font-weight: 500; color: var(--ink); }
+.wb-line em { font-style: normal; font-size: 12px; color: var(--muted); }
 
-/* Ventes du mois : par cohorte, puis le moment de la signature. */
-.cp-wb-group { display: flex; flex-direction: column; gap: 7px; padding-top: 12px; border-top: 1px solid #f6d3dc; }
-.cp-wb-head { font-size: 12.5px; color: #9a6573; }
-.cp-wb-row { display: grid; grid-template-columns: minmax(0, 1.3fr) 1fr 28px; align-items: center; gap: 10px; font-size: 13px; color: #5c2a38; }
-.cp-wb-row b { font-weight: 500; text-align: right; }
-.cp-wb-row-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cp-wb-row-track { height: 8px; border-radius: 999px; background: rgba(255, 255, 255, .8); overflow: hidden; }
-.cp-wb-row-track i { display: block; height: 100%; border-radius: 999px; background: #ec8aa2; transition: width .7s var(--ease); }
-.cp-wb-legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 16px; font-size: 12.5px; color: #5c2a38; }
-.cp-wb-legend > span { display: grid; grid-template-columns: 12px 1fr auto; align-items: center; gap: 6px; }
-.cp-wb-legend b { font-weight: 500; }
+/* Cohorte : verdict en une ligne, puis la jauge coûts / ARR (coûts hachurés, marge pleine). */
+.wb-verdict { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: -4px; font-size: 13px; color: var(--ink-2); }
+.wb-chip { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; }
+.wb-chip.is-gain { background: #e7f5e9; color: #2f7a3a; }
+.wb-chip.is-loss { background: #fdeaea; color: #b8433c; }
+.wb-gauge { display: flex; flex-direction: column; gap: 7px; }
+.wb-gauge-bar { display: flex; gap: 3px; height: 10px; }
+.wb-gauge-bar i { display: block; height: 100%; border-radius: 999px; }
+.wb-gauge-bar .is-cost { background: repeating-linear-gradient(135deg, #bdb6ab 0 2px, transparent 2px 5px); flex: none; }
+.wb-gauge-bar .is-margin { flex: 1; background: #57a865; }
+.wb-gauge-legend { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
 
-/* Qui s'inscrit : un segment par ligne. */
-.cp-wb-seg { display: flex; flex-direction: column; }
-.cp-wb-seg-row { display: grid; grid-template-columns: minmax(150px, 1.3fr) 1.6fr 62px 92px 62px; align-items: center; gap: 12px; padding: 6px 0;
-  border-top: 1px solid var(--line-soft); font-size: 13px; }
-.cp-wb-seg-row.is-head { border-top: 0; padding-top: 0; font-size: 12px; color: var(--muted); }
-.cp-wb-seg-row > :nth-child(n+3) { text-align: right; }
-.cp-wb-seg-row b { font-weight: 500; }
-.cp-wb-seg-row small { color: var(--muted); font-size: 11.5px; }
-.cp-wb-seg-row.is-muted { color: var(--muted); }
-.cp-wb-seg-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cp-wb-seg-track { height: 7px; border-radius: 999px; background: var(--track); overflow: hidden; }
-.cp-wb-seg-track i { display: block; height: 100%; border-radius: 999px; background: #f4a7b9; transition: width .7s var(--ease); }
-.cp-wb-seg-row.is-muted .cp-wb-seg-track i { background: #d8d3cb; }
+/* Du visiteur à la vente : libellé et nombre au-dessus, barre hachurée rose dessous, la vente en plein. */
+.wb-steps { display: flex; flex-direction: column; gap: 11px; }
+.wb-step { display: flex; flex-direction: column; gap: 5px; }
+.wb-step-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 13px; color: var(--ink-2); }
+.wb-step-top > span:last-child { display: inline-flex; align-items: baseline; gap: 10px; }
+.wb-step-top b { font-weight: 500; color: var(--ink); min-width: 28px; text-align: right; }
+.wb-step-top em { font-style: normal; font-size: 12px; color: var(--muted); }
+.wb-step-bar { height: 10px; border-radius: 999px; background: #f5f2ee; overflow: hidden; }
+.wb-step-bar i { display: block; height: 100%; border-radius: 999px; transition: width .7s var(--ease);
+  background: repeating-linear-gradient(135deg, #ec8aa2 0 2px, #fbe3ea 2px 5px); }
+.wb-step.is-last .wb-step-top span:first-child, .wb-step.is-last b { color: #8c3249; font-weight: 500; }
+.wb-step.is-last .wb-step-bar i { background: #c2577a; }
+.wb-step-bar.is-thin { height: 6px; }
+.wb-note { margin: auto 0 0; padding: 10px 14px; border-radius: 14px; background: #f7f5f2; font-size: 12.5px; color: var(--ink-2); }
 
-/* Cohortes : un tableau, la marge en couleur. */
-.cp-wb-table { display: flex; flex-direction: column; overflow-x: auto; }
-.cp-wb-tr { display: grid; grid-template-columns: minmax(170px, 1.4fr) repeat(7, minmax(92px, 1fr)); align-items: center; gap: 12px; padding: 9px 0;
-  border-top: 1px solid var(--line-soft); font-size: 13.5px; min-width: 860px; }
-.cp-wb-tr.is-head { border-top: 0; padding-top: 0; font-size: 12px; color: var(--muted); }
-.cp-wb-tr > :nth-child(n+2) { text-align: right; }
-.cp-wb-td-name { font-weight: 500; }
-.cp-wb-tr b { font-weight: 500; }
-.cp-wb-tr .is-gain { color: #2f7a3a; }
-.cp-wb-tr .is-loss { color: #c0463f; }
+/* Ventes du mois : le grand chiffre, puis l'instantané en traits par moment de la signature. */
+.wb-month-sub { margin: -8px 0 0; font-size: 13px; color: var(--ink-2); }
+.wb-snap { display: flex; gap: 6px; align-items: flex-end; margin-top: auto; padding-top: 6px; }
+.wb-snap-part { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.wb-snap-pin { position: relative; display: flex; flex-direction: column; gap: 1px; padding: 0 0 10px 9px; white-space: nowrap; }
+.wb-snap-pin::before { content: ''; position: absolute; left: 1px; top: 4px; bottom: 0; border-left: 1.5px dotted currentColor; opacity: .55; }
+.wb-snap-pin::after { content: ''; position: absolute; left: -1px; top: 2px; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.wb-snap-pin b { font-size: 20px; font-weight: 500; letter-spacing: -.02em; color: var(--ink); line-height: 1.1; }
+.wb-snap-pin small { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.wb-snap-ticks { display: flex; gap: 3px; height: 64px; }
+.wb-snap-ticks i { flex: 1; min-width: 2px; max-width: 4px; border-radius: 999px; background: currentColor; }
+.wb-snap-part.is-pre { color: #f3b9c8; }
+.wb-snap-part.is-live { color: #ec8aa2; }
+.wb-snap-part.is-post { color: #d4607f; }
+.wb-snap-part.is-recall { color: #b8b1a7; }
+
+/* Qui s'inscrit : le segment et sa barre, les inscrits, la part qui prend un R1. */
+.wb-who-list { display: flex; flex-direction: column; }
+.wb-who-row { display: grid; grid-template-columns: minmax(0, 1fr) 70px 110px; align-items: center; gap: 16px; padding: 9px 0;
+  border-top: 1px solid var(--line-soft); font-size: 13.5px; color: var(--ink-2); }
+.wb-who-row.is-head { border-top: 0; padding: 0 0 4px; font-size: 12px; color: var(--muted); }
+.wb-who-row > :nth-child(n+2) { text-align: right; }
+.wb-who-row b { font-weight: 500; color: var(--ink); }
+.wb-who-name { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.wb-who-name span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Cohortes : une ligne par cohorte, pastille ronde, marge à droite. */
+.wb-co-list { display: flex; flex-direction: column; }
+.wb-co { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 11px 0;
+  border-top: 1px solid var(--line-soft); }
+.wb-co:first-child { border-top: 0; padding-top: 2px; }
+.wb-co-icon { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: #f4f2ee; color: var(--ink-2); }
+.wb-co-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.wb-co-main b { font-size: 13.5px; font-weight: 500; color: var(--ink); }
+.wb-co-main span { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wb-co-end { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.wb-co-end b { font-size: 14px; font-weight: 500; }
+.wb-co-end span { font-size: 12px; color: var(--muted); }
+.wb-co .is-gain { color: #2f7a3a; }
+.wb-co .is-loss { color: #b8433c; }
 
 @media (max-width: 760px) {
-  .cp-wb-verdict { flex-direction: column; align-items: stretch; }
-  .cp-wb-step { grid-template-columns: minmax(110px, 1fr) 1fr 48px 52px; gap: 8px; }
-  .cp-wb-seg-row { grid-template-columns: minmax(110px, 1fr) 1fr 48px 74px 48px; gap: 8px; }
+  .wb-big { font-size: 44px; }
+  .wb-who-row { grid-template-columns: minmax(0, 1fr) 56px 90px; gap: 10px; }
 }
