@@ -4,9 +4,10 @@
 // confirme, 4 s pour se raviser).
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { LogOut, Moon, Sun } from "lucide-react";
+import { LogOut, Moon, Sun, UserRoundSearch } from "lucide-react";
 import apiClient from "../../../services/apiClient";
 import { userTitle } from "../../../utils/roleLabels.js";
+import ViewAsPicker from "../../viewAs/ViewAsPicker.jsx";
 
 const firstNameOf = (u) => u?.first_name || u?.full_name?.split(" ")[0] || u?.name?.split(" ")[0] || "Mon profil";
 const initialsOf = (u) => {
@@ -18,6 +19,9 @@ export default function SidebarProfile({ collapsed, darkMode, onToggleDark }) {
   const navigate = useNavigate();
   const user = apiClient.getUser();
   const [armed, setArmed] = useState(false);
+  // Voir le compte de quelqu'un (admins, 04/12/2026) : pas depuis une vue déjà ouverte.
+  const [picking, setPicking] = useState(false);
+  const canViewAs = user?.role === "admin" && !apiClient.getViewAs();
   useEffect(() => {
     if (!armed) return undefined;
     const t = setTimeout(() => setArmed(false), 4000);
@@ -39,6 +43,11 @@ export default function SidebarProfile({ collapsed, darkMode, onToggleDark }) {
       </button>
       {!collapsed && (
         <div className="sb-profile-tools">
+          {canViewAs && (
+            <button type="button" className="ceo-icon-btn sb-tool" onClick={() => setPicking(true)} aria-label="Voir le compte de…" title="Voir le compte de…">
+              <UserRoundSearch size={15} />
+            </button>
+          )}
           <button type="button" className="ceo-icon-btn sb-tool" onClick={onToggleDark} aria-label={darkMode ? "Passer en mode clair" : "Passer en mode sombre"} title={darkMode ? "Mode clair" : "Mode sombre"}>
             {darkMode ? <Sun size={15} /> : <Moon size={15} />}
           </button>
@@ -48,6 +57,7 @@ export default function SidebarProfile({ collapsed, darkMode, onToggleDark }) {
           </button>
         </div>
       )}
+      {picking && <ViewAsPicker onClose={() => setPicking(false)} />}
     </div>
   );
 }

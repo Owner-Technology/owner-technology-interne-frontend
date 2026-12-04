@@ -1,3 +1,6 @@
+import { clearViewAs, readViewAs, storedPermissions, updateViewAs, writeViewAs } from './viewAs.js';
+import { homeRouteFor } from '../navigation/home.js';
+
 const API_URL = import.meta.env?.VITE_API_URL || 'https://api.ownertechnology.com';
 
 const TOKEN_KEY = "auth_token";
@@ -29,11 +32,15 @@ class ApiClient {
     this.cancelReasonPrompt = null;
   }
 
+  // Vue d'un autre compte (services/viewAs.js) : le jeton, l'utilisateur et les permissions de la personne remplacent
+  // ceux de la session dans cet onglet seulement.
   getToken() {
-    return localStorage.getItem(TOKEN_KEY);
+    return readViewAs()?.token || localStorage.getItem(TOKEN_KEY);
   }
 
   getUser() {
+    const view = readViewAs();
+    if (view) return view.user || null;
     try {
       return JSON.parse(localStorage.getItem(USER_KEY) || "null");
     } catch {
@@ -42,12 +49,36 @@ class ApiClient {
   }
 
   getPermissions() {
-    const perms = localStorage.getItem('permissions');
-    return perms ? JSON.parse(perms) : {};
+    return storedPermissions();
   }
 
   setPermissions(permissions) {
-    localStorage.setItem('permissions', JSON.stringify(permissions));
+    if (readViewAs()) updateViewAs({ permissions });
+    else localStorage.setItem('permissions', JSON.stringify(permissions));
+  }
+
+  // Compte affiché par un admin (null hors vue) : { user, by } pour le bandeau.
+  getViewAs() {
+    return readViewAs();
+  }
+
+  async startViewAs(userId) {
+    if (readViewAs()) throw new Error("Revenez d'abord à votre compte.");
+    const data = await this.post(`/api/v1/admin/view-as/${encodeURIComponent(userId)}`, {});
+    const admin = this.getUser();
+    writeViewAs({
+      token: data.access_token,
+      user: data.user,
+      permissions: data.permissions || {},
+      by: admin?.full_name || admin?.name || "",
+      until: Date.now() + (Number(data.expires_in) || 3600) * 1000,
+    });
+    window.location.assign(homeRouteFor(data.user?.role));
+  }
+
+  endViewAs() {
+    clearViewAs();
+    window.location.assign(homeRouteFor(this.getUser()?.role));
   }
 
   hasAccess(pageKey) {
@@ -97,6 +128,13 @@ class ApiClient {
   }
 
   async _doRefreshAccessToken(failedToken) {
+    // Vue d'un autre compte expirée : aucun renouvellement, retour au compte de l'admin.
+    if (readViewAs()?.token === failedToken) {
+      this.endViewAs();
+      const error = new Error("Vue d'un autre compte terminée.");
+      error.status = 401;
+      throw error;
+    }
     // Un autre appel/onglet a déjà renouvelé la session pendant le trajet du 401.
     if (this.getToken() && this.getToken() !== failedToken) return;
     const refreshToken = localStorage.getItem(REFRESH_KEY);
@@ -294,7 +332,8 @@ class ApiClient {
     // Update stored user with fresh data from backend
     const userData = data?.user ?? data;
     if (userData?.id) {
-      localStorage.setItem(USER_KEY, JSON.stringify(userData));
+      if (readViewAs()) updateViewAs({ user: userData });
+      else localStorage.setItem(USER_KEY, JSON.stringify(userData));
     }
     // Permissions relues à chaque vérification de session (dev 03/12/2026) : un accès nominatif accordé ou retiré par le
     // serveur se voit sans reconnexion.
@@ -305,7 +344,16 @@ class ApiClient {
     return data;
   }
 
+  // Une vérification de session par chargement de page (rôle, permissions, accès nominatifs), partagée par les menus.
+  refreshSessionOnce() {
+    if (!this.getToken()) return Promise.resolve(null);
+    if (!this._sessionOnce) this._sessionOnce = this.getMe().catch(() => null);
+    return this._sessionOnce;
+  }
+
   async logout() {
+    // Dans la vue d'un autre compte, se déconnecter ferme la vue, jamais la session de la personne ni celle de l'admin.
+    if (readViewAs()) { this.endViewAs(); return; }
     const refreshToken = localStorage.getItem(REFRESH_KEY);
     // Fermer localement tout de suite, y compris si une rotation est en cours.
     this.clearAuth();

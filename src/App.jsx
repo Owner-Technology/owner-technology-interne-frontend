@@ -83,6 +83,7 @@ import MouseDot from "./components/MouseDot.jsx";
 import CancelReasonPrompt from "./components/CancelReasonPrompt.jsx";
 
 import PageLoading from "./components/PageLoading.jsx";
+import ViewAsBanner from "./components/viewAs/ViewAsBanner.jsx";
 import PageLoadBoundary from "./components/PageLoadBoundary.jsx";
 import "@fontsource/inter/latin-400.css";
 import "@fontsource/inter/latin-500.css";
@@ -97,6 +98,7 @@ function App() {
     <BrowserRouter>
       <MouseDot size={10} lag={0.15} color="#071a31ff" />
       <CancelReasonPrompt />
+      <ViewAsBanner />
 
       <PageLoadBoundary>
       <Suspense fallback={<PageLoading />}>
