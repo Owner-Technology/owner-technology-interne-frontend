@@ -1,4 +1,4 @@
-// ResponsibleSelect.jsx — qui suit ce client dans l'équipe finance.
+// ResponsibleSelect.jsx — la référente : qui suit ce client dans l'équipe finance (ex-« Responsable »).
 //
 // Demande dev 2026-09-03 : « la personne qui a eu le dernier contact avec le
 // client et qui a les infos. Un drop-down avec les personnes de l'équipe
@@ -38,7 +38,7 @@ const loadTeam = () => {
 };
 
 // `readOnly` (rôles en lecture seule) : la liste reste affichée, désactivée.
-export default function ResponsibleSelect({ clientId, value, canEdit, onChanged, onShowToast, label = true, readOnly = false }) {
+export default function ResponsibleSelect({ clientId, value, canEdit, onChanged, onShowToast, readOnly = false }) {
   const [team, setTeam] = useState(null);
   const [unavailable, setUnavailable] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -67,7 +67,7 @@ export default function ResponsibleSelect({ clientId, value, canEdit, onChanged,
       );
       onChanged?.(r);
       onShowToast?.(
-        r?.responsible_name ? `${r.responsible_name} suit désormais ce client` : 'Plus de responsable sur ce client',
+        r?.responsible_name ? `${r.responsible_name} suit désormais ce client` : 'Plus de référente sur ce client',
         'success',
       );
     } catch (e) {
@@ -81,24 +81,16 @@ export default function ResponsibleSelect({ clientId, value, canEdit, onChanged,
 
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 24, flexWrap: 'wrap' }}>
-      {label && (
-        <span style={{
-          fontSize: 11, fontWeight: 500, color: N.textFaint,
-          textTransform: 'uppercase', letterSpacing: '0.04em',
-        }}>
-          Responsable
-        </span>
-      )}
-
       {editable ? (
         <select
           value={currentId}
           disabled={saving}
           onChange={(e) => assign(e.target.value)}
+          aria-label="Référente"
           title="Qui suit ce client dans l'équipe finance"
           style={{
             border: `1px solid ${N.border}`, borderRadius: 6,
-            padding: '3px 26px 3px 9px', fontSize: 12.5, fontFamily: 'inherit',
+            padding: '3px 26px 3px 9px', fontSize: 12.5, fontFamily: 'inherit', maxWidth: '100%',
             background: '#fff', color: currentId ? N.text : N.textMuted,
             fontWeight: currentId ? 600 : 500, outline: 'none',
             cursor: saving ? 'wait' : 'pointer',
@@ -124,7 +116,7 @@ export default function ResponsibleSelect({ clientId, value, canEdit, onChanged,
           type="button"
           onClick={() => assign(meId)}
           disabled={saving}
-          title="Prendre la responsabilité de ce client"
+          title="Devenir la référente de ce client"
           style={{
             display: 'inline-flex', alignItems: 'center', gap: 5,
             border: `1px solid ${N.border}`, background: '#fff', borderRadius: 6,
@@ -142,7 +134,7 @@ export default function ResponsibleSelect({ clientId, value, canEdit, onChanged,
 
       {value?.responsible_set_by && currentName && (
         <span style={{ fontSize: 11, color: N.textFaint }}>
-          désigné par {value.responsible_set_by}
+          désignée par {value.responsible_set_by}
         </span>
       )}
     </div>

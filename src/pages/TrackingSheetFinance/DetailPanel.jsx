@@ -51,7 +51,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useCountUp } from '../../components/perfSales/motion.jsx';
 import {
   X, Maximize2, Minimize2,
-  Activity, UserRound, ReceiptText, IdCard, MessagesSquare, Paperclip,
+  Copy as CopyIcon, ReceiptText, IdCard, MessagesSquare, Paperclip,
   Calendar, History, Lock, FileSignature,
   Pencil, Download, Plus, Check, Phone,
   Scale, CalendarClock, CalendarCheck2, Handshake, TriangleAlert, LogOut,
@@ -741,7 +741,7 @@ export default function DetailPanel({
     setExitOpen(true);
   }, []);
 
-  // Responsable désigné : la fiche se rafraîchit, et la page recharge ses
+  // Référente désignée : la fiche se rafraîchit, et la page recharge ses
   // lignes pour que le filtre « Responsable » suive.
   const onResponsibleChanged = useCallback(() => {
     refreshProfile();
@@ -863,7 +863,7 @@ export default function DetailPanel({
             <div className="fd-wrap">
             {/* Nom du client et actions. */}
             <div className="fd-top">
-              <ClientHeader key={clientId || 'client'} client={client} />
+              <ClientHeader key={clientId || 'client'} client={client} onCopied={onCopied} />
               <div className="fd-top-actions">
                 {(canEdit || canEditMoney || canProposeMoney || readOnly) && <button type="button" ref={actionsAnchor} aria-expanded={actionsOpen} onClick={() => setActionsOpen(v => !v)} className="fd-pill-btn" {...ro}><SlidersHorizontal size={14}/> Actions <ChevronDown size={12}/></button>}
                 <button type="button" onClick={() => setFullscreen((v) => !v)} className="fd-icon-btn fd-icon-btn--ring"
@@ -902,11 +902,43 @@ export default function DetailPanel({
             </PortalDropdown>
 
             <div className="fd-meta">
-              {client?.numero_client && <span className="fd-meta-chip">Client n°{client.numero_client}</span>}
-              {client?.email && <span>{client.email}</span>}
-              {client?.phone && <span>{client.phone}</span>}
+              {client?.numero_client && (
+                <HeaderCopy key={`num-${clientId}`} className="fd-meta-chip" label="le numéro client" onCopied={onCopied}
+                  value={String(client.numero_client).replace(/^n°\s*/i, '')}>Client n°{client.numero_client}</HeaderCopy>
+              )}
+              {client?.email && <HeaderCopy key={`mail-${clientId}`} value={client.email} label="l’e-mail" onCopied={onCopied} />}
+              {client?.phone && <HeaderCopy key={`tel-${clientId}`} value={client.phone} label="le téléphone" onCopied={onCopied} />}
               {profile?.do_not_call && <span className="fd-meta-chip" data-tone="warn">Client à ne pas rappeler</span>}
             </div>
+
+            {/* Juste sous le numéro client : l'état (board, modifiable ici) puis les faits datés du dossier
+                (récupéré, renouvellement, sortie, fin de facturation, perte, promesse). */}
+            <StatusStrip
+              boardRow={boardRow}
+              client={client}
+              inheritedEtat={inheritedEtat}
+              // L'état du client (Signé, résiliation…) est une décision
+              // engageante : direction financière et direction seulement.
+              canEditEtat={canEditMoney}
+              onBoardEtatChange={async (...args) => {
+                const result = await onBoardEtatChange?.(...args);
+                if (result && !result.error && !result.cancelled) reloadAfterExit();
+                return result;
+              }}
+              onActedEtat={openExit}
+              profile={profile}
+            >
+              <FactsRow
+                stateReview={stateReview}
+                profile={profile}
+                boardRow={boardRow}
+                loss={profile?.loss || null}
+                promise={!!focusedRow?.client?.payment_promise}
+                billingLastMonth={profile?.billing_last_month || null}
+                onEditBilling={(canEditMoney || readOnly) ? () => setBillingOpen(true) : null}
+                readOnly={readOnly}
+              />
+            </StatusStrip>
 
             {/* Synthèse financière toujours visible dès l’ouverture de la fiche. */}
             <section className="finance-detail-summary" aria-label="Synthèse financière">
@@ -936,42 +968,6 @@ export default function DetailPanel({
                 />
               )}
             </section>
-
-            {/* Suivi : l'état du client et son responsable en lignes de propriétés, comme « Situation » et « Météo »
-                sur la fiche du board ; dessous, les faits datés du dossier (sortie, fin de facturation, promesse…). */}
-            <StatusStrip
-              boardRow={boardRow}
-              client={client}
-              inheritedEtat={inheritedEtat}
-              // L'état du client (Signé, résiliation…) est une décision
-              // engageante : direction financière et direction seulement.
-              canEditEtat={canEditMoney}
-              onBoardEtatChange={async (...args) => {
-                const result = await onBoardEtatChange?.(...args);
-                if (result && !result.error && !result.cancelled) reloadAfterExit();
-                return result;
-              }}
-              onActedEtat={openExit}
-              clientId={clientId}
-              profile={profile}
-              // Le responsable, lui, est une organisation de travail : toute
-              // l'équipe finance peut se désigner ou reprendre un dossier.
-              canEditTeam={canEdit}
-              readOnly={readOnly}
-              onResponsibleChanged={onResponsibleChanged}
-              onShowToast={onShowToast}
-            >
-              <FactsRow
-                stateReview={stateReview}
-                profile={profile}
-                boardRow={boardRow}
-                loss={profile?.loss || null}
-                promise={!!focusedRow?.client?.payment_promise}
-                billingLastMonth={profile?.billing_last_month || null}
-                onEditBilling={(canEditMoney || readOnly) ? () => setBillingOpen(true) : null}
-                readOnly={readOnly}
-              />
-            </StatusStrip>
 
             {/* ── Rubriques en onglets (refonte 10/11/2026, sur le modèle de la fiche du board) ──
                 Même contenu, mêmes composants, mêmes clés et mêmes chargements qu'avant : seul le regroupement
@@ -1062,6 +1058,7 @@ export default function DetailPanel({
                     formulaCheck={formulaCheck}
                     onShowToast={onShowToast}
                     onCopied={onCopied}
+                    onResponsibleChanged={onResponsibleChanged}
                     wide={fullscreen}
                     salesNote={exchangeSummary?.latestSales}
                     onOpenSalesNote={(id) => { changeTab('exchanges'); setExchangeFocus((f) => ({ id, n: (f?.n || 0) + 1 })); }}
@@ -1326,8 +1323,34 @@ function avatarMeta(name) {
 
 // « Dossier ouvert le 12 mars 2026 » — date de signature en format long FR.
 
+// ── Valeur copiable d'un clic ───────────────────────────────────────────────
+// Tout le texte est la cible ; l'icône reste discrète et passe en coche verte.
+function HeaderCopy({ value, label, onCopied, className = '', children }) {
+  const [copied, setCopied] = useState(false);
+  const timer = useRef(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(String(value));
+      setCopied(true);
+      onCopied?.();
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => setCopied(false), 900);
+    } catch (err) {
+      console.warn('[DetailPanel] copie impossible', err);
+    }
+  };
+  return (
+    <button type="button" className={`fd-copy ${className}`.trim()} data-copied={copied ? 'true' : undefined}
+      onClick={copy} title={`Copier ${label} : ${value}`}>
+      <span className="fd-copy-t">{children ?? value}</span>
+      {copied ? <Check size={12} strokeWidth={2.4} aria-hidden="true" /> : <CopyIcon size={12} strokeWidth={1.8} aria-hidden="true" />}
+    </button>
+  );
+}
+
 // ── Header client synthétique ───────────────────────────────────────────────
-function ClientHeader({ client }) {
+function ClientHeader({ client, onCopied }) {
   // Séparation nom du client / société (2026-08-21) : la ligne principale
   // porte la/les personne(s), la société passe en sous-ligne. Pas de
   // personne détectée (181 cas en base) → société seule, pas de ligne vide.
@@ -1367,21 +1390,15 @@ function ClientHeader({ client }) {
         <h1 style={{
           fontSize: 22, fontWeight: 500, color: N.text,
           margin: 0, letterSpacing: '-0.02em', lineHeight: 1.25,
-          overflow: 'hidden', textOverflow: 'ellipsis',
-          display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
-        }}
-          title={personne || societeName || ''}
-        >
-          {personne || societeName || '—'}
+          display: 'flex', minWidth: 0,
+        }}>
+          {personne || societeName ? (
+            <HeaderCopy className="is-quiet is-name" value={personne || societeName} label="le nom" onCopied={onCopied} />
+          ) : '—'}
         </h1>
         {personne && societeName && (
-          <div style={{
-            marginTop: 3, fontSize: 13.5, fontWeight: 400, color: N.textMuted,
-            overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-          }}
-            title={societeName}
-          >
-            {societeName}
+          <div style={{ marginTop: 3, fontSize: 13.5, fontWeight: 400, color: N.textMuted, display: 'flex', minWidth: 0 }}>
+            <HeaderCopy className="is-quiet is-line" value={societeName} label="la société" onCopied={onCopied} />
           </div>
         )}
       </div>
@@ -1389,13 +1406,11 @@ function ClientHeader({ client }) {
   );
 }
 
-// ── Bandeau de situation : État · Responsable ──────────────────────────────
-// Deux cases de même facture, une ligne. L'état est celui du board (source de
-// vérité), le responsable est la personne de l'équipe finance qui suit le
-// client. Le retard à date a sa tuile plus bas, il n'est pas répété ici.
+// ── Situation du client, sous son numéro ───────────────────────────────────
+// Une seule ligne, sans titre : l'état du board (source de vérité) puis les
+// faits datés (`children`). La référente vit dans les Détails.
 function StatusStrip({
-  boardRow, client, inheritedEtat, canEditEtat, onBoardEtatChange, onActedEtat,
-  clientId, profile, canEditTeam, onResponsibleChanged, onShowToast, readOnly = false, children = null,
+  boardRow, client, inheritedEtat, canEditEtat, onBoardEtatChange, onActedEtat, profile, children = null,
 }) {
   const etatFallback = inheritedEtat || client?.etat || null;
   const etatMeta = etatFallback ? (ETAT_COLORS[etatFallback] || ETAT_FALLBACK) : null;
@@ -1403,51 +1418,35 @@ function StatusStrip({
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.34, delay: 0.12, ease: [0.16, 1, 0.3, 1] }}
-      className="fd-suivi"
+      transition={{ duration: 0.34, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+      className="fd-status"
+      role="group"
+      aria-label="État du client"
     >
-      <div className="fd-group-title">Suivi</div>
-      <div className="fd-prop">
-        <span className="fd-prop-k"><Activity className="fd-prop-ic" size={15} strokeWidth={1.7} /><span>État</span></span>
-        <span className="fd-prop-v">
-          {boardRow ? (
-            <BoardEtatCell
-              boardRow={boardRow}
-              disabled={!canEditEtat}
-              canActe={canEditEtat && !!profile?.can_act_exit}
-              onEtatChange={(payload) => onBoardEtatChange?.(client?.numero_client, payload)}
-              onActedEtat={onActedEtat}
-            />
-          ) : etatMeta ? (
-            <span style={{
-              display: 'inline-flex', alignItems: 'center', gap: 6,
-              padding: '3px 10px', borderRadius: 7,
-              background: etatMeta.bg, color: etatMeta.fg,
-              fontSize: 12.5, fontWeight: 500,
-            }}>
-              {inheritedEtat && <Lock size={11} />}
-              {etatMeta.label || etatFallback}
-            </span>
-          ) : (
-            <span style={{ color: '#c9c4bc', fontSize: 13 }}>—</span>
-          )}
-        </span>
-      </div>
-      <div className="fd-prop">
-        <span className="fd-prop-k"><UserRound className="fd-prop-ic" size={15} strokeWidth={1.7} /><span>Responsable</span></span>
-        <span className="fd-prop-v">
-          <ResponsibleSelect
-            clientId={clientId}
-            value={profile}
-            canEdit={canEditTeam}
-            readOnly={readOnly}
-            onChanged={onResponsibleChanged}
-            onShowToast={onShowToast}
-            label={false}
+      <span className="fd-status-etat">
+        {boardRow ? (
+          <BoardEtatCell
+            boardRow={boardRow}
+            disabled={!canEditEtat}
+            canActe={canEditEtat && !!profile?.can_act_exit}
+            onEtatChange={(payload) => onBoardEtatChange?.(client?.numero_client, payload)}
+            onActedEtat={onActedEtat}
           />
-        </span>
-      </div>
-      <div className="fd-suivi-facts">{children}</div>
+        ) : etatMeta ? (
+          <span style={{
+            display: 'inline-flex', alignItems: 'center', gap: 6,
+            padding: '3px 10px', borderRadius: 7,
+            background: etatMeta.bg, color: etatMeta.fg,
+            fontSize: 12.5, fontWeight: 500,
+          }}>
+            {inheritedEtat && <Lock size={11} />}
+            {etatMeta.label || etatFallback}
+          </span>
+        ) : (
+          <span style={{ color: '#c9c4bc', fontSize: 13 }}>—</span>
+        )}
+      </span>
+      {children}
     </motion.div>
   );
 }
@@ -1790,6 +1789,7 @@ function ContractInfoList({
   wide = false,   // fiche en plein écran : la carte se répartit en colonnes (présentation seulement)
   salesNote = null, onOpenSalesNote, // dernier commentaire du sales (Échanges) et son ouverture, sous « Sales »
   onOnboardingRescheduled,           // après un recalage depuis la ligne : la facturation de l'onboarding se relit
+  onResponsibleChanged,
 }) {
   // Séparation nom du client / société (2026-08-21) : « Nom du client » =
   // la/les personne(s), la société a sa propre ligne. Pas de personne
@@ -1944,6 +1944,7 @@ function ContractInfoList({
             canEditSiren={Boolean(editKey === 'societe' && canEditMoney && profile)}
             onChanged={() => { onProfileChanged?.(); onContractChanged?.(); }}
             onShowToast={onShowToast}
+            onCopied={onCopied}
           />
         ),
         edit: { key: 'societe', allowed: canEdit, label: 'Modifier les sociétés' },
@@ -2013,8 +2014,19 @@ function ContractInfoList({
           <LatestSalesComment note={salesNote} onOpen={() => onOpenSalesNote?.(salesNote.id)} />
         </span>
       ) : undefined },
-    // La personne de la finance qui suit le dossier : le « Responsable » choisi en haut de la fiche, en lecture ici.
-    { Icon: PersonIcon, label: 'Référente', value: profile?.responsible_name },
+    // La personne de la finance qui suit le dossier (ex-« Responsable » du haut de fiche) : choisie ici, avec
+    // « désignée par ». Toute l'équipe finance peut se désigner ou reprendre : une organisation de travail.
+    { Icon: PersonIcon, label: 'Référente', copyValue: profile?.responsible_name,
+      node: (
+        <ResponsibleSelect
+          clientId={clientId}
+          value={profile}
+          canEdit={canEdit}
+          readOnly={readOnly}
+          onChanged={onResponsibleChanged}
+          onShowToast={onShowToast}
+        />
+      ) },
     // RDV d'onboarding : c'est lui qui déclenche la facturation — premier
     // mois facturé, départ de l'engagement 12 mois, et bascule en retard
     // (demande dev 2026-08-26). C'est le rendez-vous RETENU PAR LA FINANCE,
@@ -2852,7 +2864,7 @@ function BuildingIcon({ size = 16, color = 'currentColor' }) {
 
 function CompanyList({
   clientId, principalName, principalSiren, principalSirenSource,
-  companies, editing, canEditSiren, onChanged, onShowToast,
+  companies, editing, canEditSiren, onChanged, onShowToast, onCopied,
 }) {
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -2974,7 +2986,9 @@ function CompanyList({
                   <EditableText value={it.siren} placeholder="9 chiffres" onCommit={(value) => setSiren(it, value)} width="auto" />
                 ) : (
                   <span style={{ color: it.siren ? N.text : N.textFaint, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontStyle: it.siren ? 'normal' : 'italic' }}>
-                    {it.siren ? SIREN_FMT(it.siren) : 'non renseigné'}
+                    {it.siren ? (
+                      <HeaderCopy value={it.siren} label="le SIREN" onCopied={onCopied}>{SIREN_FMT(it.siren)}</HeaderCopy>
+                    ) : 'non renseigné'}
                   </span>
                 )}
                 {it.principal && it.siren && principalSirenSource === 'backfill' && <span style={{ fontSize: 10.5 }}>source interne</span>}
@@ -3551,7 +3565,7 @@ function FactsRow({ stateReview, profile, boardRow, loss = null, promise = false
   if (!items.length) return null;
 
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', marginTop: 10 }}>
+    <>
       {items.map((it, idx) => {
         // Une pastille qui se règle (fin de facturation) est un bouton.
         const Tag = it.onClick ? 'button' : 'div';
@@ -3562,7 +3576,7 @@ function FactsRow({ stateReview, profile, boardRow, loss = null, promise = false
           {...(it.onClick && readOnly ? READ_ONLY_PROPS : {})} style={{
           display: 'inline-flex', alignItems: 'center', gap: 6,
           padding: '4px 10px',
-          borderRadius: 4,
+          borderRadius: 7,
           background: it.pillBg || 'transparent',
           color: it.pillFg || N.textMuted,
           fontSize: 12.5,
@@ -3586,7 +3600,7 @@ function FactsRow({ stateReview, profile, boardRow, loss = null, promise = false
         </Tag>
         );
       })}
-    </div>
+    </>
   );
 }
 
