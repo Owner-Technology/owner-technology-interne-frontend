@@ -40,7 +40,7 @@ import { useSearchParams } from "react-router-dom";
 import { pinIntoView } from "../utils/pinIntoView.js";
 import { sharedEmailOptions } from "../utils/boardContacts.js";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { CalendarCheck, CircleDashed, CloudSun, FileSignature, Maximize2, Minimize2, Scale, UserRound } from "lucide-react";
+import { CalendarCheck, CircleDashed, CloudSun, FileSignature, Maximize2, Minimize2, Scale, Store, UserRound } from "lucide-react";
 import apiClient from "../services/apiClient";
 import { isReadOnlyViewer, READ_ONLY_PROPS, READ_ONLY_TITLE } from "../utils/readOnlyRoles";
 import { boardViewRole, isBoardReadGrantee } from "../utils/boardAccess";
@@ -391,6 +391,7 @@ const exportRowsToCsv = (rows, label) => {
 // colonnes grandissent tous de la même quantité.
 const TABLE_COLS = [
   256, // client : nom et société, coupés au-delà
+  172, // secteur : icône + libellé (« Grande Distribution »)
   148, // météo : tuile + libellé sur une ligne
   228, // état : « En cours de rétractation » + flèche du menu
   138, // contrat owner
@@ -1345,6 +1346,14 @@ const BoardRow = memo(function BoardRow({ r, rk, isSel, newIdx, noShow, renewal,
             <div style={{ fontSize: 11, color: MUTED, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{rowSubtitle(r) || "en cours d'envoi"}</div>
           </div>
         </div>
+      </td>
+      <td style={{ ...td, color: r.secteur_activite ? TEXT : "#d8d3cb" }}>
+        {r.secteur_activite ? (
+          <div className="ob-sector" title={`Secteur d'activité : ${secteurLabel(r.secteur_activite)}`}>
+            <SectorIcon secteur={r.secteur_activite} size={20} />
+            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{secteurLabel(r.secteur_activite)}</span>
+          </div>
+        ) : <span title="Secteur non renseigné">—</span>}
       </td>
       <td style={{ ...td, whiteSpace: "normal" }}>
         <MeteoPicker score={r.meteo_score} context={r.meteo_context} disabled={!r.numero_client} readOnly={readOnly} repeche={r.repeche}
@@ -2616,7 +2625,10 @@ export default function OptilexBoard({ embed = false }) {
         .ob-etat:hover .ob-etat-ic{transform:rotate(-14deg) scale(1.1)}
         @keyframes obPop{0%{transform:scale(.55);opacity:.4}60%{transform:scale(1.14);opacity:1}100%{transform:scale(1)}}
         .ob-etat-ic.is-pop{animation:obPop .45s cubic-bezier(.34,1.56,.64,1)}
-        .ob-sector-ic{flex-shrink:0}
+        /* Secteur : l'icône se soulève au survol de la ligne. */
+        .ob-sector{display:flex;align-items:center;gap:8px;min-width:0;font-size:12.5px;font-weight:500}
+        .ob-sector-ic{flex-shrink:0;transition:transform .32s cubic-bezier(.34,1.56,.64,1)}
+        .ob-row:hover .ob-sector-ic{transform:translateY(-1px) rotate(-6deg) scale(1.12)}
         /* Fenêtre météo : le contenu arrive en cascade après le ressort de la fenêtre ; les icônes éclosent.
            Remplissage « backwards » : une fois jouée, l'animation rend la main aux effets de survol. */
         @keyframes obWcRise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
@@ -2904,6 +2916,7 @@ export default function OptilexBoard({ embed = false }) {
                 <thead>
                   <tr>
                     <th style={th}><span style={thIn}><UserRound {...thIc} />Client</span></th>
+                    <th style={th}><span style={thIn}><Store {...thIc} />Secteur</span></th>
                     <th style={th}><span style={thIn}><CloudSun {...thIc} />Météo</span></th>
                     <th style={th}><span style={thIn}><CircleDashed {...thIc} />État</span></th>
                     <th style={{ ...th, cursor: "pointer", userSelect: "none" }} onClick={() => clickSort("owner_signed")} title="Trier par date de signature">
@@ -2930,7 +2943,7 @@ export default function OptilexBoard({ embed = false }) {
                   })}
                   {filtered.length === 0 && (
                     <tr style={{ animation: "obRowIn 0.3s cubic-bezier(0.16,1,0.3,1) both" }}>
-                      <td colSpan={7} style={{ ...td, textAlign: "center", padding: "52px 0" }}>
+                      <td colSpan={8} style={{ ...td, textAlign: "center", padding: "52px 0" }}>
                         <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#d8d3cb" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ marginBottom: 8 }}>
                           <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
                         </svg>
