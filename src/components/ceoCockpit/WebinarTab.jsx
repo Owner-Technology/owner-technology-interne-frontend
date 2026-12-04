@@ -1,33 +1,87 @@
-// Onglet « Webinaire » de la Gestion des ads (dev 04/12/2026). Un webinaire se juge par cohorte, depuis son ouverture.
-// Trois cartes en haut, une idée chacune : ce que la cohorte a rapporté, le chemin du visiteur à la vente, les ventes
-// webinaire du mois. En dessous : qui s'inscrit, et les cohortes qui ont vendu dans le mois.
-// Style des références du tableau de bord (02/12) : grand chiffre et sous-titre gris, lignes clé / valeur à filet,
-// barres hachurées, instantané en traits avec repères. Les chiffres sont ceux de la vue d'ensemble
-// (/lead-statistics/cockpit : `webinar_audit`, `profit.webinar`, `webinar`) : identiques d'un onglet à l'autre.
-import { useState } from 'react';
-import { Presentation } from 'lucide-react';
-import { Num, Reveal, Segmented } from '../../pages/TrackingSheetFinance/components/PageKit.jsx';
+// Onglet « Webinaire » de la Gestion des ads (dev 04/12/2026). Un webinaire se lit par cohorte, sur toute sa vie, pas
+// mois par mois (« on va regarder dans la globalité quel mois elle a impacté le plus ») : on choisit la cohorte, pas
+// le mois. En haut, la vie de la cohorte en une frise (chaque vente à sa date, de la couleur de sa phase, le live, la
+// dépense Meta jour par jour, les mois et le meilleur) à côté de son verdict ; puis les quatre phases (inscrit avant,
+// pendant, après le live, rappel), les mois qu'elle a portés, le chemin du visiteur à la vente, qui s'inscrit.
+// Le serveur compte (/lead-statistics/cockpit/webinar) ; la marge est celle de la vue d'ensemble (`cohort_profit`).
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion as Motion } from 'framer-motion';
+import apiClient from '../../services/apiClient';
+import { Reveal, Segmented } from '../../pages/TrackingSheetFinance/components/PageKit.jsx';
 import { count, eur } from '../../pages/TrackingSheetFinance/statistics/model.js';
+import { EASE } from '../perfSales/motion.jsx';
 import { euros, monthName, pct1 } from './figures.js';
 import './webinar.css';
 
-const whole = (n) => count(Math.round(n || 0));
 const decimal = (n) => String(n).replace('.', ',');
 const share = (a, b) => (a != null && b ? `${decimal(Math.round((a / b) * 1000) / 10)} %` : null);
 const signed = (n) => `${n >= 0 ? '+' : '−'}${euros(Math.abs(n))}`;
-const liveDay = (iso) => (iso ? `${Number(iso.slice(8, 10)) === 1 ? '1er' : Number(iso.slice(8, 10))} ${monthName(iso)}` : '');
+const dayLabel = (iso) => (iso ? `${Number(iso.slice(8, 10)) === 1 ? '1er' : Number(iso.slice(8, 10))} ${monthName(iso)}` : '');
+const shortDay = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
 const isUnknown = (r) => r.label === 'Non précisé';
 
-// Carte de l'onglet, sans icône : un titre, un sous-titre gris, le contenu.
+const PHASES = {
+  pre: { label: 'Avant le live', short: 'Avant', color: '#f3b6c6' },
+  live: { label: 'Pendant le live', short: 'Pendant', color: '#e5577e' },
+  post: { label: 'Après le live', short: 'Après', color: '#a8405b' },
+  recall: { label: 'Rappel', short: 'Rappel', color: '#b9b2a8' },
+};
+const PHASE_ORDER = ['pre', 'live', 'post', 'recall'];
+
+// ── Lecture ───────────────────────────────────────────────────────────────────────────────────────────
+// Une cohorte lue est gardée pour la session : revenir dessus est immédiat ; elle se relit toutes les cinq minutes.
+const COHORTS = new Map();
+const COHORT_LIVE_MS = 5 * 60000;
+function fetchCohort(key, again = false) {
+  const k = key || '';
+  if (again) COHORTS.delete(k);
+  if (!COHORTS.has(k)) {
+    const url = `/api/v1/lead-statistics/cockpit/webinar${key ? `?cohort=${key}` : ''}`;
+    const p = apiClient.get(url).catch((e) => { COHORTS.delete(k); throw e; });
+    COHORTS.set(k, p);
+  }
+  return COHORTS.get(k);
+}
+function useCohort(key) {
+  const [state, setState] = useState({ key: null, data: null, error: '' });
+  useEffect(() => {
+    let alive = true;
+    const read = (again) => fetchCohort(key, again)
+      .then((data) => { if (alive) setState({ key, data, error: '' }); })
+      .catch((e) => { if (alive && !again) setState({ key, data: null, error: e?.data?.detail || 'Chiffres indisponibles.' }); });
+    read(false);
+    const t = setInterval(() => { if (!document.hidden) read(true); }, COHORT_LIVE_MS);
+    return () => { alive = false; clearInterval(t); };
+  }, [key]);
+  return state.key === key ? state : { key, data: null, error: '' };
+}
+
+function useWidth() {
+  const ref = useRef(null);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    if (!ref.current) return undefined;
+    const ro = new ResizeObserver(([e]) => setWidth(Math.round(e.contentRect.width)));
+    ro.observe(ref.current);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, width];
+}
+
+// ── Pièces ────────────────────────────────────────────────────────────────────────────────────────────
 const Card = ({ title, sub, aside, className = '', children }) => (
   <Reveal amount={0.01} className={`wb-card ${className}`}>
-    <header className="wb-head">
-      <div>
-        <h3 className="wb-title">{title}</h3>
-        {sub && <p className="wb-sub">{sub}</p>}
-      </div>
-      {aside}
-    </header>
+    {(title || aside) && (
+      <header className="wb-head">
+        <div>
+          {title && <h3 className="wb-title">{title}</h3>}
+          {sub && <p className="wb-sub">{sub}</p>}
+        </div>
+        {aside}
+      </header>
+    )}
     {children}
   </Reveal>
 );
@@ -39,49 +93,225 @@ const Line = ({ label, value, note }) => (
   </div>
 );
 
-// Ce que la cohorte a rapporté depuis son ouverture : la marge, l'ARR pour 1 € dépensé, la jauge coûts / ARR.
-function CohortCard({ c, profit }) {
-  const life = c.lifetime || {};
-  const gain = profit ? profit.margin_eur >= 0 : null;
-  const costShare = profit?.arr_eur ? Math.min(100, (profit.cost_eur / profit.arr_eur) * 100) : null;
+// Petite frise d'une phase : la ligne de vie de la cohorte, le live en losange, le moment de la phase surligné.
+function PhaseGlyph({ phase }) {
+  const c = PHASES[phase].color;
+  const seg = { pre: [6, 40], live: [44, 52], post: [56, 82], recall: [86, 106] }[phase];
   return (
-    <Card title={c.label} sub={`Depuis l'ouverture${c.live ? ` · live le ${liveDay(c.live)}` : ''}${c.targeting?.broad ? ' · broad' : ''}`}
-      className="wb-cohort">
-      {profit ? (
-        <>
-          <div className="wb-big fst-num">{signed(profit.margin_eur)}</div>
-          <div className="wb-verdict">
-            <span className={`wb-chip${gain ? ' is-gain' : ' is-loss'}`}>{gain ? 'Rentable' : 'Pas rentable'}</span>
-            <span className="fst-num">{profit.ratio == null ? '–' : decimal(profit.ratio)} € d'ARR pour 1 € dépensé</span>
-          </div>
-          {costShare != null && (
-            <div className="wb-gauge" aria-hidden="true">
-              <div className="wb-gauge-bar"><i className="is-cost" style={{ width: `${costShare}%` }} /><i className="is-margin" /></div>
-              <div className="wb-gauge-legend fst-num"><span>Coûts {euros(profit.cost_eur)}</span><span>ARR {euros(profit.arr_eur)}</span></div>
-            </div>
+    <svg className="wb-glyph" viewBox="0 0 112 28" aria-hidden="true">
+      <line x1="4" y1="16" x2="108" y2="16" stroke="#e4dfd8" strokeWidth="2" strokeLinecap="round" />
+      <line x1="84" y1="10" x2="84" y2="22" stroke="#d8d2c9" strokeWidth="1.5" strokeDasharray="2 2" />
+      <line x1={seg[0]} y1="16" x2={seg[1]} y2="16" stroke={c} strokeWidth="6" strokeLinecap="round" />
+      <rect x="43" y="11" width="10" height="10" rx="2" transform="rotate(45 48 16)" fill={phase === 'live' ? c : '#fff'} stroke={phase === 'live' ? c : '#cfc8be'} strokeWidth="1.5" />
+      {phase === 'live' && <circle cx="48" cy="16" r="9" fill="none" stroke={c} strokeWidth="1.5" className="wb-pulse" />}
+    </svg>
+  );
+}
+
+// ── La vie de la cohorte : une frise ───────────────────────────────────────────────────────────────────
+const PAD = { l: 6, r: 6, t: 40, b: 46 };
+const H = 250;
+
+function Timeline({ c }) {
+  const [ref, W] = useWidth();
+  const [hover, setHover] = useState(null);
+  const days = Math.max(1, daysBetween(c.opened, c.today) + 1);
+  const step = W ? (W - PAD.l - PAD.r) / days : 0;
+  const x = (iso) => PAD.l + (daysBetween(c.opened, iso) + 0.5) * step;
+  const base = H - PAD.b;
+  const spendMax = Math.max(1, ...c.spend_days.map((s) => s.eur));
+  const spendH = 44;
+  const dotsBase = base - spendH - 14;
+  // L'ARR cumulé monte d'une marche à chaque vente : la courbe dit quand la cohorte a rapporté, le point dit quelle phase.
+  const total = Math.max(1, c.sales.reduce((t, s) => t + (s.retracted ? 0 : s.arr_eur || 0), 0));
+  const top = PAD.t + 18;
+  const y = (v) => dotsBase - (v / total) * (dotsBase - top);
+  let cum = 0;
+  const dots = c.sales.map((s) => {
+    cum += s.retracted ? 0 : s.arr_eur || 0;
+    return { ...s, r: 6.5, cx: x(s.day), cy: y(cum), cum };
+  });
+  const steps = [`M ${x(c.opened) - step / 2} ${y(0)}`];
+  dots.forEach((s) => { steps.push(`H ${s.cx}`, `V ${s.cy}`); });
+  steps.push(`H ${x(c.today) + step / 2}`);
+  const curve = steps.join(' ');
+  const area = `${curve} V ${dotsBase} H ${x(c.opened) - step / 2} Z`;
+  const months = c.by_month.map((m) => {
+    const start = m.month === c.opened.slice(0, 7) ? c.opened : `${m.month}-01`;
+    const endDay = new Date(Number(m.month.slice(0, 4)), Number(m.month.slice(5, 7)), 0).getDate();
+    const end = `${m.month}-${String(endDay).padStart(2, '0')}` > c.today ? c.today : `${m.month}-${String(endDay).padStart(2, '0')}`;
+    return { ...m, x0: x(start) - step / 2, x1: x(end) + step / 2 };
+  });
+  const liveX = c.live && c.live >= c.opened && c.live <= c.today ? x(c.live) : null;
+  return (
+    <div className="wb-timeline" ref={ref}>
+      {W > 0 && (
+        <svg width={W} height={H} role="img" aria-label="Vie de la cohorte">
+          <defs>
+            <pattern id="wb-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <rect width="5" height="5" fill="#fbeef2" /><line x1="0" y1="0" x2="0" y2="5" stroke="#eaa0b5" strokeWidth="2" />
+            </pattern>
+            <linearGradient id="wb-fade" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#e5577e" stopOpacity=".14" /><stop offset="1" stopColor="#e5577e" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          {months.map((m, i) => (
+            <g key={m.month}>
+              <rect x={m.x0} y={PAD.t - 8} width={Math.max(0, m.x1 - m.x0)} height={base - PAD.t + 8} rx="14"
+                fill={m.month === c.best_month ? '#fdf3f6' : i % 2 ? '#faf8f5' : '#fcfbf9'} />
+              <text x={m.x1 - m.x0 < 120 ? m.x1 - 6 : m.x0 + 12} y={base + 20} textAnchor={m.x1 - m.x0 < 120 ? 'end' : 'start'} className="wb-tl-month">{capital(monthName(`${m.month}-01`))}</text>
+              <text x={m.x1 - m.x0 < 120 ? m.x1 - 6 : m.x0 + 12} y={base + 36} textAnchor={m.x1 - m.x0 < 120 ? 'end' : 'start'} className="wb-tl-month-sub">
+                {m.sales ? `${m.sales} vente${m.sales > 1 ? 's' : ''}` : 'aucune vente'}{m.month === c.best_month ? ' · meilleur mois' : ''}
+              </text>
+            </g>
+          ))}
+          {c.spend_days.map((s) => {
+            const h = Math.max(1.5, (s.eur / spendMax) * spendH);
+            return <rect key={s.day} x={x(s.day) - Math.max(1, step * 0.32)} y={base - h} width={Math.max(2, step * 0.64)} height={h} rx="1.5" fill="url(#wb-hatch)" />;
+          })}
+          <line x1={PAD.l} x2={W - PAD.r} y1={base} y2={base} stroke="#e4dfd8" />
+          <path d={area} fill="url(#wb-fade)" />
+          <Motion.path d={curve} fill="none" stroke="#e5577e" strokeWidth="2" strokeLinejoin="round"
+            initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.1, ease: EASE }} />
+          {dots.length > 0 && (
+            <text x={Math.min(dots[dots.length - 1].cx + 10, W - PAD.r - 4)} y={dots[dots.length - 1].cy - 12}
+              textAnchor={dots[dots.length - 1].cx > W - 120 ? 'end' : 'start'} className="wb-tl-total">{euros(cum)} d'ARR</text>
           )}
-        </>
-      ) : <div className="wb-big fst-num">{euros(life.arr_eur)}</div>}
-      <div className="wb-lines">
-        <Line label="Ventes" value={profit?.net ?? life.sales ?? '–'} note={profit?.net_month ? `${profit.net_month} ce mois-ci` : null} />
-        <Line label="Budget Meta" value={euros(life.spend_eur ?? c.spend_eur)} />
-        <Line label="Coût par inscrit" value={c.cost_per_registrant_eur ? eur(c.cost_per_registrant_eur, 2) : '–'} />
-        <Line label="Coût par vente" value={life.cac_eur ? euros(life.cac_eur) : '–'} />
+          {liveX != null && (
+            <g>
+              <line x1={liveX} x2={liveX} y1={PAD.t - 4} y2={base} stroke="#1c1b19" strokeWidth="1.2" strokeDasharray="3 4" />
+              <g transform={`translate(${Math.min(Math.max(liveX, 62), W - 62)}, ${PAD.t - 22})`}>
+                <rect x="-56" y="-12" width="112" height="24" rx="12" fill="#1c1b19" />
+                <circle cx="-43" cy="0" r="3.5" fill="#ff4d7d" className="wb-live-dot" />
+                <text x="7" y="4" textAnchor="middle" className="wb-tl-live">Live · {shortDay(c.live)}</text>
+              </g>
+            </g>
+          )}
+          {dots.map((s, i) => (
+            <Motion.circle key={`${s.day}-${s.client}-${i}`} cx={s.cx} cy={s.cy} r={s.r}
+              fill={s.retracted ? '#fff' : PHASES[s.phase].color} stroke={s.retracted ? '#cfc8be' : '#fff'} strokeWidth="2"
+              initial={{ opacity: 0, scale: 0.4 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.15 + i * 0.03, duration: 0.35, ease: EASE }}
+              style={{ transformOrigin: `${s.cx}px ${s.cy}px`, cursor: 'default' }}
+              onMouseEnter={() => setHover(s)} onMouseLeave={() => setHover(null)} />
+          ))}
+        </svg>
+      )}
+      <AnimatePresence>
+        {hover && (
+          <Motion.div className="wb-tip fst-num" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
+            transition={{ duration: 0.15 }} style={{ left: Math.min(Math.max(hover.cx, 90), W - 90), top: hover.cy - hover.r - 10 }}>
+            <b>{hover.client}</b>
+            <span>{dayLabel(hover.day)} · {hover.seller}</span>
+            <span><i style={{ background: PHASES[hover.phase].color }} />{PHASES[hover.phase].label} · {hover.retracted ? 'rétractée' : euros(hover.arr_eur)}</span>
+          </Motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function LifeCard({ c }) {
+  const p = c.profit;
+  const life = c.economics?.lifetime || {};
+  const gain = p ? p.margin_eur >= 0 : null;
+  const costShare = p?.arr_eur ? Math.min(100, (p.cost_eur / p.arr_eur) * 100) : null;
+  return (
+    <Reveal amount={0.01} className="wb-card wb-life">
+      <div className="wb-life-side">
+        <div>
+          <h3 className="wb-title">{c.label}</h3>
+          <p className="wb-sub">Ouvert le {dayLabel(c.opened)} · {daysBetween(c.opened, c.today) + 1} jours{c.economics?.targeting?.broad ? ' · broad' : ''}</p>
+        </div>
+        {p ? (
+          <div className="wb-life-verdict">
+            <div className="wb-big fst-num">{signed(p.margin_eur)}</div>
+            <div className="wb-verdict">
+              <span className={`wb-chip${gain ? ' is-gain' : ' is-loss'}`}>{gain ? 'Rentable' : 'Pas rentable'}</span>
+              <span className="fst-num">{p.ratio == null ? '–' : decimal(p.ratio)} € d'ARR pour 1 €</span>
+            </div>
+            {costShare != null && (
+              <div className="wb-gauge" aria-hidden="true">
+                <div className="wb-gauge-bar"><i className="is-cost" style={{ width: `${costShare}%` }} /><i className="is-margin" /></div>
+                <div className="wb-gauge-legend fst-num"><span>Coûts {euros(p.cost_eur)}</span><span>ARR {euros(p.arr_eur)}</span></div>
+              </div>
+            )}
+          </div>
+        ) : <div className="wb-big fst-num">–</div>}
+        <div className="wb-lines">
+          <Line label="Ventes" value={p?.net ?? life.sales ?? 0} />
+          <Line label="Budget Meta" value={euros(life.spend_eur)} />
+          <Line label="Coût par inscrit" value={c.economics?.cost_per_registrant_eur ? eur(c.economics.cost_per_registrant_eur, 2) : '–'} />
+          <Line label="Coût par vente" value={life.cac_eur ? euros(life.cac_eur) : '–'} />
+        </div>
+      </div>
+      <div className="wb-life-main">
+        <div className="wb-legend">
+          {PHASE_ORDER.map((k) => <span key={k}><i style={{ background: PHASES[k].color }} />{PHASES[k].label}</span>)}
+          <span><i className="is-hatch" />Dépense Meta</span>
+        </div>
+        <Timeline c={c} />
+      </div>
+    </Reveal>
+  );
+}
+
+// Les quatre phases : où la vente a pris naissance, chacune avec sa petite frise.
+function PhasesCard({ c }) {
+  const total = c.phases.reduce((t, x) => t + x.sales, 0);
+  const top = c.phases.reduce((a, x) => (x.sales > (a?.sales || 0) ? x : a), null);
+  return (
+    <Card title="Quand la vente est née" sub={top ? `${PHASES[top.key].label} : ${share(top.sales, total)} des ventes` : 'Aucune vente'}
+      className="wb-phases">
+      <div className="wb-phase-grid">
+        {PHASE_ORDER.map((k) => {
+          const x = c.phases.find((p) => p.key === k) || { sales: 0, arr_eur: 0 };
+          return (
+            <div key={k} className={`wb-phase${top?.key === k ? ' is-top' : ''}${x.sales ? '' : ' is-empty'}`}>
+              <PhaseGlyph phase={k} />
+              <span className="wb-phase-label">{PHASES[k].label}</span>
+              <span className="wb-phase-n fst-num">{x.sales}</span>
+              <span className="wb-phase-sub fst-num">{x.sales ? `${euros(x.arr_eur)} · ${share(x.sales, total)}` : '—'}</span>
+            </div>
+          );
+        })}
+      </div>
+      <p className="wb-note fst-num">RDV de la vente posé par un setter : {c.via.setter} · par le lien du webinaire : {c.via.link}</p>
+    </Card>
+  );
+}
+
+// Les mois que la cohorte a portés : ventes en barres pleines, dépense Meta dessous ; le meilleur mois en avant.
+function MonthsCard({ c }) {
+  const max = Math.max(1, ...c.by_month.map((m) => m.sales));
+  return (
+    <Card title="Les mois qu'elle a portés" sub={c.best_month ? `Meilleur mois : ${monthName(`${c.best_month}-01`)}` : 'Pas encore de vente'}
+      className="wb-months">
+      <div className="wb-mbars">
+        {c.by_month.map((m) => (
+          <div key={m.month} className={`wb-mbar${m.month === c.best_month ? ' is-best' : ''}`}>
+            <span className="wb-mbar-n fst-num">{m.sales}</span>
+            <div className="wb-mbar-col"><Motion.i initial={{ height: 0 }} animate={{ height: m.sales ? `${Math.max(3, (m.sales / max) * 100)}%` : 0 }}
+              transition={{ duration: 0.7, ease: EASE }} /></div>
+            <span className="wb-mbar-name">{capital(monthName(`${m.month}-01`))}</span>
+            <span className="wb-mbar-sub fst-num">{euros(m.arr_eur)} d'ARR</span>
+            <span className="wb-mbar-sub fst-num">{euros(m.spend_eur)} dépensés</span>
+          </div>
+        ))}
       </div>
     </Card>
   );
 }
 
-// Du visiteur à la vente : une barre hachurée par étape, la vente en plein ; à droite le nombre et la part de l'étape
-// d'avant.
-function FunnelCard({ c, sales }) {
+function FunnelCard({ c }) {
+  const e = c.economics || {};
   const steps = [
-    ['Visiteurs', c.visitors], ['Inscrits', c.registrants], ['Lien du live cliqué', c.live_link_clicks],
-    ['R1 pris', c.profile?.r1], ['R2 pris', c.profile?.r2], ['Ventes', sales],
+    ['Visiteurs', e.visitors], ['Inscrits', e.registrants], ['Lien du live cliqué', e.live_link_clicks],
+    ['R1 pris', e.profile?.r1], ['R2 pris', e.profile?.r2], ['Ventes', c.profit?.net ?? e.lifetime?.sales],
   ].filter(([, v], i) => v != null || i === 5);
   const top = Math.max(1, ...steps.map(([, v]) => v || 0));
   return (
-    <Card title="Du visiteur à la vente" sub={c.label} className="wb-funnel">
+    <Card title="Du visiteur à la vente" sub={e.email_open_pct != null ? `E-mails ouverts ${pct1(Math.round(e.email_open_pct * 10) / 10)}${e.unsubscribed != null ? ` · ${count(e.unsubscribed)} désinscrits` : ''}` : null}
+      className="wb-funnel">
       <div className="wb-steps">
         {steps.map(([label, v], i) => {
           const part = i > 0 ? share(v, steps[i - 1][1]) : null;
@@ -96,64 +326,12 @@ function FunnelCard({ c, sales }) {
           );
         })}
       </div>
-      {c.email_open_pct != null && (
-        <p className="wb-note fst-num">E-mails ouverts {pct1(Math.round(c.email_open_pct * 10) / 10)}{c.unsubscribed != null ? ` · ${count(c.unsubscribed)} désinscrits` : ''}</p>
-      )}
-    </Card>
-  );
-}
-
-// Instantané en traits : les ventes du mois réparties par moment de la signature, un repère au-dessus de chaque part.
-const PHASES = [
-  ['Pré-webinaire', 'Avant le live', 'is-pre'], ['Pendant le live', 'Pendant', 'is-live'],
-  ['Post-webinaire', 'Après', 'is-post'], ["Rappel d'un webinaire passé", 'Rappel', 'is-recall'],
-];
-const TICKS = 44;
-
-function Snapshot({ phases }) {
-  const known = PHASES.map(([key, label, tone]) => ({ label, tone, n: phases.find((x) => x.phase === key)?.sales || 0 }))
-    .concat(phases.filter((x) => !PHASES.some(([k]) => k === x.phase)).map((x) => ({ label: x.phase, tone: 'is-recall', n: x.sales })))
-    .filter((x) => x.n);
-  const total = known.reduce((t, x) => t + x.n, 0);
-  if (!total) return null;
-  let left = TICKS;
-  const parts = known.map((x, i) => {
-    const ticks = i === known.length - 1 ? left : Math.max(3, Math.round((x.n / total) * TICKS));
-    left -= ticks;
-    return { ...x, ticks };
-  });
-  return (
-    <div className="wb-snap">
-      {parts.map((x) => (
-        <div key={x.label} className={`wb-snap-part ${x.tone}`} style={{ flexGrow: x.ticks }}>
-          <span className="wb-snap-pin fst-num"><b>{x.n}</b><small>{x.label}</small></span>
-          <span className="wb-snap-ticks">{Array.from({ length: x.ticks }, (_, k) => <i key={k} />)}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-// Les ventes webinaire signées dans le mois, toutes cohortes.
-function MonthCard({ month, total, parts, phases }) {
-  const sold = parts.filter((x) => x.net);
-  return (
-    <Card title={`Ventes de ${monthName(month)}`} sub="Toutes cohortes" className="wb-month">
-      <div className="wb-big fst-num"><Num value={total.net || 0} format={whole} duration={800} /></div>
-      <p className="wb-month-sub fst-num">{euros(total.arr_eur)} d'ARR{total.cac_eur ? ` · ${euros(total.cac_eur)} par vente` : ''}</p>
-      <Snapshot phases={phases} />
-      {sold.length > 1 && (
-        <div className="wb-lines">
-          {sold.map((x) => <Line key={x.key} label={x.label} value={x.net} />)}
-        </div>
-      )}
     </Card>
   );
 }
 
 const SEGMENTS = [{ key: 'sectors', label: 'Secteur' }, { key: 'sizes', label: 'Salariés' }, { key: 'revenues', label: 'CA' }];
 
-// Qui s'inscrit, et quel segment prend un premier rendez-vous.
 function WhoCard({ p }) {
   const [seg, setSeg] = useState('sectors');
   const rows = (p[seg] || []).filter((r) => !isUnknown(r));
@@ -180,44 +358,37 @@ function WhoCard({ p }) {
   );
 }
 
-// Les cohortes qui ont vendu dans le mois, chacune jugée depuis son ouverture.
-function CohortsCard({ month, rows }) {
+function Loading() {
   return (
-    <Card title="Cohortes" sub="Marge depuis l'ouverture" className="wb-cohorts">
-      <div className="wb-co-list">
-        {rows.map((r) => (
-          <div key={r.key} className="wb-co fst-num">
-            <span className="wb-co-icon"><Presentation size={15} strokeWidth={1.9} /></span>
-            <div className="wb-co-main">
-              <b>{r.label}</b>
-              <span>{r.net_month ? `${r.net_month} en ${monthName(month)} · ` : ''}{r.net} depuis l'ouverture · {euros(r.arr_eur)} d'ARR</span>
-            </div>
-            <div className="wb-co-end">
-              <b className={r.margin_eur >= 0 ? 'is-gain' : 'is-loss'}>{signed(r.margin_eur)}</b>
-              <span>{r.ratio == null ? '–' : `${decimal(r.ratio)} € pour 1 €`}</span>
-            </div>
-          </div>
-        ))}
-      </div>
-    </Card>
+    <div className="cp-grid wb-grid" role="status" aria-live="polite">
+      <div className="wb-card wb-life is-loading"><span className="cp-skel-run" aria-hidden="true" /><span className="wb-loading-text">Lecture de la cohorte…</span></div>
+    </div>
   );
 }
 
-export default function WebinarTab({ d, month, stale }) {
-  const audit = d.webinar_audit || {};
-  const cohorts = d.profit?.webinar?.cohorts || [];
-  const current = [...(audit.current || [])].sort((a, b) => String(b.live || '').localeCompare(String(a.live || '')));
-  const c = current[0];
-  const profit = c && cohorts.find((x) => x.key === c.key);
-  const parts = d.webinar || [];
-  if (!c && !parts.length) return <div className="cp-soon">Aucun webinaire en {monthName(month)}.</div>;
+export default function WebinarTab() {
+  const [key, setKey] = useState(null);
+  const { data: c, error } = useCohort(key);
+  const choices = c?.cohorts || [];
   return (
-    <div className={`cp-grid wb-grid${stale ? ' is-stale' : ''}`}>
-      {c && <CohortCard c={c} profit={profit} />}
-      {c && <FunnelCard c={c} sales={profit?.net ?? c.lifetime?.sales} />}
-      <MonthCard month={month} total={audit.total || {}} parts={parts} phases={audit.phases || []} />
-      {c?.profile && <WhoCard p={c.profile} />}
-      {cohorts.length > 0 && <CohortsCard month={month} rows={cohorts} />}
-    </div>
+    <>
+      {choices.length > 0 && (
+        <div className="wb-pick">
+          <Segmented small value={c.key} onChange={setKey} label="Cohorte"
+            options={choices.map((x) => ({ key: x.key, label: x.label.replace('Webinaire du ', ''), title: x.label }))} />
+        </div>
+      )}
+      {error && <div className="cp-error">{error}</div>}
+      {!c && !error && <Loading />}
+      {c && (
+        <div className="cp-grid wb-grid">
+          <LifeCard c={c} />
+          <PhasesCard c={c} />
+          <MonthsCard c={c} />
+          <FunnelCard c={c} />
+          {c.economics?.profile && <WhoCard p={c.economics.profile} />}
+        </div>
+      )}
+    </>
   );
 }

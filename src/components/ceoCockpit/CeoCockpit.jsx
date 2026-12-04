@@ -744,7 +744,7 @@ export default function CeoCockpit() {
   return (
     <AdsRights.Provider value={!!d?.can_edit}>
     <Page title="Gestion des ads"
-      actions={(
+      actions={tab === 'webinar' ? null : (
         <div className="cp-month-pick">
           <button type="button" className="cp-round" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Mois précédent"><ChevronLeft size={16} /></button>
           <span className="cp-month-now">{monthLabel(month)}{isCurrent ? ' · en cours' : ''}</span>
@@ -758,15 +758,16 @@ export default function CeoCockpit() {
         </div>
       )}>
       <div className="cp-tabs"><Segmented value={tab} onChange={setTab} label="Vue" options={TABS} /></div>
-      {error && tab !== 'meta' && <div className="cp-error">{error}</div>}
-      {!d && loading && tab !== 'meta' && <div className="cp-loading">Chargement des chiffres de {monthLabel(month)}…</div>}
+      {error && !['meta', 'webinar'].includes(tab) && <div className="cp-error">{error}</div>}
+      {!d && loading && !['meta', 'webinar'].includes(tab) && <div className="cp-loading">Chargement des chiffres de {monthLabel(month)}…</div>}
       {/* Monté dès l'ouverture et seulement caché : les chiffres Meta se lisent pendant qu'on regarde la vue d'ensemble. */}
       <div hidden={tab !== 'meta'}>
         <Suspense fallback={tab === 'meta' ? <div className="cp-loading">Chargement de Meta Ads…</div> : null}>
           <MetaAds cockpit={{ since: range.from, until: range.to, label: monthLabel(month), }} />
         </Suspense>
       </div>
-      {d && tab === 'webinar' && <WebinarTab d={d} month={month} stale={loading} />}
+      {/* Le webinaire se lit par cohorte, sur toute sa vie : pas de mois ici, l'onglet choisit sa cohorte. */}
+      {tab === 'webinar' && <WebinarTab />}
       {d && !['overview', 'meta', 'webinar'].includes(tab) && <div className="cp-soon">{TABS.find((t) => t.key === tab).label} : à venir.</div>}
       {d && tab === 'overview' && (
         <div className={`cp-grid${loading ? ' is-stale' : ''}`}>
