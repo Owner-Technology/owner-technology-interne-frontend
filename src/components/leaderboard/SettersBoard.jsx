@@ -8,7 +8,8 @@ const EASE = [0.22, 1, 0.36, 1];
 
 const RULES = [
   ['RDV posés', 'premières poses du mois ; une reprogrammation ne compte pas, une reprise Seconde chance oui'],
-  ['Qualifiés', 'RDV honorés, d\'après le résultat saisi par le sales'],
+  ['Qualifiés', 'RDV posés dans le mois et honorés, d\'après le résultat saisi par le sales'],
+  ['Paie des setters', 'elle compte les RDV honorés dont la date tombe dans le mois, même posés avant : ses chiffres peuvent différer des qualifiés'],
   ['Ventes', 'ventes du mois (mois de signature) d\'une personne à qui le setter a posé un RDV avant la signature'],
   ['Webinaire', 'pré-webinaire, pendant le live (3 h), post-webinaire ; rappel quand le webinaire date d\'un mois précédent'],
   ['Lien global', 'RDV pris sur le lien du webinaire, à aucun setter'],
