@@ -294,105 +294,66 @@ const SECTOR_ICON = {
 
 const SECTOR_SHORT = { commerce_artisanat: 'Commerce', service_personne: 'Aide à domicile', esn: 'ESN', marchand_biens: 'Marchands' };
 
-// Les leads du mois, en deux lectures légendées (dev 04/12/2026) : où ils vont (affectés à un sales ou non, et pourquoi),
-// puis de quel secteur ils viennent. Chaque barre se lit avec sa légende sous elle : aucune couleur sans mot.
-function AdsIntake({ i }) {
-  const total = (i.assigned || 0) + (i.not_assigned || 0);
-  if (!total) return null;
-  const reasons = [
-    i.small_revenue ? `${i.small_revenue} CA sous 100 000 €` : null,
-    i.duplicate ? plural(i.duplicate, 'doublon') : null,
-    i.other ? `${i.other} autres` : null,
-  ].filter(Boolean).join(', ');
+// Couleur d'étiquette par secteur (fond pastel, encre foncée), comme les canaux de la carte Ventes. Les secteurs n'en
+// prennent aucune des canaux : rien ne se confond d'une carte à l'autre. Sans secteur = gris, hachuré dans la barre.
+const SECTOR_COLOR = {
+  btp: ['#f6d29a', '#7a4a10'], restauration: ['#f7b9a8', '#8a3524'], esn: ['#b8d2f4', '#1f4c85'], immobilier: ['#d9c7ee', '#55358a'],
+  transport: ['#a9e0d6', '#1f6257'], ambulance: ['#f4c2d4', '#86304f'], micro_creche: ['#fde59a', '#6f5a0a'], pharmacie: ['#c4e6b0', '#365f1f'],
+  service_personne: ['#f1cfe0', '#7b3459'], marchand_biens: ['#d6dbe2', '#3c4a5c'], commerce_artisanat: ['#ecd7bd', '#6b4a24'],
+};
+const SECTOR_OTHER = ['#e4e0f0', '#4c4470'];
+const SECTOR_NONE = ['#ebe7e1', '#6b655c'];
+
+function SectorTicket({ k, label, tone }) {
+  const Icon = SECTOR_ICON[k] || (k === 'broad' ? Globe : Briefcase);
   return (
-    <section className="cp-ads-sec">
-      <h4 className="cp-ads-sec-title">Où vont les leads</h4>
-      <div className="cp-ads-bar" aria-hidden="true">
-        <i style={{ flexGrow: i.assigned || 0 }} />
-        <i className="is-hatch" style={{ flexGrow: i.not_assigned || 0 }} />
-      </div>
-      <div className="cp-ads-legend fst-num">
-        <span className="cp-ads-leg"><span className="cp-ads-leg-line"><i /><b>{count(i.assigned || 0)}</b>affectés à un sales</span></span>
-        <span className="cp-ads-leg is-end">
-          <span className="cp-ads-leg-line"><i className="is-hatch" /><b>{count(i.not_assigned || 0)}</b>non affectés</span>
-          {reasons && <small>{reasons}</small>}
-        </span>
-      </div>
-    </section>
+    <span className="cp-ticket is-small" style={{ '--tk-bg': tone[0], '--tk-ink': tone[1] }}>
+      <span className="cp-ticket-icon"><Icon size={13} strokeWidth={2.2} /></span>
+      <span className="cp-ticket-label">{label}</span>
+    </span>
   );
 }
 
-const SECTOR_TONES = ['#3f8a35', '#79b866', '#a9d59a', '#cfe8c5'];
-
+// Les leads du mois par secteur, lus comme les ventes par canal (dev 04/12/2026) : une barre de couleur, puis une
+// ligne par secteur, son étiquette, ses leads, sa part. Le closing vient des leads des 3 mois (assez pour un taux).
 function AdsSectors({ s, windowLabel }) {
   if (!s || !s.total) return null;
+  const perf = Object.fromEntries((s.performance || []).map((x) => [x.key, x]));
   const known = s.top.reduce((t, x) => t + x.leads, 0);
   const other = Math.max(0, s.total - (s.without_sector || 0) - known);
-  const parts = [
-    ...s.top.map((x) => ({ key: x.key, label: SECTOR_SHORT[x.key] || x.label, n: x.leads })),
-    other ? { key: 'other', label: 'Autres secteurs', n: other } : null,
-    s.without_sector ? { key: 'broad', label: 'Sans secteur', n: s.without_sector, hatch: true } : null,
+  const rows = [
+    ...s.top.map((x) => ({ key: x.key, label: SECTOR_SHORT[x.key] || x.label, n: x.leads, tone: SECTOR_COLOR[x.key] || SECTOR_OTHER, perf: perf[x.key] })),
+    other ? { key: 'other', label: 'Autres secteurs', n: other, tone: SECTOR_OTHER } : null,
+    s.without_sector ? { key: 'broad', label: 'Sans secteur', n: s.without_sector, tone: SECTOR_NONE, perf: s.broad, hatch: true } : null,
   ].filter(Boolean);
-  const best = s.best;
+  const bestKey = s.best?.sales ? s.best.key : null;
   return (
-    <section className="cp-ads-sec">
-      <h4 className="cp-ads-sec-title">D'où ils viennent<span className="fst-num">{count(s.total)} personnes</span></h4>
-      <div className="cp-ads-bar" aria-hidden="true">
-        {parts.map((x, k) => <i key={x.key} className={x.hatch ? 'is-hatch' : ''} style={{ flexGrow: x.n, background: x.hatch ? undefined : SECTOR_TONES[Math.min(k, 3)] }} />)}
+    <>
+      <div className="cp-stack" aria-hidden="true">
+        {rows.map((x) => <i key={x.key} className={x.hatch ? 'is-hatch' : ''} style={{ flexGrow: x.n, background: x.hatch ? undefined : x.tone[0] }} />)}
       </div>
-      <div className="cp-ads-legend fst-num">
-        <span className="cp-ads-leg-group">
-          {parts.filter((x) => !x.hatch).map((x, k) => {
-            const Icon = SECTOR_ICON[x.key];
-            return (
-              <span key={x.key} className="cp-ads-leg-line">
-                <i style={{ background: SECTOR_TONES[Math.min(k, 3)] }} /><b>{x.n}</b>{Icon && <Icon size={13} strokeWidth={2} />}{x.label}
-              </span>
-            );
-          })}
-        </span>
-        {parts.filter((x) => x.hatch).map((x) => (
-          <span key={x.key} className="cp-ads-leg is-end">
-            <span className="cp-ads-leg-line"><i className="is-hatch" /><b>{x.n}</b>{x.label.toLowerCase()}</span>
-          </span>
-        ))}
-      </div>
-      {best && (
-        <p className="cp-ads-note fst-num">
-          Meilleur closing, leads {windowLabel} : <b>{SECTOR_SHORT[best.key] || best.label} {pct1(best.closing_pct)}</b> <span className="cp-nowrap">({plural(best.sales, 'vente')} sur {count(best.leads)})</span>
-          {s.broad?.closing_pct != null && <>, sans secteur {pct1(s.broad.closing_pct)}</>}
-        </p>
-      )}
-    </section>
-  );
-}
-
-// Les ventes signées dans le mois sur des leads Meta du mois ou des deux mois d'avant, rangées par mois d'arrivée du lead :
-// les trois mois sont toujours là, un mois à 0 se lit comme tel.
-function AdsReturn({ ads, month, windowLabel }) {
-  const months = [...(ads.window?.months || [])].sort();
-  const sales = Object.fromEntries((ads.by_month || []).map((m) => [m.month, m.sales]));
-  const max = Math.max(1, ...months.map((m) => sales[m] || 0));
-  return (
-    <section className="cp-ads-sec">
-      <div className="cp-ads-return-head">
-        <div>
-          <h4 className="cp-ads-sec-title">Ventes signées en {monthName(month)}</h4>
-          <p className="cp-ads-sub">Sur des leads Meta {windowLabel}, par mois d'arrivée du lead</p>
-        </div>
-        <b className="cp-ads-return-n fst-num">{ads.window?.sales || 0}</b>
-      </div>
-      <div className="cp-ads-rows fst-num">
-        {months.map((m) => (
-          <div key={m} className={`cp-ads-row${sales[m] ? '' : ' is-zero'}`}>
-            <span>Leads {/^[aeiouéè]/i.test(monthName(m)) ? "d'" : 'de '}{monthName(m)}</span>
-            <span className="cp-ads-track"><Motion.i initial={{ width: 0 }} animate={{ width: `${((sales[m] || 0) / max) * 100}%` }} transition={{ duration: 0.7, ease: EASE }} /></span>
-            <b>{sales[m] || 0}</b>
+      <div className="cp-channels">
+        {rows.map((x) => (
+          <div key={x.key} className="cp-channel" title={x.perf?.closing_pct != null ? `Closing des leads ${windowLabel} : ${plural(x.perf.sales, 'vente')} sur ${count(x.perf.leads)}` : undefined}>
+            <span className="cp-channel-name">
+              <SectorTicket k={x.key} label={x.label} tone={x.tone} />
+              {x.key === bestKey && <span className="cp-profit-pill">Meilleur closing</span>}
+            </span>
+            <span className="cp-channel-n fst-num"><b>{plural(x.n, 'lead')}</b><small>{x.perf?.closing_pct != null ? `closing ${pct1(x.perf.closing_pct)}` : ''}</small></span>
+            <span className="cp-channel-share fst-num">{Math.round((x.n / s.total) * 100)} %</span>
           </div>
         ))}
       </div>
-    </section>
+    </>
   );
+}
+
+// Ventes signées dans le mois sur des leads Meta du mois ou des deux mois d'avant : le mois d'arrivée des leads en sous-titre.
+function salesSub(ads) {
+  const parts = [...(ads.by_month || [])].filter((m) => m.sales).sort((x, y) => (x.month < y.month ? -1 : 1));
+  if (!parts.length) return 'aucune sur 3 mois';
+  if (parts.length === 1) return `leads ${/^[aeiouéè]/i.test(monthName(parts[0].month)) ? "d'" : 'de '}${monthName(parts[0].month)}`;
+  return parts.map((m) => `${m.sales} ${monthName(m.month).slice(0, 4)}.`).join(' · ');
 }
 
 // Leads par jour : tous les jours comptent, du lundi au dimanche (les ads tournent le week-end) ; sur le mois en cours,
@@ -628,8 +589,13 @@ function AdsCard({ ads, month, range }) {
   const first = ads.window?.months?.[ads.window.months.length - 1];
   const windowLabel = first ? `${/^[aeiouéè]/i.test(monthName(first)) ? "d'" : 'de '}${monthName(first)} à ${monthName(month)}` : '';
   const metaLate = day && a && a.meta_status !== 'ok';
+  const reasons = [
+    intake.small_revenue ? `${intake.small_revenue} CA sous 100 000 €` : null,
+    intake.duplicate ? plural(intake.duplicate, 'doublon') : null,
+    intake.other ? `${intake.other} autres` : null,
+  ].filter(Boolean).join(', ');
   return (
-    <Box title="Ads Meta" Icon={MetaLogo} tone="ads" className="cp-ads-card"
+    <Box title="Ads Meta" Icon={MetaLogo} className="cp-ads-card"
       aside={(
         <div className="cp-when">
           <span className="cp-pill">hors webinaire</span>
@@ -649,30 +615,22 @@ function AdsCard({ ads, month, range }) {
       {day && !a ? (daily.error ? <div className="cp-loading is-still">{daily.error}</div>
         : <AdsDayLoading label={`Lecture du ${dayTitle(day, today).toLowerCase()}`} />) : (
         <>
-          <div className="cp-ads-top fst-num">
-            <div className="cp-ads-hero-main">
-              <span className="cp-ads-n"><Num value={a.leads} format={whole} duration={600} /></span>
-              <span className="cp-ads-unit">{day ? 'leads reçus' : `leads reçus en ${monthName(month)}`}</span>
-            </div>
-            <div className="cp-ads-kv">
-              {!day && (
-                <div className="cp-ads-kv-row">
-                  <span>Par jour</span>
-                  <b>{perDay(ads.leads, daysIn(range.from, range.to))}<Trend t={ads.trend} /></b>
-                </div>
-              )}
-              <button type="button" className="cp-ads-kv-row is-link" onClick={() => setDetail(true)} aria-label="Détail de la dépense">
-                <span>Dépensé</span>
-                <b>{a.spend_eur == null ? '–' : eur2(a.spend_eur)}<ChevronRight size={14} strokeWidth={2.2} /></b>
-              </button>
-              <div className="cp-ads-kv-row">
-                <span>Coût par lead</span>
-                <b>{a.cpl_eur == null ? '–' : eur(a.cpl_eur, 2)}</b>
-              </div>
-              {metaLate && <small className="cp-ads-late">Meta pas encore à jour</small>}
-            </div>
+          <div className="cp-big fst-num">
+            <Num value={a.leads} format={whole} duration={600} /><span className="cp-big-unit">leads</span>
+            {!day && <span className="cp-ads-pace">·&nbsp;{perDay(ads.leads, daysIn(range.from, range.to))} par jour<Trend t={ads.trend} /></span>}
           </div>
-          <AdsIntake i={intake} />
+          <div className="cp-hero-facts cp-ads-facts">
+            <button type="button" className="cp-mini is-link" onClick={() => setDetail(true)} aria-label="Détail de la dépense">
+              <span className="cp-mini-label">Dépensé</span>
+              <span className="cp-mini-value fst-num">{a.spend_eur == null ? '–' : eur2(a.spend_eur)}<ChevronRight size={15} strokeWidth={2.2} /></span>
+              {metaLate && <span className="cp-mini-sub is-late">Meta pas encore à jour</span>}
+            </button>
+            <Mini label="Coût par lead" value={a.cpl_eur == null ? '–' : eur(a.cpl_eur, 2)} />
+            <span title={reasons || undefined}>
+              <Mini label="Affectés" value={count(intake.assigned || 0)}
+                sub={intake.not_assigned ? `${count(intake.not_assigned)} écartés` : 'aucun écarté'} />
+            </span>
+          </div>
           <AdsSectors s={a.sectors} windowLabel={windowLabel} />
           {toCut.length > 0 && (
             <button type="button" className="cp-cut-line" onClick={() => setDetail(true)}>
@@ -680,9 +638,14 @@ function AdsCard({ ads, month, range }) {
               <span>{toCut.map((x) => x.ad).join(', ')} : inscrit encore à un webinaire passé</span>
             </button>
           )}
+          {!day && (
+            <div className="cp-ads-foot fst-num">
+              <span><b>{count(ads.window?.sales || 0)}</b> {(ads.window?.sales || 0) > 1 ? 'ventes signées' : 'vente signée'} en {monthName(month)}</span>
+              <small>{salesSub(ads)}</small>
+            </div>
+          )}
           <SpendDrawer open={detail} title={day ? dayTitle(day, today) : `${monthName(month)[0].toUpperCase()}${monthName(month).slice(1)}`}
             state={spend} onClose={closeDetail} />
-          {!day && <AdsReturn ads={ads} month={month} windowLabel={windowLabel} />}
         </>
       )}
     </Box>

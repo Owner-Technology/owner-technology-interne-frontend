@@ -22,12 +22,9 @@
 .cp-big { display: flex; align-items: baseline; gap: 10px; font-size: 56px; font-weight: 450; letter-spacing: -.035em; line-height: 1; }
 .cp-big .cp-big-unit { font-size: 15px; letter-spacing: 0; color: var(--muted); font-weight: 400; }
 .cp-big.is-ink { color: #1f4a17; }
-.cp-per-day { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-size: 12.5px; letter-spacing: 0; color: var(--muted); font-weight: 400; }
-.cp-per-day b { display: flex; align-items: center; gap: 6px; font-size: 28px; font-weight: 450; letter-spacing: -.02em; color: #1f4a17; }
 .cp-trend { display: inline-flex; }
 .cp-trend.is-up { color: #3f9d4f; }
 .cp-trend.is-down { color: #d1605b; }
-.cp-line { margin: -6px 0 0; font-size: 13.5px; color: #3f7a32; }
 
 .cp-mini { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .cp-mini-label { font-size: 12.5px; color: var(--muted); }
@@ -183,9 +180,6 @@
 .cp-split { display: flex; height: 10px; gap: 3px; border-radius: 999px; overflow: hidden; }
 .cp-split i { display: block; min-width: 4px; border-radius: 999px; background: #4f9a3f; }
 .cp-split i.is-off { background: #cfe3c8; }
-.cp-ads-return { display: flex; flex-direction: column; gap: 7px; margin-top: auto; padding-top: 12px; border-top: 1px solid #d6ecce; }
-.cp-ads-return-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 13px; color: #3f5a38; margin-bottom: 2px; }
-.cp-ads-return-head b { font-weight: 500; color: #1f4a17; font-size: 14px; }
 /* Présence aux RDV : filtre par canal, R1 et R2 côte à côte. */
 .cp-box.cp-presence { grid-column: span 7; }
 .cp-box:has(.cp-list) { grid-column: span 5; }
@@ -224,27 +218,7 @@
 .cp-closing-facts .cp-mini-value { color: #fff; font-size: 20px; }
 .cp-pill.is-broad { background: #fff4e0; border-color: #f2d9a8; color: #8a5a00; }
 @media (max-width: 1100px) { .cp-box:has(.cp-sellers) { grid-column: span 12; } }
-/* Secteurs des leads Meta : le top 3 du mois et le plus performant, dans la place libre sous les tuiles. */
-.cp-sectors { display: flex; flex-direction: column; gap: 8px; }
-.cp-sector-top { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.cp-sector { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 8px; padding: 6px 10px 6px 6px; border-radius: 12px;
-  background: rgba(255, 255, 255, .72); border: 1px solid #d6ecce; min-width: 0; font-size: 13px; color: #1f4a17; }
-.cp-sector b { font-weight: 500; }
-.cp-sector-icon { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: #e3f2dc; color: #3f7a32; }
-.cp-sector-icon.is-best { background: rgba(255, 255, 255, .16); color: #fff; }
-.cp-sector-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cp-sector-best { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 10px; padding: 6px 12px 6px 6px; border-radius: 12px;
-  background: #2f6a25; color: #fff; font-size: 13px; }
-.cp-sector-best-text { color: rgba(255, 255, 255, .75); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cp-sector-best-text b { font-weight: 500; color: #fff; margin-left: 4px; }
-.cp-sector-best-n { color: rgba(255, 255, 255, .8); white-space: nowrap; }
-.cp-sector-best-n b { font-weight: 500; color: #fff; }
-.cp-sectors { gap: 6px; }
-.cp-sector, .cp-sector-best { padding-top: 3px; padding-bottom: 3px; grid-template-columns: 24px 1fr auto; }
-.cp-sector-icon { width: 24px; height: 24px; }
-.is-ads .cp-ads-return { padding-top: 10px; gap: 5px; }
 .is-ads .cp-tiles .cp-mini { padding: 9px 13px; }
-.cp-sector { gap: 6px; font-size: 12.5px; padding-right: 9px; }
 /* Appels : deux colonnes, sales et setters. */
 .cp-box.cp-activity { grid-column: span 5; }
 @media (max-width: 1100px) { .cp-box.cp-activity { grid-column: span 12; } }
@@ -404,8 +378,6 @@
 .cp-meta .cp-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .cp-box.cp-meta-side { grid-column: span 5; }
 @media (max-width: 1100px) { .cp-box.cp-meta-side, .cp-box.cp-meta-full { grid-column: span 12; } }
-.cp-per-day.is-plain b { color: var(--ink); }
-.cp-per-day small { font-size: 12px; color: var(--muted); }
 .cp-meta-books { margin-top: auto; }
 
 /* Enrichissement d'une créa dans son détail (page Campagnes intégrée, 02/12/2026). */
@@ -741,70 +713,27 @@
 
 .cp-month-sync { margin: 0 4px; white-space: nowrap; }
 
-/* Carte Ads Meta (refonte 04/12/2026). Grille de 8 : 24 entre les blocs, 8 à 12 dedans. Pas de case dans la carte : la
-   hiérarchie tient à la taille du chiffre et aux filets, pas aux cadres. Chaque barre a sa légende ; le hachuré veut
-   toujours dire « hors du flux » (non affectés, sans secteur). Rayons : carte 24, éléments internes 8 (pilules pleines
-   pour les barres). */
-.cp-box.cp-ads-card { gap: 20px; padding: 24px; }
-.cp-ads-card { --ads-ink: #1f4a17; --ads-text: #3f5a38; --ads-muted: #6f8a67; --ads-line: #d3e8ca; --ads-solid: #3f8a35;
-  --ads-hatch: repeating-linear-gradient(135deg, #8fc47f 0 2px, #e2f1dc 2px 5px); }
-.cp-ads-top { display: grid; grid-template-columns: minmax(0, 1fr) 232px; align-items: end; gap: 24px; }
-.cp-ads-hero-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.cp-ads-n { font-size: 72px; font-weight: 450; letter-spacing: -.045em; line-height: .85; color: var(--ads-ink); }
-.cp-ads-unit { font-size: 14px; color: var(--ads-muted); }
-
-/* Rythme, dépense, coût par lead : lignes clé / valeur à filet fin, comme dans les références. */
-.cp-ads-kv { display: flex; flex-direction: column; }
-.cp-ads-kv-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; height: 36px; padding: 0;
-  border: 0; border-top: 1px solid var(--ads-line); background: none; font: inherit; font-size: 13px; color: var(--ads-text); text-align: left; }
-.cp-ads-kv-row:first-child { border-top: 0; }
-.cp-ads-kv-row b { display: inline-flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 500; letter-spacing: -.01em; color: var(--ads-ink); }
-.cp-ads-kv-row .cp-trend svg { width: 16px; height: 16px; }
-.cp-ads-kv-row b > svg { color: var(--ads-muted); transition: transform .2s var(--ease); }
-.cp-ads-kv-row.is-link { cursor: pointer; }
-.cp-ads-kv-row.is-link:hover b > svg { transform: translateX(3px); color: var(--ads-ink); }
-.cp-ads-kv-row.is-link:focus-visible { outline: 2px solid var(--ads-solid); outline-offset: 2px; border-radius: 8px; }
-.cp-ads-late { font-size: 12px; color: #a2554e; text-align: right; }
-
-/* Blocs : un titre court, la barre, sa légende. */
-.cp-ads-sec { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.cp-ads-sec-title { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 0; font-size: 13px;
-  font-weight: 500; color: var(--ads-ink); }
-.cp-ads-sec-title span { font-weight: 400; color: var(--ads-muted); }
-.cp-ads-sub { margin: 4px 0 0; font-size: 12.5px; color: var(--ads-muted); }
-.cp-ads-bar { display: flex; gap: 3px; height: 12px; }
-.cp-ads-bar i { display: block; min-width: 6px; height: 100%; border-radius: 999px; background: var(--ads-solid); }
-/* Légendes placées sous leur segment (dev 04/12/2026) : ce qui est dans le flux part du bord gauche, sous le plein ; le
-   hachuré se cale sur le bord droit, sous le hachuré. Même ordre que la barre, même ligne de base, même carré de 8 px,
-   toujours le nombre puis le mot. */
-.cp-ads-bar i.is-hatch, .cp-ads-leg-line i.is-hatch { background: var(--ads-hatch); }
-.cp-ads-legend { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px 24px; font-size: 13px;
-  line-height: 18px; color: var(--ads-text); }
-.cp-ads-leg { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.cp-ads-leg.is-end { align-items: flex-end; text-align: right; }
-.cp-ads-leg-group { display: flex; flex-wrap: wrap; gap: 4px 16px; min-width: 0; }
-.cp-ads-leg-line { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.cp-ads-leg-line i { flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--ads-solid); }
-.cp-ads-leg-line b { font-weight: 500; color: var(--ads-ink); }
-.cp-ads-leg-line svg { flex: none; color: var(--ads-muted); }
-.cp-ads-leg small { font-size: 12px; line-height: 16px; color: var(--ads-muted); }
-.cp-nowrap { white-space: nowrap; }
-.cp-ads-note { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--ads-muted); }
-.cp-ads-note b { font-weight: 500; color: var(--ads-ink); white-space: nowrap; }
-
-/* Ventes signées : le nombre à droite du titre, une ligne par mois d'arrivée du lead. */
-.cp-ads-card .cp-ads-sec:last-child { margin-top: auto; padding-top: 20px; border-top: 1px solid var(--ads-line); }
-.cp-ads-return-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
-.cp-ads-return-n { font-size: 28px; font-weight: 450; letter-spacing: -.025em; line-height: 1; color: var(--ads-ink); }
-.cp-ads-rows { display: flex; flex-direction: column; gap: 6px; }
-.cp-ads-row { display: grid; grid-template-columns: 128px 1fr 24px; align-items: center; gap: 12px; font-size: 13px; color: var(--ads-text); }
-.cp-ads-row b { text-align: right; font-weight: 500; color: var(--ads-ink); }
-.cp-ads-row.is-zero { color: var(--ads-muted); }
-.cp-ads-row.is-zero b { color: var(--ads-muted); font-weight: 400; }
-.cp-ads-track { height: 8px; border-radius: 999px; background: rgba(255, 255, 255, .75); overflow: hidden; }
-.cp-ads-track i { display: block; height: 100%; border-radius: 999px; background: var(--ads-solid); }
-@media (max-width: 560px) {
-  .cp-ads-top { grid-template-columns: 1fr; }
-  .cp-ads-n { font-size: 56px; }
-  .cp-ads-row { grid-template-columns: 112px 1fr 24px; }
-}
+/* Carte Ads Meta (04/12/2026, sur sa demande « on doit trop lire ») : la même grammaire que la carte Ventes, qui marche.
+   Gros chiffre, quatre petits chiffres, une barre de couleur, une ligne par secteur avec son étiquette, ses leads et sa
+   part. Carte blanche : le vert reste à l'étiquette Meta ; la couleur sert aux secteurs. */
+.cp-box.cp-ads-card { grid-column: span 5; }
+.cp-ads-pace { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; letter-spacing: 0;
+  font-weight: 400; color: var(--muted); }
+.cp-ads-facts { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 12px 34px; }
+.cp-ads-facts .cp-mini.is-link { padding: 0; border: 0; background: none; font: inherit; text-align: left; color: inherit; cursor: pointer; }
+.cp-ads-facts .cp-mini.is-link .cp-mini-value { display: inline-flex; align-items: center; gap: 2px; }
+.cp-ads-facts .cp-mini.is-link svg { color: var(--muted); transition: transform .2s var(--ease); }
+.cp-ads-facts .cp-mini.is-link:hover svg { transform: translateX(3px); color: var(--ink); }
+.cp-ads-facts .cp-mini.is-link:focus-visible { outline: 2px solid var(--line); outline-offset: 4px; border-radius: 8px; }
+.cp-ads-facts .cp-mini-sub.is-late { color: #a2554e; }
+.cp-ads-foot { margin-top: auto; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-top: 14px;
+  border-top: 1px solid var(--line-soft); font-size: 13.5px; color: var(--ink-2); }
+.cp-ads-foot b { font-size: 15px; font-weight: 500; color: var(--ink); }
+.cp-ads-foot small { font-size: 12.5px; color: var(--muted); }
+.cp-stack i.is-hatch { background: repeating-linear-gradient(135deg, #cfc9c0 0 2px, #f1eee9 2px 5px); }
+.cp-ads-card .cp-pill { border-color: var(--line); color: var(--ink-2); }
+.cp-ads-card .cp-when-switch { border-color: var(--line); }
+.cp-ads-card .cp-when-switch button { color: var(--ink-2); }
+.cp-ads-card .cp-when-switch button.is-on { background: var(--ink); color: #fff; }
+.cp-ads-card .cp-day-nav { color: var(--ink); }
+@media (max-width: 1100px) { .cp-box.cp-ads-card { grid-column: span 12; } }
