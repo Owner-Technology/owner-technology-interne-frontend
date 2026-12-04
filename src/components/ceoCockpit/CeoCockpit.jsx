@@ -17,9 +17,10 @@ import { Num, Page, Segmented } from '../../pages/TrackingSheetFinance/component
 import { count, eur, plural } from '../../pages/TrackingSheetFinance/statistics/model.js';
 import { acquisitionColor, acquisitionFamily } from '../../utils/acquisitionColors.js';
 import { parisToday } from '../../utils/parisDates.js';
-import { Box, Mini } from './parts.jsx';
-import { cpl, dayName, dayTitle, daysIn, eur2, euros, monthName, monthRange, perDay, shiftDay, shiftMonth } from './figures.js';
+import { Box, Mini, RdvBlock } from './parts.jsx';
+import { cpl, dayName, dayTitle, daysIn, eur2, euros, monthName, monthRange, pct1, perDay, shiftDay, shiftMonth } from './figures.js';
 import BudgetsCard from './BudgetsCard.jsx';
+import WebinarTab from './WebinarTab.jsx';
 import CreativeThumb from '../../pages/MetaAds/CreativeThumb.jsx';
 import { cockpitTheme } from '../../pages/MetaAds/theme.js';
 import AdSwitch from './AdSwitch.jsx';
@@ -31,7 +32,6 @@ import './cockpit.css';
 const MetaAds = lazy(() => import('../../pages/MetaAds/index.jsx'));
 
 const monthLabel = (m) => `${monthName(m)} ${m.slice(0, 4)}`;
-const pct1 = (n) => (n == null ? '–' : `${String(n).replace('.', ',')} %`);
 const whole = (n) => count(Math.round(n || 0));
 const decimal = (n) => String(n).replace('.', ',');
 
@@ -638,30 +638,6 @@ function AdsCard({ ads, month, range }) {
   );
 }
 
-// Présence aux RDV du mois (R1 et R2 dont la date tombe dans le mois), tous canaux ou un canal choisi.
-const RDV_PARTS = [
-  ['held', 'Honorés', '#4cc96f'], ['no_show', 'Absents', '#f0a3a0'], ['cancelled', 'Annulés', '#d8d3cb'],
-  ['to_reschedule', 'À reprogrammer', '#e8e2d8'], ['to_qualify', 'À qualifier', '#f3dc8c'], ['upcoming', 'À venir', '#c7bce4'],
-];
-
-function RdvBlock({ title, b }) {
-  const parts = RDV_PARTS.filter(([k]) => b[k]);
-  return (
-    <div className="cp-rdv">
-      <span className="cp-rdv-title">{title}</span>
-      <div className="cp-rdv-big fst-num">{pct1(b.presence_pct)}<span className="cp-big-unit">de présence</span></div>
-      <div className="cp-rdv-bar" aria-hidden="true">
-        {parts.map(([k, , color]) => <i key={k} style={{ flexGrow: b[k], background: color }} />)}
-      </div>
-      <div className="cp-rdv-legend">
-        {parts.map(([k, label, color]) => (
-          <span key={k}><span className="cp-dot" style={{ background: color }} />{label}<b className="fst-num">{b[k]}</b></span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 function PresenceCard({ rdv }) {
   const [pick, setPick] = useState('all');
   const row = pick === 'all' ? { ...rdv.total, label: 'Tous les canaux' } : rdv.channels.find((c) => c.key === pick) || rdv.total;
@@ -790,7 +766,8 @@ export default function CeoCockpit() {
           <MetaAds cockpit={{ since: range.from, until: range.to, label: monthLabel(month), }} />
         </Suspense>
       </div>
-      {d && !['overview', 'meta'].includes(tab) && <div className="cp-soon">{TABS.find((t) => t.key === tab).label} : à venir.</div>}
+      {d && tab === 'webinar' && <WebinarTab d={d} month={month} stale={loading} />}
+      {d && !['overview', 'meta', 'webinar'].includes(tab) && <div className="cp-soon">{TABS.find((t) => t.key === tab).label} : à venir.</div>}
       {d && tab === 'overview' && (
         <div className={`cp-grid${loading ? ' is-stale' : ''}`}>
           <SalesHero d={d} month={month} onOpen={setOpen} />
