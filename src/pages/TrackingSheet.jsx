@@ -57,6 +57,7 @@ import PerfSalesTable from "../components/PerfSalesTable.jsx";
 import CommonVoicemailPool from "../components/CommonVoicemailPool.jsx";
 import ReproLinkRow from "../components/booking/ReproLinkRow.jsx";
 import BookingSettings from "../components/booking/BookingSettings.jsx";
+import EmailSignatureSettings from "../components/settings/EmailSignatureSettings.jsx";
 import MyWeeklyBilan from "../components/MyWeeklyBilan.jsx";
 import SalesPreferences from "../components/salesPreferences/SalesPreferences.jsx";
 import "../index.css";
@@ -3375,7 +3376,7 @@ export default function TrackingSheet() {
                   <ListChecks size={19} strokeWidth={2} color={active ? (darkMode ? '#141414' : '#ffffff') : (darkMode ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.3)')} />
                 ) },
               ]),
-              { key: 'email', label: 'Relance', iconSrc: iconEmail, accent: C.accent },
+              { key: 'email', label: 'Paramètres', iconSrc: iconEmail, accent: C.accent },
               { key: 'ai_bilan', label: 'Bilan IA', accent: '#E8A317', iconNode: (active) => (
                 <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke={active ? (darkMode ? '#141414' : '#ffffff') : (darkMode ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.3)')} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l1.9 4.9L18.8 9.8 13.9 11.7 12 16.6 10.1 11.7 5.2 9.8 10.1 7.9z"/><path d="M18.5 14.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>
               ) },
@@ -4196,6 +4197,7 @@ export default function TrackingSheet() {
             fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif",
           }}>
             <div style={{ maxWidth: 1100 }}>
+              <EmailSignatureSettings C={C} darkMode={darkMode} />
               <h2 style={{ fontSize: 20, fontWeight: 500, color: C.text, margin: '0 0 4px', letterSpacing: '-0.02em' }}>
                 Paramètres Calendar
               </h2>
