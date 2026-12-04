@@ -8,6 +8,8 @@
 // supprimer les siens, dev 03/12/2026) ; toute autre écriture répond 403.
 
 import { READ_ONLY_DIRECTION_ROLES } from "./readOnlyRoles.js";
+// Permissions du compte affiché (celles de la vue d'un autre compte si un admin en ouvre une).
+import { storedPermissions } from "../services/viewAs.js";
 
 export const BOARD_READ_PERMISSION = "optilex_board_read";
 // Ce que ce compte voit du board : la vue du Client Success, tous les contrôles d'écriture désactivés.
@@ -18,9 +20,6 @@ export const CEO_BOARD_ROLES = ["admin", "ceo", "customer_success_manager", "fin
 // Rôles du board du cabinet et de la facturation (/optilex-board).
 export const CABINET_BOARD_ROLES = ["admin", "optilex", "finance_team"];
 
-function storedPermissions() {
-  try { return JSON.parse(globalThis.localStorage?.getItem("permissions") || "{}") || {}; } catch { return {}; }
-}
 
 // `permissions` : celles du compte connecté (localStorage « permissions » par défaut).
 export function hasBoardReadGrant(permissions = storedPermissions()) {

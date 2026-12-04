@@ -123,6 +123,15 @@ export default function Sidebar({ width, collapsed, onToggle, sections, activeTa
   // Ouverte, la liste le reste en ouvrant une notification et d'une page à l'autre (dev 21/11/2026 : « je ne reste pas
   // sur la notification à gauche, ça se ferme automatiquement »). Elle se ferme par la flèche, la cloche ou Échap.
   const [notifOpen, setNotifOpen] = useState(() => panelMemory.open);
+  // Accès servis par le serveur (Paramètres, accès nominatifs) relus une fois par chargement (04/12/2026) : sur une page
+  // sans garde de session (Suivi des ventes), ils dataient sinon de la dernière connexion et un accès ajouté depuis restait
+  // caché.
+  const [, setSessionRead] = useState(0);
+  useEffect(() => {
+    let live = true;
+    apiClient.refreshSessionOnce().then(() => { if (live) setSessionRead((n) => n + 1); });
+    return () => { live = false; };
+  }, []);
   useEffect(() => {
     panelMemory.open = notifOpen;
     if (!notifOpen) { panelMemory.current = null; panelMemory.kept = {}; }

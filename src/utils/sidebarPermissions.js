@@ -16,6 +16,8 @@
 import { READ_ONLY_DIRECTION_ROLES } from "./readOnlyRoles.js";
 import { withoutHiddenTabs } from "./hiddenPages.js";
 import { hasBoardReadGrant } from "./boardAccess.js";
+// Permissions du compte affiché (celles de la vue d'un autre compte si un admin en ouvre une).
+import { storedPermissions } from "../services/viewAs.js";
 
 export const SUB_TICKETS_ROLES = new Set(["admin", "ceo", "head_of_acquisition", "acquisition_director", "finance_director", "hr", "customer_success_manager"]);
 
@@ -63,9 +65,6 @@ export const ADS_MANAGEMENT_ROLES = ["admin", "ceo", "head_of_acquisition", "hea
 // reste la garde qui fait foi sur chaque appel de la page, plafonds et pubs coupées compris.
 export const ADS_MANAGEMENT_PERMISSION = "ads_management";
 
-function storedPermissions() {
-  try { return JSON.parse(globalThis.localStorage?.getItem("permissions") || "{}") || {}; } catch { return {}; }
-}
 
 export function hasAdsManagementGrant(permissions = storedPermissions()) {
   return permissions?.[ADS_MANAGEMENT_PERMISSION] === true;
