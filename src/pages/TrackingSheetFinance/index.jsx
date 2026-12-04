@@ -771,8 +771,8 @@ export default function TrackingSheetFinance() {
     ];
   }, [rows, boardMap]);
 
-  // Filtre « Responsable » : les personnes qui suivent au moins un client du
-  // mois, avec leur volume, et « sans responsable » (demande dev 2026-09-03 :
+  // Filtre « Référente » : les personnes qui suivent au moins un client du
+  // mois, avec leur volume, et « sans référente » (demande dev 2026-09-03 :
   // pas de colonne, mais un filtre et la fiche).
   const responsibleFilterOptions = useMemo(() => {
     const counts = new Map();
@@ -788,12 +788,12 @@ export default function TrackingSheetFinance() {
       .sort((a, b) => a[1].name.localeCompare(b[1].name))
       .map(([id, { name, n }]) => ({
         value: `resp:${id}`,
-        label: `Responsable : ${name} (${n})`,
+        label: `Référente : ${name} (${n})`,
         Icon: ContactIcon,
       }));
-    // « Sans responsable » n'a de sens que lorsque le suivi a commencé.
+    // « Sans référente » n'a de sens que lorsque le suivi a commencé.
     if (opts.length && none) {
-      opts.push({ value: 'resp:none', label: `Sans responsable (${none})`, Icon: ContactIcon });
+      opts.push({ value: 'resp:none', label: `Sans référente (${none})`, Icon: ContactIcon });
     }
     return opts;
   }, [rows]);

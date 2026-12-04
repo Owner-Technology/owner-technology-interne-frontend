@@ -425,6 +425,8 @@ export default function DetailPanel({
   // accessible aux rôles finance). Fetch seulement si le client est au board
   // (numero_client résolu) ; toute erreur → section masquée, jamais de crash.
   const numeroClient = client?.numero_client || null;
+  // La base stocke le numéro avec son « n° » : on l’ôte pour ne pas l’écrire deux fois.
+  const numeroCourt = String(numeroClient || '').replace(/^n°\s*/i, '');
   const [clientAgenda, setClientAgenda] = useState(null);
   useEffect(() => {
     if (!open || !numeroClient) { setClientAgenda(null); return undefined; }
@@ -742,7 +744,7 @@ export default function DetailPanel({
   }, []);
 
   // Référente désignée : la fiche se rafraîchit, et la page recharge ses
-  // lignes pour que le filtre « Responsable » suive.
+  // lignes pour que le filtre « Référente » suive.
   const onResponsibleChanged = useCallback(() => {
     refreshProfile();
     onPromiseChanged?.();
@@ -904,7 +906,7 @@ export default function DetailPanel({
             <div className="fd-meta">
               {client?.numero_client && (
                 <HeaderCopy key={`num-${clientId}`} className="fd-meta-chip" label="le numéro client" onCopied={onCopied}
-                  value={String(client.numero_client).replace(/^n°\s*/i, '')}>Client n°{client.numero_client}</HeaderCopy>
+                  value={numeroCourt}>Client n°{numeroCourt}</HeaderCopy>
               )}
               {client?.email && <HeaderCopy key={`mail-${clientId}`} value={client.email} label="l’e-mail" onCopied={onCopied} />}
               {client?.phone && <HeaderCopy key={`tel-${clientId}`} value={client.phone} label="le téléphone" onCopied={onCopied} />}
