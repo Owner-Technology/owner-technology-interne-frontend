@@ -740,3 +740,69 @@
 .cp-spend-ad { grid-template-columns: 34px minmax(0, 1fr) 62px 62px 76px 84px; }
 
 .cp-month-sync { margin: 0 4px; white-space: nowrap; }
+
+/* Carte Ads Meta (refonte 04/12/2026). Grille de 8 : 24 entre les blocs, 8 à 12 dedans. Pas de case dans la carte : la
+   hiérarchie tient à la taille du chiffre et aux filets, pas aux cadres. Chaque barre a sa légende ; le hachuré veut
+   toujours dire « hors du flux » (non affectés, sans secteur). Rayons : carte 24, éléments internes 8 (pilules pleines
+   pour les barres). */
+.cp-box.cp-ads-card { gap: 20px; padding: 24px; }
+.cp-ads-card { --ads-ink: #1f4a17; --ads-text: #3f5a38; --ads-muted: #6f8a67; --ads-line: #d3e8ca; --ads-solid: #3f8a35;
+  --ads-hatch: repeating-linear-gradient(135deg, #8fc47f 0 2px, #e2f1dc 2px 5px); }
+.cp-ads-top { display: grid; grid-template-columns: minmax(0, 1fr) 232px; align-items: end; gap: 24px; }
+.cp-ads-hero-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.cp-ads-n { font-size: 72px; font-weight: 450; letter-spacing: -.045em; line-height: .85; color: var(--ads-ink); }
+.cp-ads-unit { font-size: 14px; color: var(--ads-muted); }
+
+/* Rythme, dépense, coût par lead : lignes clé / valeur à filet fin, comme dans les références. */
+.cp-ads-kv { display: flex; flex-direction: column; }
+.cp-ads-kv-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; height: 36px; padding: 0;
+  border: 0; border-top: 1px solid var(--ads-line); background: none; font: inherit; font-size: 13px; color: var(--ads-text); text-align: left; }
+.cp-ads-kv-row:first-child { border-top: 0; }
+.cp-ads-kv-row b { display: inline-flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 500; letter-spacing: -.01em; color: var(--ads-ink); }
+.cp-ads-kv-row .cp-trend svg { width: 16px; height: 16px; }
+.cp-ads-kv-row b > svg { color: var(--ads-muted); transition: transform .2s var(--ease); }
+.cp-ads-kv-row.is-link { cursor: pointer; }
+.cp-ads-kv-row.is-link:hover b > svg { transform: translateX(3px); color: var(--ads-ink); }
+.cp-ads-kv-row.is-link:focus-visible { outline: 2px solid var(--ads-solid); outline-offset: 2px; border-radius: 8px; }
+.cp-ads-late { font-size: 12px; color: #a2554e; text-align: right; }
+
+/* Blocs : un titre court, la barre, sa légende. */
+.cp-ads-sec { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.cp-ads-sec-title { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 0; font-size: 13px;
+  font-weight: 500; color: var(--ads-ink); }
+.cp-ads-sec-title span { font-weight: 400; color: var(--ads-muted); }
+.cp-ads-sub { margin: 4px 0 0; font-size: 12.5px; color: var(--ads-muted); }
+.cp-ads-bar { display: flex; gap: 3px; height: 12px; }
+.cp-ads-bar i { display: block; min-width: 6px; height: 100%; border-radius: 999px; background: var(--ads-solid); }
+.cp-ads-bar i.is-hatch, .cp-ads-legend i.is-hatch, .cp-ads-chip i.is-hatch { background: var(--ads-hatch); }
+.cp-ads-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; font-size: 13px; color: var(--ads-text); }
+.cp-ads-legend > span { display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; min-width: 0; }
+.cp-ads-legend i { flex: none; width: 10px; height: 10px; margin-right: 2px; border-radius: 3px; background: var(--ads-solid); }
+.cp-ads-legend b { font-weight: 500; color: var(--ads-ink); }
+.cp-ads-legend small { flex-basis: 100%; padding-left: 18px; font-size: 12px; color: var(--ads-muted); }
+.cp-ads-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.cp-ads-chips { gap: 6px 16px; }
+.cp-ads-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ads-text); }
+.cp-ads-chip i { width: 8px; height: 8px; border-radius: 2px; }
+.cp-ads-chip svg { color: var(--ads-muted); }
+.cp-ads-chip b { margin-left: 2px; font-weight: 500; color: var(--ads-ink); }
+.cp-ads-note { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--ads-muted); }
+.cp-ads-note b { font-weight: 500; color: var(--ads-ink); white-space: nowrap; }
+
+/* Ventes signées : le nombre à droite du titre, une ligne par mois d'arrivée du lead. */
+.cp-ads-card .cp-ads-sec:last-child { margin-top: auto; padding-top: 20px; border-top: 1px solid var(--ads-line); }
+.cp-ads-return-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.cp-ads-return-n { font-size: 28px; font-weight: 450; letter-spacing: -.025em; line-height: 1; color: var(--ads-ink); }
+.cp-ads-rows { display: flex; flex-direction: column; gap: 6px; }
+.cp-ads-row { display: grid; grid-template-columns: 128px 1fr 24px; align-items: center; gap: 12px; font-size: 13px; color: var(--ads-text); }
+.cp-ads-row b { text-align: right; font-weight: 500; color: var(--ads-ink); }
+.cp-ads-row.is-zero { color: var(--ads-muted); }
+.cp-ads-row.is-zero b { color: var(--ads-muted); font-weight: 400; }
+.cp-ads-track { height: 8px; border-radius: 999px; background: rgba(255, 255, 255, .75); overflow: hidden; }
+.cp-ads-track i { display: block; height: 100%; border-radius: 999px; background: var(--ads-solid); }
+@media (max-width: 560px) {
+  .cp-ads-top { grid-template-columns: 1fr; }
+  .cp-ads-n { font-size: 56px; }
+  .cp-ads-legend { grid-template-columns: 1fr; }
+  .cp-ads-row { grid-template-columns: 112px 1fr 24px; }
+}
