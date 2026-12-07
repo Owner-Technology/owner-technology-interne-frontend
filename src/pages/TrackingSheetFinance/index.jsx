@@ -38,7 +38,7 @@ import {
   Edit3, Plus, Filter, ArrowUpDown, MoreHorizontal, Share2,
   CheckCircle, Sparkles, FileText, Users, Settings, Clock,
   XCircle, CircleDot, FilterX, Eye, Check, Star, Handshake, TriangleAlert, Download, Phone,
-  CircleDashed, MailCheck, PhoneOff, ChartColumn,
+  CircleDashed, MailCheck, PhoneOff, ChartColumn, MessageCircle,
 } from 'lucide-react';
 
 import apiClient from '../../services/apiClient.js';
@@ -55,6 +55,7 @@ import { StateReviewQueue } from './components/StateReview.jsx';
 import PromisesView from './components/PromisesView.jsx';
 import BillingWeeksView from './components/BillingWeeksView.jsx';
 import SequencesView from './components/SequencesView.jsx';
+import WhatsAppView from './components/WhatsAppView.jsx';
 import StatisticsView from './statistics/StatisticsView.jsx';
 // Icônes de navigation dessinées pour la page (barre latérale, onglets,
 // filtre responsable) : filaires, monochromes, dans l'esprit de la référence
@@ -198,6 +199,8 @@ const STYLE_BLOCK = `
   .tsf-stage.is-doc > .tsf-tabrow { position: sticky; top: 0; z-index: 40; background: #ffffff; margin-top: 4px !important; padding: 10px 0 8px; }
   .tsf-stage.is-doc > .tsf-tabrow::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 10px; background: linear-gradient(#ffffff, rgba(255,255,255,0)); pointer-events: none; }
   .tsf-stage.is-doc > .tsf-toolbar:empty { display: none; }
+  /* WhatsApp clients : pas d'outils de tableau, le chat monte sous les onglets. */
+  .tsf-stage.is-chat > .tsf-toolbar:empty { display: none !important; }
   .tsf-stage.is-doc .fst-root { overflow: visible; min-height: 60vh; }
   .tsf-stage.is-doc .fst-head { top: var(--tsf-tabs-h, 56px); }
 
@@ -253,7 +256,19 @@ const STYLE_BLOCK = `
   .tsf-icon-btn:hover { background: ${N.sideHover}; }
 
   /* Subtle "gallery item" hover feedback used in the main area. */
-  .tsf-tab { position: relative; transition: color 0.16s, transform 0.18s cubic-bezier(.34,1.56,.64,1); white-space: nowrap; flex-shrink: 0; }
+  .tsf-tab { position: relative; transition: color 0.16s, transform 0.18s cubic-bezier(.34,1.56,.64,1); white-space: nowrap; flex-shrink: 0;
+    padding: 6px 11px; gap: 7px; font-size: 13px; }
+  /* La ligne d'onglets tient toujours sur une ligne (dev 03/12/2026). Elle se resserre par paliers, mesurés dans la
+     page : 1 = marges et texte un peu plus serrés, 2 = icône gardée sur l'onglet ouvert seulement, 3 = elle défile. */
+  .tsf-tabs { flex-wrap: nowrap; min-width: 0; max-width: 100%; gap: 2px; }
+  .tsf-tabs > .tsf-icon-btn { flex-shrink: 0; }
+  .tsf-tabs[data-fit="1"], .tsf-tabs[data-fit="2"], .tsf-tabs[data-fit="3"] { gap: 1px; }
+  .tsf-tabs:not([data-fit="0"]) .tsf-tab { padding: 6px 8px; gap: 5px; font-size: 12.5px; }
+  .tsf-tabs[data-fit="2"] .tsf-tab:not([data-active="true"]) .tsf-tab-ic,
+  .tsf-tabs[data-fit="3"] .tsf-tab:not([data-active="true"]) .tsf-tab-ic,
+  .tsf-tabs[data-fit="2"] > .tsf-icon-btn, .tsf-tabs[data-fit="3"] > .tsf-icon-btn { display: none !important; }
+  .tsf-tabs[data-fit="3"] { overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .tsf-tabs[data-fit="3"]::-webkit-scrollbar { display: none; }
   .tsf-tab:active { transform: scale(0.97); }
   .tsf-tab-thumb { position: absolute; inset: 0; border-radius: 10px; background: #fff; border: 1px solid #e3ded6;
     box-shadow: 0 1px 2px rgba(50,40,30,.07), 0 4px 10px -8px rgba(50,40,30,.25); }
@@ -515,6 +530,23 @@ export default function TrackingSheetFinance() {
       .catch(() => { if (live) { setCanViewCalls(false); setCallsOperators([]); } });
     return () => { live = false; };
   }, [authChecked]);
+  // WhatsApp clients (dev 03/12/2026) : l'onglet n'existe que si le serveur répond (rôles de la finance) ; sa pastille
+  // compte les messages de clients pas encore lus, relue toutes les 30 s quand l'onglet du navigateur est visible.
+  // Elle passe au rouge quand l'un d'eux vient d'un de mes clients (dev 03/12/2026 : « un petit truc rouge »).
+  const [whatsappUnread, setWhatsappUnread] = useState(null);
+  const [whatsappMine, setWhatsappMine] = useState(0);
+  useEffect(() => {
+    if (!authChecked) return;
+    let live = true;
+    const read = () => apiClient.get('/api/v1/finance-whatsapp/unread')
+      .then(data => { if (live) { setWhatsappUnread(Number(data?.unread) || 0); setWhatsappMine(Number(data?.mine) || 0); } })
+      .catch(() => { if (live) setWhatsappUnread(null); });
+    read();
+    const id = setInterval(() => { if (document.visibilityState === 'visible') read(); }, 30000);
+    return () => { live = false; clearInterval(id); };
+  }, [authChecked]);
+  const canViewWhatsApp = whatsappUnread !== null;
+  const onWhatsappUnread = useCallback((total, mine) => { setWhatsappUnread(total); setWhatsappMine(mine || 0); }, []);
 
   const [pendingStateReviews, setPendingStateReviews] = useState(0);
   useEffect(() => {
@@ -971,6 +1003,14 @@ export default function TrackingSheetFinance() {
 
   // Tableau, recherche, export et KPI partagent les mêmes lignes visibles.
   const [activeTab, setActiveTab] = useState('all');
+  // ?vue=whatsapp ouvre la page sur l'onglet WhatsApp clients (lien direct), une fois le droit confirmé par le
+  // serveur ; sans droit, la page reste sur le tableau.
+  const whatsappLink = useRef(new URLSearchParams(window.location.search).get('vue') === 'whatsapp');
+  useEffect(() => {
+    if (!whatsappLink.current || !canViewWhatsApp) return;
+    whatsappLink.current = false;
+    setActiveTab('whatsapp');
+  }, [canViewWhatsApp]);
 
   // Onglets « page » : leur contenu se lit de haut en bas, donc toute la zone défile (et pas une boîte dans la
   // boîte). Le tableau et les appels gardent leur défilement interne.
@@ -1511,6 +1551,7 @@ export default function TrackingSheetFinance() {
           { id: 'losses',   label: 'Pertes',        Icon: LossIcon,    active: activeTab === 'losses',   action: () => setActiveTab('losses') },
           { id: 'promises', label: 'Promesses de règlement', Icon: Handshake, active: activeTab === 'promises', action: () => setActiveTab('promises'), count: promiseRows.length || undefined },
           { id: 'sequences', label: 'Suivi des séquences', Icon: MailCheck, active: activeTab === 'sequences', action: () => setActiveTab('sequences') },
+          ...(canViewWhatsApp ? [{ id: 'whatsapp', label: 'WhatsApp clients', Icon: MessageCircle, active: activeTab === 'whatsapp', action: () => setActiveTab('whatsapp'), count: whatsappUnread || undefined, alert: whatsappMine > 0 }] : []),
           { id: 'billing-weeks', label: 'Onboardings par semaine', Icon: CalendarClockIcon, active: activeTab === 'billing-weeks', action: () => setActiveTab('billing-weeks') },
           { id: 'statistics', label: 'Statistiques', Icon: ChartColumn, active: activeTab === 'statistics', action: () => setActiveTab('statistics') },
           ...(canViewCalls ? [{ id: 'calls', label: 'Tracking des appels', Icon: Phone, active: activeTab === 'calls', action: () => setActiveTab('calls') }] : []),
@@ -1539,7 +1580,7 @@ export default function TrackingSheetFinance() {
         ],
       },
     ];
-  }, [activeTab, viewFilter, viewCounts, exportToExcel, exportedRows.length, canViewCalls, showValidations, pendingValidations, pendingStateReviews, promiseRows.length]);
+  }, [activeTab, viewFilter, viewCounts, exportToExcel, exportedRows.length, canViewCalls, canViewWhatsApp, whatsappUnread, whatsappMine, showValidations, pendingValidations, pendingStateReviews, promiseRows.length]);
 
   if (!authChecked) {
     return null;
@@ -1595,7 +1636,7 @@ export default function TrackingSheetFinance() {
         {/* Main content area — flex column pour que le tableau prenne tout
             l'espace vertical restant (refonte 2026-05-11 : tableau pleine
             hauteur comme Google Sheets, scrollbar horizontale en bas écran). */}
-        <div ref={stageRef} className={`tsf-scroll tsf-stage${docTab ? ' is-doc' : ''}`} style={{
+        <div ref={stageRef} className={`tsf-scroll tsf-stage${docTab ? ' is-doc' : ''}${activeTab === 'whatsapp' ? ' is-chat' : ''}`} style={{
           flex: 1,
           // Tableau et appels : la vue occupe la hauteur et défile en elle-même. Les autres onglets sont des
           // pages : c'est toute la zone qui défile, titre compris, où que soit le pointeur.
@@ -1610,7 +1651,7 @@ export default function TrackingSheetFinance() {
           <TitleBlock
             kpis={kpis}
             loading={loading}
-            showKpis={activeTab !== 'calls' && activeTab !== 'validations' && activeTab !== 'promises' && activeTab !== 'sequences' && activeTab !== 'statistics'}
+            showKpis={activeTab !== 'calls' && activeTab !== 'whatsapp' && activeTab !== 'validations' && activeTab !== 'promises' && activeTab !== 'sequences' && activeTab !== 'statistics'}
             view={activeTab === 'all' ? viewFilter : 'all'}
             pendingCount={exportedRows.filter((r) => r.pending).length}
           />
@@ -1620,6 +1661,9 @@ export default function TrackingSheetFinance() {
             activeTab={activeTab}
             setActiveTab={setActiveTab}
             canViewCalls={canViewCalls}
+            canViewWhatsApp={canViewWhatsApp}
+            whatsappUnread={whatsappUnread || 0}
+            whatsappMine={whatsappMine}
             canValidate={showValidations}
             pendingValidations={pendingValidations}
             pendingStateReviews={pendingStateReviews}
@@ -1743,6 +1787,8 @@ export default function TrackingSheetFinance() {
                 <BillingWeeksView readOnly={readOnly} />
               ) : activeTab === 'sequences' ? (
                 <SequencesView onOpenClient={openClientById} readOnly={readOnly} />
+              ) : activeTab === 'whatsapp' && canViewWhatsApp ? (
+                <WhatsAppView onOpenClient={openClientById} canOpenClient={canOpenClient} onUnread={onWhatsappUnread} />
               ) : activeTab === 'statistics' ? (
                 <StatisticsView onOpenClient={openClientById} canOpenClient={canOpenClient} />
               ) : (
@@ -1843,7 +1889,7 @@ function FinanceMenu({ sections }) {
   const shared = useMemo(() => [
     ...sections.map((sec) => ({ key: `finance-${sec.key}`, label: sec.label, items: sec.items.map((it) => ({
       id: it.id, label: it.label, icon: it.Icon ? <it.Icon size={16} strokeWidth={1.9} /> : null, disabled: !!it.disabled,
-      badge: it.count ? { value: it.count, tone: 'muted' } : undefined,
+      badge: it.count ? { value: it.count, tone: it.alert ? 'alert' : 'muted' } : undefined,
     })) })),
     ...(pages.length ? [{ key: 'pages', label: 'Mes pages', items: pages.map((p) => ({ id: p.id, label: p.label, icon: p.icon })) }] : []),
   ], [sections, pages]);
@@ -3268,7 +3314,7 @@ function HiddenColsPill({ hiddenKeys, labels, onShowCol, onShowAll }) {
 }
 
 function TabRow({
-  activeTab, setActiveTab, canViewCalls = false, canValidate = false, pendingValidations = 0, pendingStateReviews = 0,
+  activeTab, setActiveTab, canViewCalls = false, canViewWhatsApp = false, whatsappUnread = 0, whatsappMine = 0, canValidate = false, pendingValidations = 0, pendingStateReviews = 0,
   promiseCount = 0,
   period, setPeriod,
   searchQuery, setSearchQuery, searchResultCount,
@@ -3294,6 +3340,10 @@ function TabRow({
       countTitle: `${promiseCount} client${promiseCount > 1 ? 's' : ''} avec une promesse de règlement` },
     // Les emails et SMS envoyés par la finance : remise, ouvertures (dev 2026-09-29).
     { key: 'sequences', label: 'Séquences', Icon: MailCheck },
+    // Les échanges WhatsApp avec les clients (dev 03/12/2026).
+    ...(canViewWhatsApp ? [{ key: 'whatsapp', label: 'WhatsApp', Icon: MessageCircle, count: whatsappUnread, alert: whatsappMine > 0,
+      countTitle: whatsappMine > 0 ? `${whatsappMine} réponse${whatsappMine > 1 ? 's' : ''} de vos clients`
+        : `${whatsappUnread} message${whatsappUnread > 1 ? 's' : ''} non lu${whatsappUnread > 1 ? 's' : ''}` }] : []),
     // Ce que paie un client, les ventes et leur paiement, rétractations et no show (dev 2026-11-10).
     { key: 'statistics', label: 'Statistiques', Icon: ChartColumn },
     ...(canViewCalls ? [{ key: 'calls', label: 'Tracking des appels', Icon: Phone }] : []),
@@ -3302,9 +3352,42 @@ function TabRow({
     ...(canValidate ? [{ key: 'validations', label: 'Validations', Icon: CheckCircle2, count: pendingValidations }] : []),
   ];
 
+  // Toujours sur une ligne : on essaie le palier le plus large, puis on resserre tant que ça déborde. Tout se
+  // mesure dans le même passage, avant l'affichage : rien ne saute à l'écran.
+  const tabsRef = useRef(null);
+  const [fit, setFit] = useState(0);
+  const tabsSignature = tabs.map((t) => `${t.key}:${t.count || 0}`).join('|');
+  useLayoutEffect(() => {
+    const el = tabsRef.current;
+    if (!el) return undefined;
+    // Largeur voulue = somme des onglets visibles, espaces et marges. Pas scrollWidth : la pastille de l'onglet
+    // ouvert, en glissant d'un onglet à l'autre, le fausse le temps de l'animation.
+    const overflows = () => {
+      const css = getComputedStyle(el);
+      const shown = [...el.children].filter((child) => child.offsetWidth > 0);
+      const wanted = shown.reduce((sum, child) => sum + child.offsetWidth, 0)
+        + (parseFloat(css.columnGap) || 0) * Math.max(0, shown.length - 1)
+        + parseFloat(css.paddingLeft) + parseFloat(css.paddingRight)
+        + parseFloat(css.borderLeftWidth) + parseFloat(css.borderRightWidth);
+      return wanted > el.parentElement.clientWidth + 0.5;
+    };
+    const settle = () => {
+      let level = 0;
+      el.dataset.fit = '0';
+      while (level < 3 && overflows()) { level += 1; el.dataset.fit = String(level); }
+      setFit(level);
+      if (level === 3) el.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    };
+    settle();
+    const observer = new ResizeObserver(settle);
+    observer.observe(el.parentElement);
+    document.fonts?.ready.then(settle).catch(() => {});
+    return () => observer.disconnect();
+  }, [tabsSignature, activeTab]);
+
   // Scope, mois, recherche, filtres, export : sans objet sur les appels, les
   // validations et les séquences. Leur ligne reste là, vide, pour que rien ne bouge.
-  const showTools = activeTab !== 'calls' && activeTab !== 'validations' && activeTab !== 'sequences' && activeTab !== 'statistics';
+  const showTools = activeTab !== 'calls' && activeTab !== 'whatsapp' && activeTab !== 'validations' && activeTab !== 'sequences' && activeTab !== 'statistics';
 
   return (
     <>
@@ -3314,8 +3397,8 @@ function TabRow({
       gap: 6,
     }}>
       {/* Tabs */}
-      <div className="tsf-tabs" role="tablist" aria-label="Vues de la page Finance" style={{
-        display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 2,
+      <div ref={tabsRef} data-fit={fit} className="tsf-tabs" role="tablist" aria-label="Vues de la page Finance" style={{
+        display: 'flex', alignItems: 'center',
         padding: 3, borderRadius: 13,
         background: N.softHover, border: `1px solid ${N.border}`,
       }}>
@@ -3331,13 +3414,11 @@ function TabRow({
               onClick={() => setActiveTab(t.key)}
               style={{
                 position: 'relative',
-                display: 'inline-flex', alignItems: 'center', gap: 7,
-                padding: '6px 11px',
+                display: 'inline-flex', alignItems: 'center',
                 border: 'none',
                 background: 'transparent',
                 cursor: 'pointer',
                 fontFamily: 'inherit',
-                fontSize: 13,
                 fontWeight: active ? 500 : 400,
                 color: active ? N.text : N.textMuted,
                 borderRadius: 10,
@@ -3356,7 +3437,8 @@ function TabRow({
                 <span title={t.countTitle || `${t.count} demande${t.count > 1 ? 's' : ''} en attente`} style={{
                   position: 'relative',
                   minWidth: 18, height: 18, padding: '0 5px', borderRadius: 999,
-                  background: '#fdf1e6', color: '#c2500e', border: '1px solid #f8d4ba',
+                  ...(t.alert ? { background: '#e5484d', color: '#fff', border: '1px solid #e5484d' }
+                    : { background: '#fdf1e6', color: '#c2500e', border: '1px solid #f8d4ba' }),
                   fontSize: 11, fontWeight: 500, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
                   fontVariantNumeric: 'tabular-nums',
                 }}>
