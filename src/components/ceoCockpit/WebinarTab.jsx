@@ -7,7 +7,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion as Motion } from 'framer-motion';
 import apiClient from '../../services/apiClient';
-import { Reveal, Segmented } from '../../pages/TrackingSheetFinance/components/PageKit.jsx';
+import { Empty, Reveal, Segmented, Tag } from '../../pages/TrackingSheetFinance/components/PageKit.jsx';
 import { count, eur } from '../../pages/TrackingSheetFinance/statistics/model.js';
 import { EASE } from '../perfSales/motion.jsx';
 import { euros, monthName, pct1 } from './figures.js';
@@ -21,12 +21,13 @@ const shortDay = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR'
 const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
 const isUnknown = (r) => r.label === 'Non précisé';
+const plural = (n, one, many) => `${count(n)} ${n > 1 ? many : one}`;
 
 const PHASES = {
-  pre: { label: 'Avant le live', short: 'Avant', color: '#f3b6c6' },
-  live: { label: 'Pendant le live', short: 'Pendant', color: '#e5577e' },
-  post: { label: 'Après le live', short: 'Après', color: '#a8405b' },
-  recall: { label: 'Rappel', short: 'Rappel', color: '#b9b2a8' },
+  pre: { label: 'Avant le live', short: 'Avant', color: '#d9708f' },
+  live: { label: 'Pendant le live', short: 'Pendant', color: '#b93a62' },
+  post: { label: 'Après le live', short: 'Après', color: '#7f2a45' },
+  recall: { label: 'Rappel', short: 'Rappel', color: '#8b867e' },
 };
 const PHASE_ORDER = ['pre', 'live', 'post', 'recall'];
 
@@ -44,18 +45,23 @@ function fetchCohort(key, again = false) {
   }
   return COHORTS.get(k);
 }
+// La cohorte affichée reste à l'écran, estompée, pendant que la suivante se lit (une lecture prend une vingtaine de secondes).
 function useCohort(key) {
-  const [state, setState] = useState({ key: null, data: null, error: '' });
+  const [state, setState] = useState({ key: undefined, data: null, error: '' });
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let alive = true;
-    const read = (again) => fetchCohort(key, again)
+    // `quiet` : la relecture des cinq minutes, dont l'échec garde l'écran tel quel.
+    const read = (again, quiet) => fetchCohort(key, again)
       .then((data) => { if (alive) setState({ key, data, error: '' }); })
-      .catch((e) => { if (alive && !again) setState({ key, data: null, error: e?.data?.detail || 'Chiffres indisponibles.' }); });
-    read(false);
-    const t = setInterval(() => { if (!document.hidden) read(true); }, COHORT_LIVE_MS);
+      .catch((e) => { if (alive && !quiet) setState((s) => ({ key, data: s.data, error: e?.data?.detail || 'La cohorte ne s\'est pas lue.' })); });
+    read(attempt > 0, false);
+    const t = setInterval(() => { if (!document.hidden) read(true, true); }, COHORT_LIVE_MS);
     return () => { alive = false; clearInterval(t); };
-  }, [key]);
-  return state.key === key ? state : { key, data: null, error: '' };
+  }, [key, attempt]);
+  // Estompé tant que la cohorte affichée n'est pas celle choisie (en lecture, ou lecture échouée).
+  const stale = !!state.data && key != null && state.data.key !== key;
+  return { data: state.data, error: state.key === key ? state.error : '', stale, retry: () => setAttempt((n) => n + 1) };
 }
 
 function useWidth() {
@@ -103,14 +109,13 @@ function PhaseGlyph({ phase }) {
       <line x1="84" y1="10" x2="84" y2="22" stroke="#d8d2c9" strokeWidth="1.5" strokeDasharray="2 2" />
       <line x1={seg[0]} y1="16" x2={seg[1]} y2="16" stroke={c} strokeWidth="6" strokeLinecap="round" />
       <rect x="43" y="11" width="10" height="10" rx="2" transform="rotate(45 48 16)" fill={phase === 'live' ? c : '#fff'} stroke={phase === 'live' ? c : '#cfc8be'} strokeWidth="1.5" />
-      {phase === 'live' && <circle cx="48" cy="16" r="9" fill="none" stroke={c} strokeWidth="1.5" className="wb-pulse" />}
     </svg>
   );
 }
 
 // ── La vie de la cohorte : une frise ───────────────────────────────────────────────────────────────────
-const PAD = { l: 6, r: 6, t: 40, b: 46 };
-const H = 250;
+const PAD = { l: 6, r: 6, t: 40, b: 34 };
+const H = 238;
 
 function Timeline({ c }) {
   const [ref, W] = useWidth();
@@ -159,15 +164,20 @@ function Timeline({ c }) {
             <g key={m.month}>
               <rect x={m.x0} y={PAD.t - 8} width={Math.max(0, m.x1 - m.x0)} height={base - PAD.t + 8} rx="14"
                 fill={m.month === c.best_month ? '#fdf3f6' : i % 2 ? '#faf8f5' : '#fcfbf9'} />
-              <text x={m.x1 - m.x0 < 120 ? m.x1 - 6 : m.x0 + 12} y={base + 20} textAnchor={m.x1 - m.x0 < 120 ? 'end' : 'start'} className="wb-tl-month">{capital(monthName(`${m.month}-01`))}</text>
-              <text x={m.x1 - m.x0 < 120 ? m.x1 - 6 : m.x0 + 12} y={base + 36} textAnchor={m.x1 - m.x0 < 120 ? 'end' : 'start'} className="wb-tl-month-sub">
-                {m.sales ? `${m.sales} vente${m.sales > 1 ? 's' : ''}` : 'aucune vente'}{m.month === c.best_month ? ' · meilleur mois' : ''}
-              </text>
+              <text x={m.x1 - m.x0 < 120 ? m.x1 - 6 : m.x0 + 12} y={base + 22} textAnchor={m.x1 - m.x0 < 120 ? 'end' : 'start'} className="wb-tl-month">{capital(monthName(`${m.month}-01`))}</text>
             </g>
           ))}
           {c.spend_days.map((s) => {
             const h = Math.max(1.5, (s.eur / spendMax) * spendH);
-            return <rect key={s.day} x={x(s.day) - Math.max(1, step * 0.32)} y={base - h} width={Math.max(2, step * 0.64)} height={h} rx="1.5" fill="url(#wb-hatch)" />;
+            const on = hover?.spend && hover.day === s.day;
+            return (
+              <g key={s.day} onMouseEnter={() => setHover({ spend: true, day: s.day, eur: s.eur, cx: x(s.day), cy: base - h, r: 0 })}
+                onMouseLeave={() => setHover(null)}>
+                <rect x={x(s.day) - step / 2} y={base - spendH - 6} width={Math.max(2, step)} height={spendH + 6} fill="transparent" />
+                <rect x={x(s.day) - Math.max(1, step * 0.32)} y={base - h} width={Math.max(2, step * 0.64)} height={h} rx="1.5"
+                  fill={on ? '#d9708f' : 'url(#wb-hatch)'} />
+              </g>
+            );
           })}
           <line x1={PAD.l} x2={W - PAD.r} y1={base} y2={base} stroke="#e4dfd8" />
           <path d={area} fill="url(#wb-fade)" />
@@ -182,17 +192,18 @@ function Timeline({ c }) {
               <line x1={liveX} x2={liveX} y1={PAD.t - 4} y2={base} stroke="#1c1b19" strokeWidth="1.2" strokeDasharray="3 4" />
               <g transform={`translate(${Math.min(Math.max(liveX, 62), W - 62)}, ${PAD.t - 22})`}>
                 <rect x="-56" y="-12" width="112" height="24" rx="12" fill="#1c1b19" />
-                <circle cx="-43" cy="0" r="3.5" fill="#ff4d7d" className="wb-live-dot" />
+                <circle cx="-43" cy="0" r="3.5" fill="#ff4d7d" />
                 <text x="7" y="4" textAnchor="middle" className="wb-tl-live">Live · {shortDay(c.live)}</text>
               </g>
             </g>
           )}
           {dots.map((s, i) => (
-            <Motion.circle key={`${s.day}-${s.client}-${i}`} cx={s.cx} cy={s.cy} r={s.r}
-              fill={s.retracted ? '#fff' : PHASES[s.phase].color} stroke={s.retracted ? '#cfc8be' : '#fff'} strokeWidth="2"
+            <Motion.circle key={`${s.day}-${s.client}-${i}`} cx={s.cx} cy={s.cy} r={s.r} className="wb-dot" tabIndex={0}
+              aria-label={`${s.client}, ${dayLabel(s.day)}, ${PHASES[s.phase].label}`}
+              fill={s.retracted ? '#fff' : PHASES[s.phase].color} stroke={s.retracted ? '#a39c92' : '#fff'} strokeWidth="2"
               initial={{ opacity: 0, scale: 0.4 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.15 + i * 0.03, duration: 0.35, ease: EASE }}
-              style={{ transformOrigin: `${s.cx}px ${s.cy}px`, cursor: 'default' }}
-              onMouseEnter={() => setHover(s)} onMouseLeave={() => setHover(null)} />
+              style={{ transformOrigin: `${s.cx}px ${s.cy}px` }}
+              onMouseEnter={() => setHover(s)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(s)} onBlur={() => setHover(null)} />
           ))}
         </svg>
       )}
@@ -200,9 +211,18 @@ function Timeline({ c }) {
         {hover && (
           <Motion.div className="wb-tip fst-num" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
             transition={{ duration: 0.15 }} style={{ left: Math.min(Math.max(hover.cx, 90), W - 90), top: hover.cy - hover.r - 10 }}>
-            <b>{hover.client}</b>
-            <span>{dayLabel(hover.day)} · {hover.seller}</span>
-            <span><i style={{ background: PHASES[hover.phase].color }} />{PHASES[hover.phase].label} · {hover.retracted ? 'rétractée' : euros(hover.arr_eur)}</span>
+            {hover.spend ? (
+              <>
+                <b>{euros(hover.eur)} dépensés</b>
+                <span>{dayLabel(hover.day)} · Meta</span>
+              </>
+            ) : (
+              <>
+                <b>{hover.client}</b>
+                <span>{dayLabel(hover.day)} · {hover.seller}</span>
+                <span><i style={{ background: PHASES[hover.phase].color }} />{PHASES[hover.phase].label} · {hover.retracted ? 'rétractée' : euros(hover.arr_eur)}</span>
+              </>
+            )}
           </Motion.div>
         )}
       </AnimatePresence>
@@ -220,13 +240,13 @@ function LifeCard({ c }) {
       <div className="wb-life-side">
         <div>
           <h3 className="wb-title">{c.label}</h3>
-          <p className="wb-sub">Ouvert le {dayLabel(c.opened)} · {daysBetween(c.opened, c.today) + 1} jours{c.economics?.targeting?.broad ? ' · broad' : ''}</p>
+          <p className="wb-sub">Ouvert le {dayLabel(c.opened)}, {daysBetween(c.opened, c.today) + 1} jours{c.economics?.targeting?.broad ? ', ciblage broad' : ''}</p>
         </div>
         {p ? (
           <div className="wb-life-verdict">
             <div className="wb-big fst-num">{signed(p.margin_eur)}</div>
             <div className="wb-verdict">
-              <span className={`wb-chip${gain ? ' is-gain' : ' is-loss'}`}>{gain ? 'Rentable' : 'Pas rentable'}</span>
+              <Tag tone={gain ? 'green' : 'red'}>{gain ? 'Rentable' : 'Pas rentable'}</Tag>
               <span className="fst-num">{p.ratio == null ? '–' : decimal(p.ratio)} € d'ARR pour 1 €</span>
             </div>
             {costShare != null && (
@@ -266,7 +286,7 @@ function PhasesCard({ c }) {
         {PHASE_ORDER.map((k) => {
           const x = c.phases.find((p) => p.key === k) || { sales: 0, arr_eur: 0 };
           return (
-            <div key={k} className={`wb-phase${top?.key === k ? ' is-top' : ''}${x.sales ? '' : ' is-empty'}`}>
+            <div key={k} className={`wb-phase${top?.key === k ? ' is-top' : ''}`}>
               <PhaseGlyph phase={k} />
               <span className="wb-phase-label">{PHASES[k].label}</span>
               <span className="wb-phase-n fst-num">{x.sales}</span>
@@ -275,7 +295,10 @@ function PhasesCard({ c }) {
           );
         })}
       </div>
-      <p className="wb-note fst-num">RDV de la vente posé par un setter : {c.via.setter} · par le lien du webinaire : {c.via.link}</p>
+      <div className="wb-lines">
+        <Line label="Ventes avec un RDV posé par un setter" value={c.via.setter} />
+        <Line label="Ventes avec un RDV pris par le lien du webinaire" value={c.via.link} />
+      </div>
     </Card>
   );
 }
@@ -314,7 +337,8 @@ function FunnelCard({ c }) {
       className="wb-funnel">
       <div className="wb-steps">
         {steps.map(([label, v], i) => {
-          const part = i > 0 ? share(v, steps[i - 1][1]) : null;
+          // Un passage au-dessus de 100 % (visiteurs comptés en partie seulement) ne se lit pas : on ne l'affiche pas.
+          const part = i > 0 && v != null && steps[i - 1][1] && v <= steps[i - 1][1] ? share(v, steps[i - 1][1]) : null;
           return (
             <div key={label} className={`wb-step${i === steps.length - 1 ? ' is-last' : ''}`}>
               <div className="wb-step-top fst-num">
@@ -333,14 +357,15 @@ function FunnelCard({ c }) {
 const SEGMENTS = [{ key: 'sectors', label: 'Secteur' }, { key: 'sizes', label: 'Salariés' }, { key: 'revenues', label: 'CA' }];
 
 function WhoCard({ p }) {
-  const [seg, setSeg] = useState('sectors');
+  const [seg, setSeg] = useState(() => (SEGMENTS.find((x) => (p[x.key] || []).some((r) => !isUnknown(r))) || SEGMENTS[0]).key);
   const rows = (p[seg] || []).filter((r) => !isUnknown(r));
   const shown = seg === 'sectors' ? rows.slice(0, 6) : rows;
   const max = Math.max(1, ...rows.map((r) => r.registrants));
   const known = rows.reduce((t, r) => t + r.registrants, 0);
   return (
-    <Card title="Qui s'inscrit" sub={`${count(known)} inscrits renseignés sur ${count(p.registrants)}`} className="wb-who"
+    <Card title="Qui s'inscrit" sub={`${plural(known, 'inscrit renseigné', 'inscrits renseignés')} sur ${count(p.registrants)}`} className="wb-who"
       aside={<Segmented small value={seg} onChange={setSeg} label="Découpage" options={SEGMENTS} />}>
+      {shown.length === 0 ? <Empty>Aucun inscrit renseigné pour ce découpage.</Empty> : (
       <div className="wb-who-list">
         <div className="wb-who-row is-head"><span /><span>Inscrits</span><span>Prennent un R1</span></div>
         {shown.map((r) => (
@@ -354,34 +379,54 @@ function WhoCard({ p }) {
           </div>
         ))}
       </div>
+      )}
     </Card>
   );
 }
 
+// Chargement : la forme de la page à venir (verdict, frise, deux cartes), parcourue par un reflet.
 function Loading() {
   return (
-    <div className="cp-grid wb-grid" role="status" aria-live="polite">
-      <div className="wb-card wb-life is-loading"><span className="cp-skel-run" aria-hidden="true" /><span className="wb-loading-text">Lecture de la cohorte…</span></div>
+    <div className="cp-grid wb-grid" role="status" aria-live="polite" aria-label="Lecture de la cohorte">
+      <div className="wb-card wb-life">
+        <div className="wb-life-side">
+          <i className="wb-skel" style={{ width: '55%', height: 16 }} />
+          <i className="wb-skel" style={{ width: '70%', height: 52 }} />
+          <i className="wb-skel" style={{ height: 10 }} />
+          <div className="wb-skel-lines">{[0, 1, 2, 3].map((n) => <i key={n} className="wb-skel" style={{ height: 12 }} />)}</div>
+        </div>
+        <div className="wb-life-main"><i className="wb-skel" style={{ flex: 1, minHeight: 250, borderRadius: 16 }} /></div>
+      </div>
+      <div className="wb-card wb-phases"><i className="wb-skel" style={{ width: '40%', height: 16 }} /><i className="wb-skel" style={{ height: 150, borderRadius: 16 }} /></div>
+      <div className="wb-card wb-months"><i className="wb-skel" style={{ width: '50%', height: 16 }} /><i className="wb-skel" style={{ height: 150, borderRadius: 16 }} /></div>
     </div>
   );
 }
 
-export default function WebinarTab() {
-  const [key, setKey] = useState(null);
-  const { data: c, error } = useCohort(key);
-  const choices = c?.cohorts || [];
+// Le sélecteur de cohorte vit dans l'en-tête de la page, à la place du mois (`CohortPick`) ; `cohort` vaut null pour la
+// dernière cohorte, et l'onglet remonte la liste lue par `onCohorts`.
+export function CohortPick({ cohorts, value, onChange }) {
+  if (!cohorts?.length) return null;
+  return (
+    <Segmented small value={value} onChange={onChange} label="Cohorte"
+      options={cohorts.map((x) => ({ key: x.key, label: x.label.replace('Webinaire du ', ''), title: x.label }))} />
+  );
+}
+
+export default function WebinarTab({ cohort = null, onCohorts }) {
+  const { data: c, error, stale, retry } = useCohort(cohort);
+  useEffect(() => { if (c?.cohorts) onCohorts?.(c.cohorts, c.key); }, [c, onCohorts]);
   return (
     <>
-      {choices.length > 0 && (
-        <div className="wb-pick">
-          <Segmented small value={c.key} onChange={setKey} label="Cohorte"
-            options={choices.map((x) => ({ key: x.key, label: x.label.replace('Webinaire du ', ''), title: x.label }))} />
+      {error && (
+        <div className="wb-error" role="alert">
+          <span>{error}</span>
+          <button type="button" className="wb-retry" onClick={retry}>Réessayer</button>
         </div>
       )}
-      {error && <div className="cp-error">{error}</div>}
       {!c && !error && <Loading />}
       {c && (
-        <div className="cp-grid wb-grid">
+        <div className={`cp-grid wb-grid${stale ? ' is-stale' : ''}`} aria-busy={stale || undefined}>
           <LifeCard c={c} />
           <PhasesCard c={c} />
           <MonthsCard c={c} />

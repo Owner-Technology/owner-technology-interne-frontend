@@ -16,7 +16,6 @@
 }
 @media (max-width: 760px) { .wb-card { grid-column: span 12; } }
 
-.wb-pick { display: flex; justify-content: flex-end; margin: -4px 0 14px; }
 
 .wb-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .wb-title { margin: 0; font-size: 15px; font-weight: 500; letter-spacing: -.01em; color: var(--ink); }
@@ -29,37 +28,33 @@
   color: var(--ink-2); border-top: 1px solid var(--line-soft); }
 .wb-line-value { display: inline-flex; align-items: baseline; gap: 10px; }
 .wb-line b { font-weight: 500; color: var(--ink); }
-.wb-line em { font-style: normal; font-size: 12px; color: var(--muted); }
+.wb-line em { font-style: normal; font-size: 12px; color: var(--ink-2); }
 
 /* La vie de la cohorte : verdict à gauche, frise à droite. */
 .wb-life-side { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 .wb-life-verdict { display: flex; flex-direction: column; gap: 14px; }
 .wb-life-main { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .wb-verdict { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--ink-2); }
-.wb-chip { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; }
-.wb-chip.is-gain { background: #e7f5e9; color: #2f7a3a; }
-.wb-chip.is-loss { background: #fdeaea; color: #b8433c; }
 .wb-gauge { display: flex; flex-direction: column; gap: 7px; }
 .wb-gauge-bar { display: flex; gap: 3px; height: 10px; }
 .wb-gauge-bar i { display: block; height: 100%; border-radius: 999px; }
 .wb-gauge-bar .is-cost { background: repeating-linear-gradient(135deg, #bdb6ab 0 2px, transparent 2px 5px); flex: none; }
 .wb-gauge-bar .is-margin { flex: 1; background: #57a865; }
-.wb-gauge-legend { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+.wb-gauge-legend { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-2); }
 
-.wb-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: flex-end; font-size: 12px; color: var(--muted); }
+.wb-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: flex-end; font-size: 12px; color: var(--ink-2); }
 .wb-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .wb-legend i { width: 9px; height: 9px; border-radius: 50%; }
 .wb-legend i.is-hatch { width: 12px; height: 9px; border-radius: 2px;
   background: repeating-linear-gradient(135deg, #eaa0b5 0 2px, #fbeef2 2px 4px); }
 
-.wb-timeline { position: relative; flex: 1; min-height: 250px; }
+.wb-timeline { position: relative; flex: 1; min-height: 238px; }
 .wb-timeline svg { display: block; overflow: visible; }
 .wb-tl-month { font-size: 13px; font-weight: 500; fill: var(--ink); }
-.wb-tl-month-sub { font-size: 11.5px; fill: var(--muted); font-variant-numeric: tabular-nums; }
-.wb-tl-total { font-size: 12.5px; font-weight: 500; fill: #a8405b; font-variant-numeric: tabular-nums; }
+.wb-tl-total { font-size: 12.5px; font-weight: 500; fill: var(--ink); font-variant-numeric: tabular-nums; }
 .wb-tl-live { font-size: 11.5px; font-weight: 500; fill: #fff; letter-spacing: .01em; }
-.wb-live-dot { animation: wb-blink 1.6s ease-in-out infinite; }
-@keyframes wb-blink { 50% { opacity: .35; } }
+.wb-dot { cursor: default; outline: none; transition: stroke .15s; }
+.wb-dot:focus-visible { stroke: var(--ink); stroke-width: 2.5px; }
 .wb-tip { position: absolute; transform: translate(-50%, -100%); display: flex; flex-direction: column; gap: 2px; padding: 9px 12px;
   border-radius: 12px; background: #1c1b19; color: #d9d4cc; font-size: 12px; white-space: nowrap; pointer-events: none;
   box-shadow: 0 8px 24px rgba(28, 27, 25, .18); }
@@ -67,20 +62,21 @@
 .wb-tip span { display: inline-flex; align-items: center; gap: 6px; }
 .wb-tip i { width: 7px; height: 7px; border-radius: 50%; }
 
-/* Les quatre phases : petite frise, nom, grand nombre, ARR et part. La phase qui a le plus vendu ressort. */
-.wb-phase-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-.wb-phase { display: flex; flex-direction: column; gap: 4px; padding: 14px 14px 14px; border-radius: 18px; background: #faf8f5;
-  border: 1px solid transparent; }
-.wb-phase.is-top { background: #fdf3f6; border-color: #f6d5df; }
-.wb-phase.is-empty { opacity: .55; }
+/* Les quatre phases : quatre colonnes séparées d'un filet (pas de tuile dans la carte) ; petite frise, nom, grand nombre,
+   ARR et part. La phase qui a le plus vendu garde l'encre, les autres passent en encre secondaire. */
+.wb-phase-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.wb-phase { display: flex; flex-direction: column; gap: 4px; padding: 4px 16px; border-left: 1px solid var(--line-soft); }
+.wb-phase:first-child { padding-left: 0; border-left: 0; }
 .wb-glyph { width: 100%; max-width: 112px; height: 28px; margin-bottom: 6px; overflow: visible; }
-.wb-pulse { transform-origin: 48px 16px; animation: wb-pulse 2s ease-out infinite; }
-@keyframes wb-pulse { from { transform: scale(.6); opacity: .9; } to { transform: scale(1.5); opacity: 0; } }
 .wb-phase-label { font-size: 12.5px; color: var(--ink-2); }
-.wb-phase-n { font-size: 34px; font-weight: 450; letter-spacing: -.03em; line-height: 1.05; color: var(--ink); }
-.wb-phase-sub { font-size: 12px; color: var(--muted); }
-.wb-note { margin: auto 0 0; padding: 10px 14px; border-radius: 14px; background: #f7f5f2; font-size: 12.5px; color: var(--ink-2); }
-@media (max-width: 760px) { .wb-phase-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.wb-phase-n { font-size: 34px; font-weight: 450; letter-spacing: -.03em; line-height: 1.05; color: var(--ink-2); }
+.wb-phase.is-top .wb-phase-n { color: var(--ink); }
+.wb-phase-sub { font-size: 12px; color: var(--ink-2); }
+.wb-phases .wb-lines { margin-top: auto; }
+@media (max-width: 760px) {
+  .wb-phase-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 18px; }
+  .wb-phase:nth-child(3) { padding-left: 0; border-left: 0; }
+}
 
 /* Les mois qu'elle a portés : une colonne par mois, le meilleur en rose plein. */
 .wb-mbars { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 14px; flex: 1; min-height: 210px; }
@@ -89,10 +85,9 @@
 .wb-mbar-col { flex: 1; display: flex; align-items: flex-end; min-height: 90px; margin-bottom: 6px; border-radius: 12px; background: #f7f5f2; overflow: hidden; }
 .wb-mbar-col i { display: block; width: 100%; border-radius: 12px;
   background: repeating-linear-gradient(135deg, #ec8aa2 0 2px, #fbe3ea 2px 5px); }
-.wb-mbar.is-best .wb-mbar-col i { background: #e5577e; }
+.wb-mbar.is-best .wb-mbar-col i { background: #b93a62; }
 .wb-mbar-name { font-size: 13px; font-weight: 500; color: var(--ink); }
-.wb-mbar.is-best .wb-mbar-name::after { content: ' · meilleur'; font-weight: 400; color: #c2577a; }
-.wb-mbar-sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wb-mbar-sub { font-size: 12px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Du visiteur à la vente : libellé et nombre au-dessus, barre hachurée rose dessous, la vente en plein. */
 .wb-steps { display: flex; flex-direction: column; gap: 11px; }
@@ -100,28 +95,43 @@
 .wb-step-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 13px; color: var(--ink-2); }
 .wb-step-top > span:last-child { display: inline-flex; align-items: baseline; gap: 10px; }
 .wb-step-top b { font-weight: 500; color: var(--ink); min-width: 28px; text-align: right; }
-.wb-step-top em { font-style: normal; font-size: 12px; color: var(--muted); }
+.wb-step-top em { font-style: normal; font-size: 12px; color: var(--ink-2); }
 .wb-step-bar { height: 10px; border-radius: 999px; background: #f5f2ee; overflow: hidden; }
 .wb-step-bar i { display: block; height: 100%; border-radius: 999px; transition: width .7s var(--ease);
   background: repeating-linear-gradient(135deg, #ec8aa2 0 2px, #fbe3ea 2px 5px); }
-.wb-step.is-last .wb-step-top span:first-child, .wb-step.is-last b { color: #8c3249; font-weight: 500; }
-.wb-step.is-last .wb-step-bar i { background: #c2577a; }
+.wb-step.is-last .wb-step-top span:first-child { color: var(--ink); font-weight: 500; }
+.wb-step.is-last .wb-step-bar i { background: #b93a62; }
 .wb-step-bar.is-thin { height: 6px; }
 
 /* Qui s'inscrit : le segment et sa barre, les inscrits, la part qui prend un R1. */
 .wb-who-list { display: flex; flex-direction: column; }
 .wb-who-row { display: grid; grid-template-columns: minmax(0, 1fr) 70px 110px; align-items: center; gap: 16px; padding: 9px 0;
   border-top: 1px solid var(--line-soft); font-size: 13.5px; color: var(--ink-2); }
-.wb-who-row.is-head { border-top: 0; padding: 0 0 4px; font-size: 12px; color: var(--muted); }
+.wb-who-row.is-head { border-top: 0; padding: 0 0 4px; font-size: 12px; color: var(--ink-2); }
 .wb-who-row > :nth-child(n+2) { text-align: right; }
 .wb-who-row b { font-weight: 500; color: var(--ink); }
 .wb-who-name { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .wb-who-name span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.wb-life.is-loading { position: relative; display: grid; place-items: center; min-height: 320px; overflow: hidden; }
-.wb-loading-text { position: relative; font-size: 13px; color: var(--muted); }
+/* Chargement : blocs à la forme du contenu, reflet chaud qui passe. */
+.wb-skel { display: block; border-radius: 10px; background: linear-gradient(100deg, #f1eee9 30%, #f9f7f4 50%, #f1eee9 70%);
+  background-size: 220% 100%; animation: cp-shimmer 1.25s linear infinite; }
+.wb-skel-lines { display: flex; flex-direction: column; gap: 14px; margin-top: auto; }
 
-@media (prefers-reduced-motion: reduce) { .wb-live-dot, .wb-pulse { animation: none; } }
+/* Changement de cohorte : la précédente reste, estompée, le temps de la lecture. */
+.wb-grid { transition: opacity .25s var(--ease); }
+.wb-grid.is-stale { opacity: .5; pointer-events: none; }
+
+/* Erreur : bloc pastel rouge, ce qui s'est passé et le geste pour réessayer. */
+.wb-error { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 0 0 16px; padding: 12px 14px 12px 18px;
+  border-radius: 14px; background: #fde6e6; border: 1px solid #f8cccc; color: #c5221f; font-size: 13.5px; }
+.wb-retry { height: 32px; padding: 0 14px; border-radius: 10px; background: #fff; border: 1px solid #f8cccc; color: #c5221f; font-size: 13px;
+  font-weight: 500; transition: background .15s, transform .15s var(--ease); }
+.wb-retry:hover { background: #fff6f6; }
+.wb-retry:active { transform: scale(.975); }
+.wb-retry:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) { .wb-skel { animation: none; } .wb-grid { transition: none; } }
 @media (max-width: 760px) {
   .wb-big { font-size: 44px; }
   .wb-who-row { grid-template-columns: minmax(0, 1fr) 56px 90px; gap: 10px; }

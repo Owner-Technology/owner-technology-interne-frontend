@@ -19,7 +19,7 @@ import { parisToday } from '../../utils/parisDates.js';
 import { Box, Mini, RdvBlock } from './parts.jsx';
 import { cpl, dayName, dayTitle, daysIn, eur2, euros, monthName, monthRange, pct1, perDay, shiftDay, shiftMonth } from './figures.js';
 import BudgetsCard from './BudgetsCard.jsx';
-import WebinarTab from './WebinarTab.jsx';
+import WebinarTab, { CohortPick } from './WebinarTab.jsx';
 import CreativeThumb from '../../pages/MetaAds/CreativeThumb.jsx';
 import { cockpitTheme } from '../../pages/MetaAds/theme.js';
 import AdSwitch from './AdSwitch.jsx';
@@ -752,13 +752,17 @@ export default function CeoCockpit() {
   const { data: d, loading, error, updating } = useCockpit(range);
   const [open, setOpen] = useState(null);
   const [tab, setTab] = useState('overview');
+  // Onglet Webinaire : la cohorte choisie (null = la dernière) et la liste lue par l'onglet, pour l'en-tête.
+  const [cohort, setCohort] = useState(null);
+  const [cohorts, setCohorts] = useState({ list: [], shown: null });
+  const onCohorts = useCallback((list, shown) => setCohorts({ list, shown }), []);
   const close = useCallback(() => setOpen(null), []);
   const isCurrent = month === today.slice(0, 7);
 
   return (
     <AdsRights.Provider value={!!d?.can_edit}>
     <Page title="Gestion des ads"
-      actions={tab === 'webinar' ? null : (
+      actions={tab === 'webinar' ? <CohortPick cohorts={cohorts.list} value={cohort ?? cohorts.shown} onChange={setCohort} /> : (
         <div className="cp-month-pick">
           <button type="button" className="cp-round" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Mois précédent"><ChevronLeft size={16} /></button>
           <span className="cp-month-now">{monthLabel(month)}{isCurrent ? ' · en cours' : ''}</span>
@@ -781,7 +785,7 @@ export default function CeoCockpit() {
         </Suspense>
       </div>
       {/* Le webinaire se lit par cohorte, sur toute sa vie : pas de mois ici, l'onglet choisit sa cohorte. */}
-      {tab === 'webinar' && <WebinarTab />}
+      {tab === 'webinar' && <WebinarTab cohort={cohort} onCohorts={onCohorts} />}
       {d && !['overview', 'meta', 'webinar'].includes(tab) && <div className="cp-soon">{TABS.find((t) => t.key === tab).label} : à venir.</div>}
       {d && tab === 'overview' && (
         <div className={`cp-grid${loading ? ' is-stale' : ''}`}>
