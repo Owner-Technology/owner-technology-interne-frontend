@@ -3,8 +3,9 @@
 //
 // Même source et mêmes règles que la cloche (useGlobalNotifications) : GET /notifications/global, relu toutes les
 // 30 s quand la page est visible, et les notifications poussées en direct (événement window `global_notification`).
-// Lire, c'est ouvrir les Échanges du client (`reading`) : les mentions passent lues côté serveur, comme un clic sur
-// la notification, et la cloche du menu en est prévenue (`global_notifications_read`).
+// Ouvrir les Échanges du client (`reading`) éteint le compteur de l'onglet pour cette fiche, sans marquer les mentions lues
+// (dev 07/12/2026 : ouvrir ne vaut plus lecture, la notification reste dans « Non lues » de la cloche jusqu'à ce qu'on la
+// marque lue).
 
 import { useEffect, useRef, useState } from 'react';
 import apiClient from '../../services/apiClient.js';
@@ -41,8 +42,6 @@ export default function useUnreadClientMentions({ clientId, numero, enabled, rea
     if (!reading || !ids.length) return;
     ids.forEach((id) => readLocally.current.add(id));
     setIds([]);
-    apiClient.post('/api/v1/notifications/global/read', { ids }).catch(() => { /* relu au prochain passage */ });
-    window.dispatchEvent(new CustomEvent('global_notifications_read', { detail: { ids } }));
   }, [reading, ids]);
 
   return ids.length;

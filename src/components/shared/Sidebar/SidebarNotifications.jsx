@@ -6,21 +6,37 @@
 // masse ») : le texte se lit en entier (« Lire la suite »), la liste s'allonge (« Voir plus »), et « Sélectionner »
 // fait apparaître des cases pour marquer lu ou retirer plusieurs notifications d'un coup. Retirer ne touche que sa
 // propre liste : les autres destinataires gardent la leur.
-// Non lues (dev 21/11/2026) : la liste s'ouvre sur « Non lues », et une notification lue par « Lire la suite » y reste
-// affichée jusqu'à ce qu'on referme la liste ou change d'onglet, pour pouvoir la lire.
-// Mouvement (dev 21/11/2026 : « quand on les supprime, quand on les ouvre, que ce soit vraiment rassurant ») : une
-// notification retirée se teinte de rouge et glisse vers la droite avant que la place se referme ; une notification lue
-// quitte « Non lues » en se repliant ; plusieurs à la fois partent en cascade ; le point vert se rétracte ; le texte
-// révélé apparaît en fondu ; les compteurs rebondissent quand ils changent. Animations réduites : simple fondu.
+// Non lues (dev 21/11/2026) : la liste s'ouvre sur « Non lues ». Depuis le 07/12/2026, ouvrir une notification ou la
+// lire en entier ne la marque plus lue : elle reste dans « Non lues » jusqu'à « Marquer comme lue » (bouton de la carte,
+// sélection ou « Tout marquer comme lu »). La direction perdait celles qu'elle avait ouvertes.
+// Lu et récentes (dev 07/12/2026 : « se dire que ça, c'est un message qui a été lu… si je veux revoir les récents, je peux
+// les voir ») : une notification lue porte une coche ; sous les non lues, « Lues récemment »
+// garde les dernières lues à portée de main (l'onglet « Toutes » mène au reste). Marquer lue, c'est la voir descendre là.
+// Deux places (dev 07/12/2026 : « checker mes lus et non lus directement depuis la barre en haut ») : la même liste se
+// déploie dans le menu et dans l'île du haut de page (`island`), jamais les deux à la fois.
+// Auteur (même jour : « avoir la photo de profil de celui qui notifie ») : quand le serveur donne l'auteur (`actor`), sa photo
+// remplace l'icône ; sans photo, ses initiales.
+// Corbeille (dev 07/12/2026 : « une poubelle où on peut voir ce qu'on a mis dans la corbeille récemment, mais ça se
+// supprime au bout de 4, 5 jours… tu vois la notification qui va dans la poubelle ») : un troisième onglet, « Corbeille ».
+// Une notification retirée y vole sous les yeux (notificationFly.js) et son compteur monte à l'arrivée ; on l'y retrouve
+// 5 jours, avec « Restaurer », qui la remet dans « Non lues ».
+// Mouvement : chaque élément prend son entrée et sa sortie dans notificationMotion.js (la règle y est écrite). La liste
+// n'entre en mouvement que quand on l'ouvre ; d'une page à l'autre (chaque page remonte le menu) elle reste immobile,
+// au même endroit de défilement.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 // eslint-disable-next-line no-unused-vars -- motion utilisé via JSX (faux positif)
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowLeft, AtSign, Bell, Check, CheckCheck, FileText, Mail, MessageSquare, ShieldAlert, Trash2, TrendingDown, User } from "lucide-react";
-import apiClient from "../../../services/apiClient";
-import { CLIENT_NOTIFICATION_TYPES, notificationDate, notificationTarget } from "../../../utils/notificationPresentation.js";
+import { ArrowLeft, Bell, Check, CheckCheck, ChevronUp, RotateCcw, ShieldAlert, Trash2 } from "lucide-react";
+import { notificationDate } from "../../../utils/notificationPresentation.js";
+import { actionOf } from "./notificationActions.js";
 import { panelMemory } from "./panelMemory.js";
+import { wasOpened } from "./openedNotifications.js";
 import { UNDO_MS } from "./useGlobalNotifications.js";
 import { pinIntoView } from "../../../utils/pinIntoView.js";
+import { AWAY, EASE, EASE_CSS, SPRING, cardMotion, dayMotion, footMotion, roomMotion, swapMotion, tabMotion } from "./notificationMotion.js";
+import { FLY_LAND_MS, flyToBin } from "./notificationFly.js";
+import Count from "./NotificationCount.jsx";
+import NotificationAvatar from "./NotificationAvatar.jsx";
 
 const ago = (value) => {
   const { iso } = notificationDate(value);
@@ -32,30 +48,21 @@ const ago = (value) => {
   if (h < 24) return `il y a ${h} h`;
   return `il y a ${Math.round(h / 24)} j`;
 };
-const glyphOf = (n) => (n.type === "owner_rating_regression" ? TrendingDown : n.type === "sheet_invitation" ? Mail
-  : (n.type === "board_mention" || n.type === "finance_note_mention") ? AtSign : n.type === "optilex_contract_alert" ? ShieldAlert : Bell);
-// Le bouton dit où mène la notification (le board est celui du rôle de la personne connectée) : une mention mène
-// au commentaire exact, une météo à son échange (dev 16/11/2026 : « c'est le commentaire qui va intéresser »).
-const actionOf = (n) => {
-  const target = notificationTarget(n, apiClient.getUser()?.role);
-  if (!target) return null;
-  if (n.type === "board_mention" || n.type === "finance_note_mention") return { target, label: "Voir le commentaire", Icon: MessageSquare };
-  if (n.type === "owner_rating_regression") return { target, label: "Voir la météo", Icon: TrendingDown };
-  if (CLIENT_NOTIFICATION_TYPES.includes(n.type)) return { target, label: "Voir le client", Icon: User };
-  if (n.type === "pool_lead") return { target, label: "Voir le pool", Icon: FileText };
-  if (n.type === "absence_declared") return { target, label: "Voir les absences", Icon: FileText };
-  if (n.type === "perf_alert") return { target, label: "Voir les KPI", Icon: TrendingDown };
-  return { target, label: "Ouvrir", Icon: FileText };
-};
-// Titre ou texte coupé (mesuré, pas deviné à la longueur) : « Lire la suite » affiche tout.
-function useClipped(open, deps) {
+// Titre ou texte coupé (mesuré, pas deviné à la longueur) : « Lire la suite » affiche tout. La mesure est gardée d'une
+// page à l'autre : la liste remontée a d'emblée la même hauteur, rien ne bouge sous les yeux.
+const clipMemory = new Map();
+function useClipped(id, open, deps) {
   const titleRef = useRef(null);
   const textRef = useRef(null);
-  const [clipped, setClipped] = useState(false);
+  const [clipped, setClipped] = useState(() => clipMemory.get(id) || false);
   useLayoutEffect(() => {
     if (open) return undefined;
     const t = titleRef.current; const p = textRef.current;
-    const measure = () => setClipped(!!((t && t.scrollWidth > t.clientWidth + 1) || (p && p.scrollHeight > p.clientHeight + 1)));
+    const measure = () => {
+      const v = !!((t && t.scrollWidth > t.clientWidth + 1) || (p && p.scrollHeight > p.clientHeight + 1));
+      clipMemory.set(id, v);
+      setClipped(v);
+    };
     measure();
     // Le menu s'élargit à l'ouverture du panneau : on remesure quand la largeur change.
     if (typeof ResizeObserver === "undefined") return undefined;
@@ -81,7 +88,7 @@ function useHeightGlide(open, reduce, onExpand) {
     if (Math.abs(to - from) < 1) return undefined;
     el.style.overflow = "hidden";
     const anim = el.animate([{ boxSizing: "border-box", height: `${from}px` }, { boxSizing: "border-box", height: `${to}px` }],
-      { duration: 240, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)" });
+      { duration: 280, easing: EASE_CSS });
     const done = () => { el.style.overflow = ""; };
     anim.onfinish = done; anim.oncancel = done;
     return () => anim.cancel();
@@ -95,33 +102,12 @@ export function NotificationsRow({ collapsed, unread, open, onToggle }) {
     <div className={`sb-notif-row${collapsed ? " is-collapsed" : ""}`}>
       <button type="button" className={`sb-notif-btn${unread ? " has-unread" : ""}${open ? " is-open" : ""}`} onClick={onToggle}
         aria-expanded={open} aria-label={label} title={collapsed ? label : undefined}>
-        <span className={`sb-notif-bell${unread ? " is-ringing" : ""}`}><Bell size={16} strokeWidth={2} aria-hidden="true" /></span>
+        <span className="sb-notif-bell"><Bell size={16} strokeWidth={2} aria-hidden="true" /></span>
         {!collapsed && <span className="sb-notif-label">Notifications</span>}
         {unread > 0 && <Count className="sb-notif-count" value={unread > 99 ? "99+" : unread} />}
       </button>
     </div>
   );
-}
-
-const EASE = [0.22, 1, 0.36, 1];          // courbe du style Owner
-const AWAY = [0.5, 0, 0.75, 0.25];        // ce qui s'en va (mouvement de rangement)
-// Un compteur qui change rebondit, pour qu'on voie que le geste a été pris en compte.
-// Pas au premier affichage : seulement quand la valeur change sous les yeux.
-function Count({ value, className }) {
-  const reduce = useReducedMotion();
-  const shownOnce = useRef(false);
-  useEffect(() => { shownOnce.current = true; }, []);
-  return (
-    <motion.span key={value} className={className} initial={shownOnce.current && !reduce ? { scale: 1.35 } : false} animate={{ scale: 1 }}
-      transition={{ type: "spring", stiffness: 520, damping: 18 }}>{value}</motion.span>
-  );
-}
-
-const stamp = (n) => new Date(notificationDate(n.created_at).iso || 0).getTime();
-function unreadShown(items, kept) {
-  const list = items.filter((n) => !n.read || kept[n.id]);
-  const gone = Object.values(kept).filter((k) => !items.some((n) => n.id === k.id));
-  return gone.length ? [...list, ...gone].sort((a, b) => stamp(b) - stamp(a)) : list;
 }
 
 // Repère de jour : « Aujourd'hui », « Hier », puis « Lundi 16 novembre » (heure de Paris).
@@ -139,42 +125,130 @@ function dayLabel(key) {
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
-export function NotificationsPanel({ items, unreadCount, total, view, onView, onMore, loading, failed, onRetry, onOpen, onMarkRead, onReadAll, onDismiss, toast, onClose }) {
+const TABS = [["all", "Toutes"], ["unread", "Non lues"], ["trash", "Corbeille"]];
+const RECENT_SHOWN = 3;
+const TRASH_DAYS = 5;   // ce que le serveur garde (même durée côté back : TRASH_DAYS)
+const SORTS = [["read", "Par lecture"], ["date", "Par date"]];   // ordre de « Toutes »
+const FIRST_CARDS = 8;     // ce qui tient dans la liste sans défiler
+const REST_MS = 520;       // le reste des cartes, une fois l'île ouverte ou la bande glissée
+
+export function NotificationsPanel({ island = false, items, recent = [], trash = [], trashKnown = false, unreadCount, total, view, sort = "date", onSort, onView, onMore, loading, failed, onRetry, onOpen, onMarkRead, onReadAll, onDismiss, onRestore, onOpenTrash, toast, onClose }) {
   const reduce = useReducedMotion();
-  const [expanded, setExpanded] = useState({});
+  const panelRef = useRef(null);
+  // La corbeille est un onglet de la liste, pas une liste du serveur comme les deux autres : `tab` dit ce qu'on regarde.
+  const [bin, setBin] = useState(() => !!panelMemory.bin && trashKnown);
+  useEffect(() => { panelMemory.bin = bin; }, [bin]);
+  useEffect(() => { if (!trashKnown) setBin(false); }, [trashKnown]);
+  const tab = bin ? "trash" : view;
+  const tabs = trashKnown ? TABS : TABS.slice(0, 2);
+  // Cartes encore en vol vers la corbeille : son compteur ne monte qu'à leur arrivée.
+  const [flying, setFlying] = useState(0);
+  const landTimers = useRef([]);
+  useEffect(() => () => landTimers.current.forEach(clearTimeout), []);
+  const [expanded, setExpanded] = useState(() => panelMemory.expanded || {});
+  useEffect(() => { panelMemory.expanded = expanded; }, [expanded]);
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState(() => new Set());
   const [confirm, setConfirm] = useState(false);
-  // Lues par « Lire la suite » pendant cette ouverture : elles restent dans « Non lues », même quand le prochain passage
-  // du serveur (qui ne renvoie que les non lues) ne les contient plus.
-  const [kept, setKept] = useState(() => panelMemory.kept);
-  useEffect(() => { panelMemory.kept = kept; }, [kept]);
   // La notification ouverte en dernier : surlignée dans la liste, retrouvée et montrée dans chaque onglet.
   const [current, setCurrent] = useState(() => panelMemory.current);
+  // Ouverte à l'instant (geste de la personne) ou simplement remontée par le changement de page.
+  const [entering] = useState(() => !panelMemory.shown);
+  useEffect(() => { panelMemory.shown = true; }, []);
+  const listRef = useRef(null);
+  useLayoutEffect(() => {
+    if (!entering && listRef.current) listRef.current.scrollTop = panelMemory.scroll || 0;
+  }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  // Les premières cartes d'abord (dev 07/12/2026 : « ça bugue… ça tourne vraiment au ralenti ») : monter trente cartes
+  // d'un coup fige le navigateur à l'instant où l'île s'ouvre ou la liste glisse. On pose ce qui se voit ; le reste suit
+  // une fois le mouvement fini, ou dès que la personne fait défiler. Une liste simplement remontée par un changement
+  // de page est posée entière (elle retrouve sa place).
+  const [whole, setWhole] = useState(() => !entering);
+  useEffect(() => {
+    if (whole) return undefined;
+    const t = setTimeout(() => setWhole(true), REST_MS);
+    return () => clearTimeout(t);
+  }, [whole, tab]);
+  const keepPlace = (e) => { panelMemory.scroll = e.currentTarget.scrollTop; if (!whole) setWhole(true); };
+  // Sens du changement d'onglet (+1 vers la droite, -1 vers la gauche) : le contenu suit le pouce.
+  const [dir, setDir] = useState(1);
+  const changeView = (k) => {
+    if (k === tab) return;
+    setDir(TABS.findIndex(([t]) => t === k) > TABS.findIndex(([t]) => t === tab) ? 1 : -1);
+    panelMemory.scroll = 0;
+    moved.current.clear();
+    setWhole(false);
+    setSelecting(false);
+    if (k === "trash") { setBin(true); onOpenTrash?.(); return; }
+    setBin(false);
+    if (k !== view) onView(k);
+  };
+  // Changer d'ordre : même liste, rangée autrement ; l'ancienne s'efface, la nouvelle apparaît (pas de glissement).
+  const changeSort = (k) => {
+    if (k === sort) return;
+    setDir(0);
+    panelMemory.scroll = 0;
+    moved.current.clear();
+    onSort(k);
+  };
   // Comment chaque notification qui va quitter la liste s'en va : retirée (« remove ») ou lue (« read »), et son rang
   // dans un départ groupé. Lu par les cartes qui sortent au moment de leur départ (AnimatePresence `custom`).
   const [leaving, setLeaving] = useState({});
   const leavingTimer = useRef(null);
   const markLeaving = (list, kind) => {
-    setLeaving(Object.fromEntries(list.map((n, order) => [n.id, { kind, order }])));
+    // Retirée sous les yeux : elle vole vers la corbeille ; hors de vue (ou animations réduites) : elle part avec la liste.
+    const cardOf = (n) => panelRef.current?.querySelector(`[data-notif="${n.id}"]`);
+    const target = kind === "remove" && !reduce ? panelRef.current?.querySelector("[data-notif-bin]") : null;
+    const flown = target ? flyToBin(list.map(cardOf).filter(Boolean), target, () => setFlying((f) => Math.max(0, f - 1))) : [];
+    if (flown.length) {
+      setFlying((f) => f + flown.length);
+      // Filet : un vol coupé (onglet en arrière-plan) ne laisse pas le compteur en retard.
+      landTimers.current.push(setTimeout(() => setFlying(0), FLY_LAND_MS + 1200));
+    }
+    const how = (n) => (flown.includes(cardOf(n)) ? "bin" : kind);
+    setLeaving(Object.fromEntries(list.map((n, order) => [n.id, { kind: how(n), order }])));
     clearTimeout(leavingTimer.current);   // les départs finis, plus rien n'est en route
     leavingTimer.current = setTimeout(() => setLeaving({}), 1600);
   };
   useEffect(() => () => clearTimeout(leavingTimer.current), []);
-  const shown = view === "unread" ? unreadShown(items, kept) : items;
+  // Ouvrir ou lire en entier ne marque plus lu (dev 07/12/2026) : seule une notification marquée lue quitte « Non lues ».
+  const shown = view === "unread" ? items.filter((n) => !n.read) : items;
+  // Titres de la liste : par jour d'arrivée ; rangée par lecture, les non lues ensemble puis les lues par jour de lecture.
+  const byReading = view === "all" && sort === "read";
+  // Rangée par lecture, une carte marquée lue change de bloc : elle quitte les non lues (sa place se referme) et entre en
+  // tête des lues (sa place s'ouvre). Deux clés distinctes, pour que la liste ne soit jamais réordonnée sous les yeux.
+  const moved = useRef(new Set());
+  const moving = (list) => { if (byReading) list.forEach((n) => moved.current.add(n.id)); };
+  const cardKey = (n) => (byReading ? `${n.read ? "lue" : "nonlue"}:${n.id}` : n.id);
+  const groupOf = (n) => (!byReading ? dayKeyOf(n.created_at) : n.read ? `lu:${dayKeyOf(n.read_at)}` : "nonlu");
+  const groupLabel = (key) => {
+    if (key === "nonlu") return "Non lues";
+    if (!key.startsWith("lu:")) return dayLabel(key);
+    const day = key.slice(3);
+    if (!day) return "Lues";
+    const label = dayLabel(day);
+    return /^(Aujourd’hui|Hier)$/.test(label) ? `Lues ${label.toLowerCase()}` : `Lues le ${label.charAt(0).toLowerCase()}${label.slice(1)}`;
+  };
+  // « Lues récemment », sous les non lues : les dernières lues restent à portée de main.
   const left = Math.max(0, total - items.length);
+  // Seulement une fois toutes les non lues affichées : tant qu'il en reste à charger (« Voir plus »), rien ne s'intercale.
+  const recents = view === "unread" && left === 0 && !failed ? recent.filter((r) => !shown.some((n) => n.id === r.id)).slice(0, RECENT_SHOWN) : [];
   // Changer d'onglet ou quitter la sélection repart de zéro.
   useEffect(() => { setPicked(new Set()); setConfirm(false); }, [view, selecting]);
-  // Un vrai changement d'onglet (pas le retour de la liste sur une nouvelle page) repart sans notification gardée.
-  const viewSeen = useRef(view);
-  useEffect(() => { if (viewSeen.current !== view) { viewSeen.current = view; setKept({}); } }, [view]);
   // « Toutes » : la notification ouverte est chargée (« Voir plus » au besoin), puis amenée sous les yeux.
+  // Une demande qui n'a rien ramené n'est pas refaite (audit du 07/12/2026 : la notification en cours une fois retirée,
+  // la liste se chargeait toute seule en entier, puis redemandait sans fin au plafond du serveur).
+  const askedAt = useRef(-1);
   useEffect(() => {
     if (view !== "all" || !current || loading || items.some((n) => n.id === current) || left <= 0) return;
+    if (askedAt.current === items.length) return;
+    askedAt.current = items.length;
     onMore();
   }, [view, current, loading, items, left, onMore]);
+  // Retirée, la notification en cours ne l'est plus : rien à surligner ni à retrouver.
+  const forget = (gone) => { if (current && gone.includes(current)) { panelMemory.current = null; setCurrent(null); } };
   // Centrée et gardée là le temps que la liste finisse de se remplir (même outil que les messages de la fiche).
-  const shownFor = useRef(null);
+  const shownFor = useRef(entering ? null : `${view}|${current}`);   // remontée : déjà à sa place
   const stopShow = useRef(() => {});
   useEffect(() => () => stopShow.current(), []);
   useEffect(() => {
@@ -187,15 +261,7 @@ export function NotificationsPanel({ items, unreadCount, total, view, onView, on
   const toggle = (id) => setPicked((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   const allPicked = shown.length > 0 && shown.every((n) => picked.has(n.id));
   const ids = [...picked];
-  // Retirée = partie pour de bon (21/11/2026) : une notification gardée sous les yeux par « Lire la suite » ne doit pas
-  // revenir dans « Non lues » après qu'on l'a retirée (bug : la corbeille semblait ne rien faire).
-  const forget = (ids1) => setKept((k) => {
-    if (!ids1.some((id) => k[id])) return k;
-    const next = { ...k };
-    ids1.forEach((id) => { delete next[id]; });
-    return next;
-  });
-  const readPicked = async () => { markLeaving(shown.filter((n) => picked.has(n.id)), "read"); await onMarkRead(ids, { undo: true }); setSelecting(false); };
+  const readPicked = async () => { moving(shown.filter((n) => picked.has(n.id))); markLeaving(shown.filter((n) => picked.has(n.id)), "read"); await onMarkRead(ids, { undo: true }); setSelecting(false); };
   const removePicked = async () => {
     if (!confirm) { setConfirm(true); return; }
     markLeaving(shown.filter((n) => picked.has(n.id)), "remove");
@@ -203,123 +269,150 @@ export function NotificationsPanel({ items, unreadCount, total, view, onView, on
     await onDismiss(ids);
     setSelecting(false);
   };
-  const removeOne = (ids1) => { markLeaving(shown.filter((n) => ids1.includes(n.id)), "remove"); forget(ids1); return onDismiss(ids1); };
-  const readAll = () => { markLeaving(shown.filter((n) => !n.read), "read"); return onReadAll(); };
-  // Ouvrir une notification : elle devient la notification en cours, reste à sa place dans « Non lues » (lue) et
-  // reste surlignée ; la liste ne se ferme pas.
+  const removeOne = (ids1) => { markLeaving([...shown, ...recents].filter((n) => ids1.includes(n.id)), "remove"); forget(ids1); return onDismiss(ids1); };
+  // Marquer lue, d'un geste explicite : la seule façon (avec la sélection et « Tout marquer comme lu ») de quitter « Non lues ».
+  const readOne = (n) => { moving([n]); markLeaving([n], "read"); return onMarkRead([n.id]); };
+  const readAll = () => { moving(shown.filter((n) => !n.read)); markLeaving(shown.filter((n) => !n.read), "read"); return onReadAll(); };
+  const restoreOne = (n) => { markLeaving([n], "restore"); return onRestore?.([n.id]); };
+  const binCount = Math.max(0, trash.length - flying);
+  // Ouvrir une notification : elle devient la notification en cours, surlignée, et reste non lue (dev 07/12/2026 : la
+  // direction perdait celles qu'elle avait ouvertes) ; la liste ne se ferme pas.
   const openOne = (n, target) => {
     if (target) {
       panelMemory.current = n.id;
       setCurrent(n.id);
       shownFor.current = `${view}|${n.id}`;   // déjà sous les yeux : pas de défilé
-      // Écrite tout de suite dans la mémoire : la page change dans le même geste, avant tout effet de cette liste.
-      if (!n.read) { panelMemory.kept = { ...kept, [n.id]: { ...n, read: true } }; setKept(panelMemory.kept); }
     }
     onOpen(n, target);
   };
-  const expand = (n) => {
-    setExpanded((e) => ({ ...e, [n.id]: !e[n.id] }));
-    if (!n.read) {                       // lue en entier : comptée comme lue, mais gardée sous les yeux
-      setKept((k) => ({ ...k, [n.id]: { ...n, read: true } }));
-      onMarkRead([n.id]);
-    }
-  };
+  const expand = (n) => setExpanded((e) => ({ ...e, [n.id]: !e[n.id] }));
+  const card = (n, i, extra = {}) => (
+    <NotificationItem key={extra.recent ? `recent:${n.id}` : cardKey(n)} arrive={!extra.recent && moved.current.has(n.id)} n={n} i={i} reduce={reduce} selecting={selecting && !extra.recent} on={picked.has(n.id)}
+      open={!!expanded[n.id]} current={current === n.id} onToggle={() => toggle(n.id)} onExpand={() => expand(n)} onOpen={openOne}
+      onRead={() => readOne(n)} onDismiss={removeOne} {...extra} />
+  );
   return (
-    <section className={`sb-notif-panel${selecting ? " is-selecting" : ""}`} aria-label="Notifications">
+    <section ref={panelRef} className={`sb-notif-panel${selecting ? " is-selecting" : ""}`} aria-label="Notifications">
       <header className="sb-notif-head">
-        <button type="button" className="sb-notif-back" onClick={onClose} aria-label="Revenir au menu"><ArrowLeft size={16} aria-hidden="true" /></button>
+        {/* Dans le menu on revient au menu ; dans l'île (`island`) on la replie. */}
+        <button type="button" className="sb-notif-back" onClick={onClose} aria-label={island ? "Replier les notifications" : "Revenir au menu"} title={island ? "Replier" : undefined}>
+          {island ? <ChevronUp size={16} aria-hidden="true" /> : <ArrowLeft size={16} aria-hidden="true" />}
+        </button>
         <h2>Notifications</h2>
-        <button type="button" className={`sb-notif-select${selecting ? " is-on" : ""}`} onClick={() => setSelecting((s) => !s)} disabled={!selecting && !shown.length}
+        <button type="button" className={`sb-notif-select${selecting ? " is-on" : ""}`} onClick={() => setSelecting((v) => !v)} disabled={bin || (!selecting && !shown.length)}
           aria-pressed={selecting}>{selecting ? "Terminé" : "Sélectionner"}</button>
         <div className="sb-notif-tabs" role="tablist" aria-label="Filtrer les notifications">
-          {[["all", "Toutes"], ["unread", "Non lues"]].map(([k, l]) => (
-            <button key={k} type="button" role="tab" aria-selected={view === k} className={view === k ? "is-on" : ""} onClick={() => onView(k)}>
-              {l}{k === "unread" && unreadCount > 0 && <Count value={unreadCount} />}
+          {tabs.map(([k, l]) => (
+            <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "is-on" : ""} onClick={() => changeView(k)}>
+              {/* Le pouce glisse d'un onglet à l'autre (un seul, partagé). */}
+              {tab === k && <motion.i layoutId="sb-notif-thumb" className="sb-notif-thumb" transition={reduce ? { duration: 0 } : SPRING.thumb} aria-hidden="true" />}
+              <span className="sb-notif-tab-label">
+                {k === "trash" && <span className="sb-notif-bin" data-notif-bin=""><Trash2 size={13} aria-hidden="true" /></span>}
+                {l}
+                {k === "unread" && unreadCount > 0 && <Count className="sb-notif-tab-count" value={unreadCount} />}
+                {k === "trash" && binCount > 0 && <Count className="sb-notif-tab-count is-quiet" value={binCount} />}
+              </span>
             </button>
           ))}
         </div>
       </header>
-      <div className="sb-notif-list ceo-side-scroll">
-        <AnimatePresence initial={false} custom={leaving}>
-          {shown.flatMap((n, i) => {
-            const key = dayKeyOf(n.created_at);
-            const head = i === 0 || key !== dayKeyOf(shown[i - 1].created_at)
-              ? [<motion.div key={`day:${key}`} className="sb-notif-day" initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }}
-                  exit={{ opacity: 0, transition: { duration: 0.15 } }}>{dayLabel(key)}</motion.div>]
-              : [];
-            return [...head,
-              <NotificationItem key={n.id} n={n} i={i} reduce={reduce} selecting={selecting} on={picked.has(n.id)} open={!!expanded[n.id]}
-                current={current === n.id} onToggle={() => toggle(n.id)} onExpand={() => expand(n)} onOpen={openOne} onDismiss={removeOne} />];
-          })}
-        </AnimatePresence>
-        {!shown.length && loading && <NotificationSkeleton reduce={reduce} />}
-        {!shown.length && !loading && failed && (
-          <div className="sb-notif-empty is-failed" role="alert">
-            <ShieldAlert size={22} aria-hidden="true" />
-            <p>Les notifications n’ont pas pu être chargées.</p>
-            <button type="button" className="sb-notif-retry" onClick={onRetry}>Réessayer</button>
-          </div>
-        )}
-        {!shown.length && !loading && !failed && (
-          <motion.div className="sb-notif-empty" initial={reduce ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, ease: EASE, delay: 0.12 }}>
-            {view === "unread" ? (
-              <motion.span className="sb-notif-done" initial={reduce ? false : { scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
-                transition={{ type: "spring", stiffness: 420, damping: 16, delay: 0.2 }}><CheckCheck size={20} aria-hidden="true" /></motion.span>
-            ) : <Bell size={22} aria-hidden="true" />}
-            <p>{view === "unread" ? "Tout est lu." : "Aucune notification."}</p>
+      <div className="sb-notif-stage">
+        <AnimatePresence mode="popLayout" initial={false} custom={dir}>
+          {bin ? (
+          <motion.div key="trash" ref={listRef} className="sb-notif-list ceo-side-scroll" onScroll={keepPlace}
+            variants={tabMotion(reduce)} custom={dir} initial="hidden" animate="shown" exit="gone">
+            <AnimatePresence initial={false} custom={leaving}>
+              {(whole ? trash : trash.slice(0, FIRST_CARDS)).map((n) => <TrashItem key={n.id} n={n} reduce={reduce} onRestore={() => restoreOne(n)} />)}
+              {!trash.length && (
+                <motion.div key="empty:trash" className="sb-notif-empty-room" variants={roomMotion(reduce)} initial="hidden" animate="shown" exit="gone">
+                  <div className="sb-notif-empty"><Trash2 size={22} aria-hidden="true" /><p>La corbeille est vide.</p></div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </motion.div>
-        )}
-        {left > 0 && shown.length > 0 && (
-          <button type="button" className="sb-notif-load" onClick={onMore} disabled={loading}>
-            {loading ? "Chargement…" : `Voir plus · ${left} autre${left > 1 ? "s" : ""}`}
-          </button>
-        )}
+          ) : (
+          <motion.div key={`${view}:${byReading ? "lecture" : "date"}`} ref={listRef} className="sb-notif-list ceo-side-scroll" onScroll={keepPlace}
+            variants={tabMotion(reduce)} custom={dir} initial="hidden" animate="shown" exit="gone">
+            <AnimatePresence initial={false} custom={leaving}>
+              {(whole ? shown : shown.slice(0, FIRST_CARDS)).flatMap((n, i) => {
+                const key = groupOf(n);
+                const head = i === 0 || key !== groupOf(shown[i - 1])
+                  ? [<motion.div key={`day:${key}`} className="sb-notif-day" variants={dayMotion(reduce)} initial="hidden" animate="shown" exit="gone">{groupLabel(key)}</motion.div>]
+                  : [];
+                return [...head, card(n, i)];
+              })}
+              {!shown.length && !loading && !failed && (
+                <motion.div key={`empty:${view}`} className={`sb-notif-empty-room${recents.length ? " has-recent" : ""}`} variants={roomMotion(reduce)} initial="hidden" animate="shown" exit="gone">
+                  <div className="sb-notif-empty">
+                    {view === "unread" ? (
+                      <motion.span className="sb-notif-done" initial={reduce ? false : { scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
+                        transition={{ ...SPRING.check, delay: 0.16 }}><CheckCheck size={20} aria-hidden="true" /></motion.span>
+                    ) : <Bell size={22} aria-hidden="true" />}
+                    <p>{view === "unread" ? "Tout est lu." : "Aucune notification."}</p>
+                  </div>
+                </motion.div>
+              )}
+              {recents.length > 0 && (
+                <motion.div key="recent-head" className="sb-notif-day is-recent" variants={dayMotion(reduce)} initial="hidden" animate="shown" exit="gone">Lues récemment</motion.div>
+              )}
+              {recents.map((n, i) => card(n, i, { recent: true }))}
+            </AnimatePresence>
+            {!shown.length && loading && <NotificationSkeleton reduce={reduce} />}
+            {!shown.length && !loading && failed && (
+              <div className="sb-notif-empty is-failed" role="alert">
+                <ShieldAlert size={22} aria-hidden="true" />
+                <p>Les notifications n’ont pas pu être chargées.</p>
+                <button type="button" className="sb-notif-retry" onClick={onRetry}>Réessayer</button>
+              </div>
+            )}
+            {whole && left > 0 && shown.length > 0 && (
+              <button type="button" className="sb-notif-load" onClick={onMore} disabled={loading}>
+                {loading ? "Chargement…" : `Voir plus · ${left} autre${left > 1 ? "s" : ""}`}
+              </button>
+            )}
+          </motion.div>
+          )}
+        </AnimatePresence>
       </div>
       <UndoToast toast={toast} reduce={reduce} />
       <footer className="sb-notif-foot">
-        {selecting ? (
-          <div className="sb-notif-bulk">
-            <button type="button" className="sb-notif-all" onClick={() => setPicked(allPicked ? new Set() : new Set(shown.map((n) => n.id)))}>
-              <span className={`sb-notif-check${allPicked ? " is-on" : ""}`} aria-hidden="true">{allPicked && <Check size={13} strokeWidth={3} />}</span>
-              {picked.size ? `${picked.size} sélectionnée${picked.size > 1 ? "s" : ""}` : "Tout sélectionner"}
-            </button>
-            <span className="sb-notif-bulk-acts">
-              <button type="button" onClick={readPicked} disabled={!picked.size} title="Marquer comme lues"><CheckCheck size={15} aria-hidden="true" />Lu</button>
-              <button type="button" className={`sb-notif-remove${confirm ? " is-confirm" : ""}`} onClick={removePicked} disabled={!picked.size}>
-                <Trash2 size={14} aria-hidden="true" />{confirm ? `Retirer ${picked.size} ?` : "Retirer"}
+        <AnimatePresence mode="popLayout" initial={false}>
+          {bin ? (
+            <motion.p key="trash" className="sb-notif-foot-note" variants={footMotion(reduce)} initial="hidden" animate="shown" exit="gone">
+              Vidée au bout de {TRASH_DAYS} jours
+            </motion.p>
+          ) : selecting ? (
+            <motion.div key="bulk" className="sb-notif-bulk" variants={footMotion(reduce)} initial="hidden" animate="shown" exit="gone">
+              <button type="button" className="sb-notif-all" onClick={() => setPicked(allPicked ? new Set() : new Set(shown.map((n) => n.id)))}>
+                <span className={`sb-notif-check${allPicked ? " is-on" : ""}`} aria-hidden="true">{allPicked && <Check size={13} strokeWidth={3} />}</span>
+                {picked.size ? `${picked.size} sélectionnée${picked.size > 1 ? "s" : ""}` : "Tout sélectionner"}
               </button>
-            </span>
-          </div>
-        ) : (
-          <button type="button" onClick={readAll} disabled={!unreadCount}><CheckCheck size={15} aria-hidden="true" />Tout marquer comme lu</button>
-        )}
+              <span className="sb-notif-bulk-acts">
+                <button type="button" onClick={readPicked} disabled={!picked.size}><CheckCheck size={15} aria-hidden="true" />Marquer comme lues</button>
+                <button type="button" className={`sb-notif-remove${confirm ? " is-confirm" : ""}`} onClick={removePicked} disabled={!picked.size}>
+                  <Trash2 size={14} aria-hidden="true" />{confirm ? `Retirer ${picked.size} ?` : "Retirer"}
+                </button>
+              </span>
+            </motion.div>
+          ) : (
+            <motion.div key="all" className="sb-notif-foot-row" variants={footMotion(reduce)} initial="hidden" animate="shown" exit="gone">
+              <button type="button" onClick={readAll} disabled={!unreadCount}><CheckCheck size={15} aria-hidden="true" />Tout marquer comme lu</button>
+              {view === "all" && onSort && (
+                <span className="sb-notif-sort" role="radiogroup" aria-label="Ordre de la liste">
+                  {SORTS.map(([k, l]) => (
+                    <button key={k} type="button" role="radio" aria-checked={sort === k} className={sort === k ? "is-on" : ""} onClick={() => changeSort(k)}>
+                      {sort === k && <motion.i layoutId={`sb-notif-sort-${island ? "ile" : "menu"}`} className="sb-notif-sort-thumb" transition={reduce ? { duration: 0 } : SPRING.thumb} aria-hidden="true" />}
+                      <span>{l}</span>
+                    </button>
+                  ))}
+                </span>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </footer>
     </section>
   );
-}
-
-// Arrivée en cascade ; départ selon `leaving` (passé par AnimatePresence au moment où la carte quitte la liste) :
-// retirée = teinte rouge, glissement à droite, puis la place se referme ; lue ou partie autrement = fondu, puis la place
-// se referme. Dans un départ groupé, chaque carte attend son tour.
-const COLLAPSE = { height: 0, paddingTop: 0, paddingBottom: 0, borderBottomWidth: 0, overflow: "hidden" };
-function itemMotion(id, reduce) {
-  return {
-    hidden: { opacity: 0, y: 10 },
-    shown: (i) => ({ opacity: 1, y: 0, transition: { delay: typeof i === "number" ? Math.min(i, 8) * 0.038 : 0, duration: 0.32, ease: EASE } }),
-    gone: (leaving) => {
-      const how = leaving && typeof leaving === "object" ? leaving[id] : null;
-      const delay = how ? Math.min(how.order, 10) * 0.045 : 0;
-      if (reduce) return { opacity: 0, transition: { duration: 0.15, delay } };
-      if (how?.kind === "remove") {
-        return { ...COLLAPSE, opacity: 0, x: 56, backgroundColor: "var(--sb-red-bg)",
-          transition: { default: { duration: 0.26, ease: EASE, delay: delay + 0.2 }, backgroundColor: { duration: 0.12, delay },
-            x: { duration: 0.28, ease: AWAY, delay: delay + 0.04 }, opacity: { duration: 0.22, delay: delay + 0.1 } } };
-      }
-      return { ...COLLAPSE, opacity: 0,
-        transition: { default: { duration: how ? 0.28 : 0.2, ease: EASE, delay: delay + (how ? 0.1 : 0) }, opacity: { duration: 0.18, delay } } };
-    },
-  };
 }
 
 // Premier chargement : trois cartes d'attente plutôt qu'une liste vide (rien ne laisse croire qu'il n'y a rien).
@@ -361,48 +454,88 @@ function UndoToast({ toast, reduce }) {
   );
 }
 
-function NotificationItem({ n, i, reduce, selecting, on, open, current, onToggle, onExpand, onOpen, onDismiss }) {
-  const Glyph = glyphOf(n);
+// Une notification dans la corbeille : ce qu'elle disait, quand on l'a retirée, et « Restaurer ».
+function TrashItem({ n, reduce, onRestore }) {
+  const message = n.message && n.message !== n.title ? n.message : "";
+  return (
+    <motion.article data-notif={n.id} className="sb-notif-item is-read is-binned" variants={cardMotion(n.id, reduce)} initial={false} animate="shown" exit="gone">
+      <span className="sb-notif-lead"><span className="sb-notif-who"><NotificationAvatar n={n} /></span></span>
+      <div className="sb-notif-body">
+        <div className="sb-notif-top">
+          <strong title={n.title || n.message}>{n.title || n.message}</strong>
+          <time dateTime={notificationDate(n.dismissed_at).iso} title={notificationDate(n.dismissed_at).label}>Retirée {ago(n.dismissed_at)}</time>
+        </div>
+        {message && <p>{message}</p>}
+        <div className="sb-notif-acts">
+          <button type="button" className="sb-notif-action" onClick={onRestore}><RotateCcw size={13} aria-hidden="true" />Restaurer</button>
+        </div>
+      </div>
+    </motion.article>
+  );
+}
+
+function NotificationItem({ n, arrive, reduce, selecting, on, open, current, recent, onToggle, onExpand, onOpen, onRead, onDismiss }) {
   const action = actionOf(n);
   const message = n.message && n.message !== n.title ? n.message : "";
-  const { titleRef, textRef, clipped } = useClipped(open, [n.title, n.message]);
+  const { titleRef, textRef, clipped } = useClipped(n.id, open, [n.title, n.message]);
   const canExpand = open || clipped;
   const { cardRef, expand } = useHeightGlide(open, reduce, onExpand);
+  const opened = !n.read && wasOpened(n.id);
+  const swap = swapMotion(reduce);
+  // Une carte n'anime son arrivée que si elle arrive sous les yeux : poussée en direct, ou tout juste lue (elle descend
+  // dans « Lues récemment »). Une liste qui se charge ou s'allonge est posée d'un bloc : une seule entrée par conteneur.
+  const arrives = n.fresh || recent || arrive;
   return (
-    <motion.article ref={cardRef} id={`notif-${n.id}`} className={`sb-notif-item${n.read ? "" : " is-unread"}${on ? " is-picked" : ""}${open ? " is-open" : ""}${current ? " is-current" : ""}${n.fresh ? " is-fresh" : ""}`}
-      variants={itemMotion(n.id, reduce)} custom={i} initial={reduce ? false : "hidden"} animate="shown" exit="gone"
+    <motion.article ref={cardRef} id={recent ? undefined : `notif-${n.id}`} data-notif={n.id}
+      className={`sb-notif-item${n.read ? " is-read" : " is-unread"}${on ? " is-picked" : ""}${open ? " is-open" : ""}${current ? " is-current" : ""}${n.fresh ? " is-fresh" : ""}`}
+      variants={cardMotion(n.id, reduce)} initial={arrives ? "hidden" : false} animate="shown" exit="gone"
       onClick={selecting ? onToggle : undefined}>
-      {selecting ? (
-        <span className={`sb-notif-check${on ? " is-on" : ""}`} role="checkbox" aria-checked={on} aria-label={`Sélectionner : ${n.title || n.message}`}
-          tabIndex={0} onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); onToggle(); } }}>
-          {on && <Check size={13} strokeWidth={3} aria-hidden="true" />}
-        </span>
-      ) : (
-        <span className="sb-notif-ic"><Glyph size={16} strokeWidth={1.9} aria-hidden="true" /></span>
-      )}
+      <span className="sb-notif-lead">
+        <AnimatePresence mode="popLayout" initial={false}>
+          {selecting ? (
+            <motion.span key="check" className={`sb-notif-check${on ? " is-on" : ""}`} role="checkbox" aria-checked={on} aria-label={`Sélectionner : ${n.title || n.message}`}
+              variants={swap} initial="hidden" animate="shown" exit="gone"
+              tabIndex={0} onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); onToggle(); } }}>
+              {on && <Check size={13} strokeWidth={3} aria-hidden="true" />}
+            </motion.span>
+          ) : (
+            <motion.span key="who" className="sb-notif-who" variants={swap} initial="hidden" animate="shown" exit="gone"><NotificationAvatar n={n} /></motion.span>
+          )}
+        </AnimatePresence>
+      </span>
       <div className="sb-notif-body">
         <div className="sb-notif-top">
           <strong ref={titleRef} title={open ? undefined : n.title || n.message} onClick={!selecting && canExpand ? expand : undefined}>{n.title || n.message}</strong>
           <time dateTime={notificationDate(n.created_at).iso} title={notificationDate(n.created_at).label}>{ago(n.created_at)}</time>
+          {opened && <span className="sb-notif-opened">Ouverte</span>}
         </div>
         {message && <p ref={textRef} className={`${open ? "is-open" : ""}${!selecting && canExpand ? " is-expandable" : ""}`} onClick={!selecting && canExpand ? expand : undefined}>{message}</p>}
-        {!selecting && (canExpand || action) && (
+        {!selecting && canExpand && <button type="button" className="sb-notif-more" aria-expanded={open} onClick={expand}>{open ? "Réduire" : "Lire la suite"}</button>}
+        {!selecting && (action || !n.read) && (
           <div className="sb-notif-acts">
             {action && (
               <button type="button" className="sb-notif-action" onClick={() => onOpen(n, action.target)}>
                 <action.Icon size={13} aria-hidden="true" />{action.label}
               </button>
             )}
-            {canExpand && <button type="button" className="sb-notif-more" aria-expanded={open} onClick={expand}>{open ? "Réduire" : "Lire la suite"}</button>}
+            {!n.read && <button type="button" className="sb-notif-read" onClick={onRead}><Check size={13} aria-hidden="true" />Marquer comme lue</button>}
           </div>
         )}
       </div>
-      <AnimatePresence initial={false}>
-        {!selecting && !n.read && (
-          <motion.button key="dot" type="button" className="sb-notif-dot" onClick={() => onOpen(n, null)} aria-label="Marquer comme lue" title="Marquer comme lue"
-            exit={reduce ? { opacity: 0 } : { scale: 0, opacity: 0, transition: { duration: 0.22, ease: AWAY } }} />
-        )}
-      </AnimatePresence>
+      {/* L'état se lit en haut à droite : rien tant qu'elle est à lire, « Ouverte » une fois ouverte, une coche une fois
+          lue. Les gestes sont en bas (dev 07/12/2026 : « le petit point vert ne veut rien dire » : il doublait le bouton,
+          et « Lue » se lisait comme un état alors que c'était un geste). */}
+      {!selecting && (
+        <span className="sb-notif-state">
+          <AnimatePresence initial={false}>
+            {n.read && (
+              <motion.span key="read" className="sb-notif-readmark" title="Lue" variants={swap} initial="hidden" animate="shown" exit="gone">
+                <Check size={12} strokeWidth={2.4} aria-hidden="true" /><span className="sb-sr">Lue</span>
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </span>
+      )}
       {!selecting && (
         <button type="button" className="sb-notif-del" onClick={() => onDismiss([n.id])} aria-label="Retirer de ma liste" title="Retirer de ma liste">
           <Trash2 size={13} aria-hidden="true" />

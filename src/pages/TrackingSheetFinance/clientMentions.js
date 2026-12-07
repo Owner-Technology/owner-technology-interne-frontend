@@ -27,8 +27,8 @@ export function isClientMention(notification, { clientId = null, numero = null }
   return numero_ !== '' && numero_ === numeroKey(numero);
 }
 
-// Identifiants des mentions NON LUES de ce client. `readLocally` : celles qu'on vient de marquer lues dans cette
-// fiche, qu'une réponse partie avant la lecture ne doit pas rallumer.
+// Identifiants des mentions NON LUES de ce client. `readLocally` : celles déjà vues dans les Échanges de cette fiche,
+// que le passage suivant ne doit pas rallumer sur l'onglet (elles restent non lues dans la cloche).
 export function unreadClientMentions(notifications, who, readLocally = new Set()) {
   return (Array.isArray(notifications) ? notifications : [])
     .filter((n) => n && n.id != null && !n.read && !readLocally.has(n.id) && isClientMention(n, who))

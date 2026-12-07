@@ -1,0 +1,130 @@
+/* Île des notifications (07/12/2026) : verre liquide posé au-dessus de la page, centré sur la zone de contenu (à droite
+   du menu). Le verre, couche par couche, de la plus profonde à la plus proche :
+   .nisl-lens  le fond vu à travers : dévié sur le bord bombé (Chrome, Edge) ou légèrement flouté (Safari, Firefox) ;
+   .nisl-core  Safari et Firefox seulement : le cœur dépoli, fondu vers un bord resté clair ;
+   .nisl-tint  la teinte du verre, qui garde le texte lisible ;
+   .nisl-spec  l'épaisseur : liseré de lumière en haut à gauche et en bas à droite, lueur interne ;
+   .nisl-glow  le reflet qui suit le pointeur.
+   Le rouge reste réservé au compteur. */
+.nisl-dock { position: fixed; top: 10px; left: var(--nisl-left, 0px); right: 0; z-index: 1000; display: flex; justify-content: center;
+  pointer-events: none; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; }
+.nisl-defs { position: absolute; width: 0; height: 0; pointer-events: none; }
+.nisl-rise, .nisl-bump { display: flex; justify-content: center; transform-origin: 50% 0; }
+.nisl-bump { transform-origin: 50% 50%; }
+.nisl {
+  --nisl-ink: #1c1b19; --nisl-muted: #55514b; --nisl-red: #c5221f; --nisl-btn: rgba(255,255,255,.38); --nisl-btn-hover: rgba(255,255,255,.72);
+  position: relative; pointer-events: auto; overflow: hidden; color: var(--nisl-ink); isolation: isolate;
+  box-shadow: 0 1px 2px rgba(40,32,24,.10), 0 16px 36px -12px rgba(40,32,24,.30);
+}
+.nisl-lens, .nisl-core, .nisl-tint, .nisl-spec, .nisl-glow { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+/* Le contenu : centré sur l'île, à sa taille à lui. L'île s'ouvre autour (elle le découvre du centre vers les bords). */
+.nisl-fit { position: absolute; top: 0; left: 50%; width: 0; display: flex; justify-content: center; align-items: flex-start; }
+.nisl-fit > * { flex: none; }
+/* Là où le fond peut être dévié (Chrome, Edge) : la déviation au repos, le dépoli pendant que la forme s'étire, fondus
+   l'un dans l'autre. */
+.nisl-lens, .nisl-core { transition: opacity .2s ease; }
+.nisl.has-lens .nisl-core { opacity: 0; }
+.nisl.has-lens.is-moving .nisl-core { opacity: 1; }
+.nisl.has-lens.is-moving .nisl-lens { opacity: 0; transition-duration: .1s; }
+.nisl-lens { z-index: -5; -webkit-backdrop-filter: blur(.6px) saturate(210%) brightness(1.08); backdrop-filter: blur(.6px) saturate(210%) brightness(1.08); }
+.nisl-core { z-index: -4; -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px);
+  -webkit-mask-image: linear-gradient(90deg, transparent 6px, #000 26px, #000 calc(100% - 26px), transparent calc(100% - 6px)), linear-gradient(180deg, transparent 4px, #000 16px, #000 calc(100% - 16px), transparent calc(100% - 4px));
+  mask-image: linear-gradient(90deg, transparent 6px, #000 26px, #000 calc(100% - 26px), transparent calc(100% - 6px)), linear-gradient(180deg, transparent 4px, #000 16px, #000 calc(100% - 16px), transparent calc(100% - 4px));
+  -webkit-mask-composite: source-in; mask-composite: intersect; }
+/* La teinte : presque rien sur le bord (le verre y est clair), un voile au centre, sous le texte. */
+.nisl-tint { z-index: -3; background:
+  radial-gradient(120% 150% at 50% 50%, rgba(255,255,255,.44) 0%, rgba(255,255,255,.34) 55%, rgba(255,255,255,.10) 100%); }
+/* L'épaisseur du verre : un trait de lumière net tout autour, plus vif en haut à gauche et en bas à droite, une lueur
+   interne sur le bord, une ombre portée par le bord opposé à la lumière. */
+.nisl-spec { z-index: -2;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.34), inset 0 1.5px 1px rgba(255,255,255,.95), inset 0 -1.5px 1px rgba(255,255,255,.55),
+    inset 0 0 9px 1px rgba(255,255,255,.42), inset 0 -9px 12px -9px rgba(40,32,24,.20), inset 0 9px 12px -10px rgba(255,255,255,.55); }
+.nisl-spec::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px;
+  background: linear-gradient(125deg, rgba(255,255,255,1) 0%, rgba(255,255,255,.35) 18%, rgba(255,255,255,0) 42%, rgba(255,255,255,0) 58%, rgba(255,255,255,.30) 82%, rgba(255,255,255,.95) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+/* Deux éclats sur les extrémités arrondies, là où un verre accroche la lumière. */
+.nisl-spec::after { content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background: radial-gradient(26px 18px at 20px 9px, rgba(255,255,255,.75), rgba(255,255,255,0) 70%),
+    radial-gradient(26px 18px at calc(100% - 20px) calc(100% - 8px), rgba(255,255,255,.50), rgba(255,255,255,0) 70%); }
+.nisl-glow { z-index: -1; opacity: 0; transition: opacity .25s ease;
+  background: radial-gradient(150px circle at var(--nisl-mx, 50%) var(--nisl-my, 0px), rgba(255,255,255,.42), rgba(255,255,255,0) 70%); }
+@media (hover: hover) and (pointer: fine) { .nisl:hover .nisl-glow { opacity: 1; } }
+.nisl.is-dark {
+  --nisl-ink: #f2f1ef; --nisl-muted: #b8b3ab; --nisl-red: #f87171; --nisl-btn: rgba(255,255,255,.09); --nisl-btn-hover: rgba(255,255,255,.18);
+  box-shadow: 0 1px 2px rgba(0,0,0,.35), 0 16px 38px -10px rgba(0,0,0,.6);
+}
+.nisl.is-dark .nisl-tint { background: radial-gradient(120% 150% at 50% 50%, rgba(30,30,30,.60) 0%, rgba(30,30,30,.50) 55%, rgba(30,30,30,.20) 100%); }
+.nisl.is-dark .nisl-spec { box-shadow: inset 0 0 0 1px rgba(255,255,255,.10), inset 0 1.5px 1px rgba(255,255,255,.34), inset 0 -1.5px 1px rgba(255,255,255,.12), inset 0 0 9px 1px rgba(255,255,255,.08); }
+.nisl.is-dark .nisl-spec::before { background: linear-gradient(125deg, rgba(255,255,255,.70) 0%, rgba(255,255,255,.14) 18%, rgba(255,255,255,0) 42%, rgba(255,255,255,0) 58%, rgba(255,255,255,.10) 82%, rgba(255,255,255,.45) 100%); }
+.nisl.is-dark .nisl-spec::after { background: radial-gradient(26px 18px at 20px 9px, rgba(255,255,255,.22), rgba(255,255,255,0) 70%),
+    radial-gradient(26px 18px at calc(100% - 20px) calc(100% - 8px), rgba(255,255,255,.12), rgba(255,255,255,0) 70%); }
+.nisl.is-dark .nisl-glow { background: radial-gradient(150px circle at var(--nisl-mx, 50%) var(--nisl-my, 0px), rgba(255,255,255,.14), rgba(255,255,255,0) 70%); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .nisl-tint { background: rgba(252,251,249,.96); } .nisl.is-dark .nisl-tint { background: rgba(30,30,30,.96); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .nisl .nisl-lens, .nisl .nisl-core { display: none; }
+  .nisl-tint { background: #fcfbf9; } .nisl.is-dark .nisl-tint { background: #1f1f1f; }
+}
+
+/* Au repos : une pastille, la cloche et le compteur (la cloche seule, plus discrète, quand tout est lu). */
+.nisl-pill { display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 13px; border: 0; background: transparent; color: var(--nisl-ink);
+  font: inherit; font-size: 12.5px; cursor: pointer; border-radius: 999px; }
+.nisl-count { min-width: 18px; height: 18px; padding: 0 6px; border-radius: 999px; background: var(--nisl-red); color: #fff; font-size: 11px; font-weight: 600;
+  display: inline-flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; }
+
+.nisl-pill.is-quiet { padding: 0 11px; color: var(--nisl-muted); }
+@media (hover: hover) and (pointer: fine) { .nisl-pill.is-quiet:hover { color: var(--nisl-ink); } }
+
+/* Une arrivée : la notification devant soi, quelques secondes. */
+.nisl-lead { display: flex; align-items: center; gap: 12px; width: min(560px, calc(100vw - var(--nisl-left, 0px) - 32px)); padding: 12px 12px 12px 14px; }
+.nisl-icon { flex: none; width: 32px; height: 32px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--nisl-btn); color: var(--nisl-ink); box-shadow: inset 0 1px 0 rgba(255,255,255,.6); }
+/* L'auteur : sa photo dans le rond, l'icône du type en pastille. */
+.nisl-icon.ntf-person { --ntf-chip: #fff; --ntf-chip-ink: #1c1b19; --ntf-ring: rgba(255,255,255,.9); }
+.nisl.is-dark .nisl-icon.ntf-person { --ntf-chip: #2a2a2a; --ntf-chip-ink: #f2f1ef; --ntf-ring: rgba(30,30,30,.9); }
+.nisl-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.nisl-text strong { font-size: 13px; font-weight: 600; letter-spacing: -.005em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nisl-text span { font-size: 12.5px; color: var(--nisl-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nisl-text time { font-size: 11.5px; color: var(--nisl-muted); opacity: .85; }
+.nisl-text:hover strong { text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px; }
+.nisl-actions { flex: none; display: flex; align-items: center; gap: 4px; }
+.nisl-btn { height: 30px; min-width: 30px; padding: 0 8px; border: 0; border-radius: 999px; background: var(--nisl-btn); color: var(--nisl-ink);
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; font: inherit; font-size: 12px; font-weight: 500; cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.55); transition: background .18s ease, transform .18s ease; }
+.nisl-btn:hover { background: var(--nisl-btn-hover); }
+.nisl-btn:active { transform: scale(.94); }
+.nisl-more span { font-variant-numeric: tabular-nums; }
+.nisl-pill:focus-visible, .nisl-btn:focus-visible, .nisl-text:focus-visible { outline: 2px solid var(--nisl-ink); outline-offset: 2px; }
+
+@media (max-width: 760px) { .nisl-dock { --nisl-left: 0px; left: 0; top: 8px; } .nisl-text span, .nisl-done span { display: none; } }
+@media (prefers-reduced-motion: reduce) { .nisl-btn, .nisl-glow, .nisl-lens, .nisl-core, .nisl-tint::after { transition: none; } .nisl-btn:active { transform: none; } }
+/* « Marquer comme lue » : le geste principal de l'île, en plein. */
+.nisl-btn.nisl-done { padding: 0 11px 0 9px; background: var(--nisl-ink); color: #fff; box-shadow: none; }
+.nisl.is-dark .nisl-btn.nisl-done { color: #1c1b19; }
+.nisl-btn.nisl-done:hover { background: var(--nisl-ink); opacity: .88; }
+
+/* Déployée : la liste, la même que celle du menu (SidebarNotifications, styles de Sidebar.css). L'île lui donne ses
+   couleurs : des fonds translucides, pour que le verre reste un verre, et une teinte plus dense, pour lire. */
+.nisl { --sb-bg: #fcfbf9; --sb-text: #1c1b19; --sb-muted: #6f6a63; --sb-secondary: #55514b; --sb-accent: #2b2927; --sb-border: rgba(28,27,25,.10);
+  --sb-subtle: rgba(28,27,25,.06); --sb-hover: rgba(255,255,255,.55); --sb-red: #c5221f; --sb-red-bg: #fde6e6;
+  --sb-tile: 0 1px 2px rgba(50,40,30,.07), 0 6px 14px -10px rgba(50,40,30,.22); }
+.nisl.is-dark { --sb-bg: #1f1f1f; --sb-text: #f2f1ef; --sb-muted: #a09b93; --sb-secondary: #cfcac2; --sb-accent: #ededed; --sb-border: rgba(255,255,255,.10);
+  --sb-subtle: rgba(255,255,255,.08); --sb-hover: rgba(255,255,255,.06); --sb-red: #f87171; --sb-red-bg: rgba(248,113,113,.14); }
+.nisl-panel { display: flex; flex-direction: column; width: min(440px, calc(100vw - var(--nisl-left, 0px) - 32px)); height: min(580px, calc(100vh - 32px));
+  color: var(--sb-text); text-align: left; }
+.nisl-panel .sb-notif-panel { border-top: 0; }
+.nisl-panel .sb-notif-head { padding: 14px 14px 10px; }
+.nisl-panel .sb-notif-list { padding: 0 10px 8px; scrollbar-width: none; }
+.nisl-panel .sb-notif-list::-webkit-scrollbar { width: 0; height: 0; display: none; }
+/* Pas de repère de jour collé en haut : sur du verre, il lui faudrait un fond plein. */
+.nisl-panel .sb-notif-day { position: static; background: transparent; }
+.nisl-tint::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: rgba(250,249,247,.80); opacity: 0; transition: opacity .3s ease; }
+.nisl.is-dark .nisl-tint::after { background: rgba(26,26,26,.80); }
+.nisl.is-panel .nisl-tint::after { opacity: 1; }
+.nisl.is-panel .nisl-core { -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+.nisl.is-panel .nisl-spec::after { opacity: .5; }
+.nisl.is-panel { box-shadow: 0 1px 2px rgba(40,32,24,.10), 0 28px 60px -18px rgba(40,32,24,.38); }
+.nisl.is-panel.is-dark { box-shadow: 0 1px 2px rgba(0,0,0,.35), 0 28px 64px -14px rgba(0,0,0,.7); }
+@media (hover: hover) and (pointer: fine) { .nisl.is-panel:hover .nisl-glow { opacity: .5; } }
+@media (max-width: 760px) { .nisl-panel { width: calc(100vw - 16px); height: min(580px, calc(100vh - 24px)); } }
