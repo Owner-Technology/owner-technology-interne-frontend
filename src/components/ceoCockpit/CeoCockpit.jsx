@@ -8,7 +8,6 @@ import { AnimatePresence, motion as Motion } from 'framer-motion';
 import {
   ArrowUpRight, CalendarCheck, ChevronLeft, ChevronRight, Briefcase, Gift, Globe, Handshake, Megaphone, Phone, PhoneOutgoing,
   Presentation, Trophy, Users, UtensilsCrossed, HardHat, Ambulance, Baby, Pill, Truck, HandHeart, Laptop, Building2, KeyRound, Store,
-  Shapes,
   TrendingUp, TrendingDown, ChevronRight as Chevron, X,
 } from 'lucide-react';
 import apiClient from '../../services/apiClient';
@@ -17,9 +16,10 @@ import { Num, Page, Segmented } from '../../pages/TrackingSheetFinance/component
 import { count, eur, plural } from '../../pages/TrackingSheetFinance/statistics/model.js';
 import { acquisitionColor, acquisitionFamily } from '../../utils/acquisitionColors.js';
 import { parisToday } from '../../utils/parisDates.js';
-import { Box, Mini } from './parts.jsx';
-import { cpl, dayName, dayTitle, daysIn, eur2, euros, monthName, monthRange, perDay, shiftDay, shiftMonth } from './figures.js';
+import { Box, Mini, RdvBlock } from './parts.jsx';
+import { cpl, dayName, dayTitle, daysIn, eur2, euros, monthName, monthRange, pct1, perDay, shiftDay, shiftMonth } from './figures.js';
 import BudgetsCard from './BudgetsCard.jsx';
+import WebinarTab, { CohortPick } from './WebinarTab.jsx';
 import CreativeThumb from '../../pages/MetaAds/CreativeThumb.jsx';
 import { cockpitTheme } from '../../pages/MetaAds/theme.js';
 import AdSwitch from './AdSwitch.jsx';
@@ -31,7 +31,6 @@ import './cockpit.css';
 const MetaAds = lazy(() => import('../../pages/MetaAds/index.jsx'));
 
 const monthLabel = (m) => `${monthName(m)} ${m.slice(0, 4)}`;
-const pct1 = (n) => (n == null ? '–' : `${String(n).replace('.', ',')} %`);
 const whole = (n) => count(Math.round(n || 0));
 const decimal = (n) => String(n).replace('.', ',');
 
@@ -295,33 +294,66 @@ const SECTOR_ICON = {
 
 const SECTOR_SHORT = { commerce_artisanat: 'Commerce', service_personne: 'Aide à domicile', esn: 'ESN', marchand_biens: 'Marchands' };
 
-// Les secteurs des leads du mois : les trois qui arrivent le plus, et celui qui vend le mieux (pas toujours le même).
-function AdsSectors({ s }) {
-  if (!s || !s.top.length) return null;
-  const BestIcon = SECTOR_ICON[s.best?.key] || Shapes;
+// Couleur d'étiquette par secteur (fond pastel, encre foncée), comme les canaux de la carte Ventes. Les secteurs n'en
+// prennent aucune des canaux : rien ne se confond d'une carte à l'autre. Sans secteur = gris, hachuré dans la barre.
+const SECTOR_COLOR = {
+  btp: ['#f6d29a', '#7a4a10'], restauration: ['#f7b9a8', '#8a3524'], esn: ['#b8d2f4', '#1f4c85'], immobilier: ['#d9c7ee', '#55358a'],
+  transport: ['#a9e0d6', '#1f6257'], ambulance: ['#f4c2d4', '#86304f'], micro_creche: ['#fde59a', '#6f5a0a'], pharmacie: ['#c4e6b0', '#365f1f'],
+  service_personne: ['#f1cfe0', '#7b3459'], marchand_biens: ['#d6dbe2', '#3c4a5c'], commerce_artisanat: ['#ecd7bd', '#6b4a24'],
+};
+const SECTOR_OTHER = ['#e4e0f0', '#4c4470'];
+const SECTOR_NONE = ['#ebe7e1', '#6b655c'];
+
+function SectorTicket({ k, label, tone }) {
+  const Icon = SECTOR_ICON[k] || (k === 'broad' ? Globe : Briefcase);
   return (
-    <div className="cp-sectors">
-      <div className="cp-sector-top">
-        {s.top.map((x) => {
-          const Icon = SECTOR_ICON[x.key] || Shapes;
-          return (
-            <span key={x.key} className="cp-sector" title={`${x.leads} leads, ${pct1(x.share_pct)} des leads du mois`}>
-              <span className="cp-sector-icon"><Icon size={15} strokeWidth={1.9} /></span>
-              <span className="cp-sector-name">{SECTOR_SHORT[x.key] || x.label}</span>
-              <b className="fst-num">{x.leads}</b>
-            </span>
-          );
-        })}
-      </div>
-      {s.best && (
-        <div className="cp-sector-best" title={`${s.best.sales} ventes sur ${s.best.leads} leads reçus sur la période de rentabilité ; broad sans secteur : ${pct1(s.broad?.closing_pct)}`}>
-          <span className="cp-sector-icon is-best"><BestIcon size={15} strokeWidth={1.9} /></span>
-          <span className="cp-sector-best-text">Le plus performant <b>{SECTOR_SHORT[s.best.key] || s.best.label}</b></span>
-          <span className="cp-sector-best-n fst-num"><b>{pct1(s.best.closing_pct)}</b> · {plural(s.best.sales, 'vente')}</span>
-        </div>
-      )}
-    </div>
+    <span className="cp-ticket is-small" style={{ '--tk-bg': tone[0], '--tk-ink': tone[1] }}>
+      <span className="cp-ticket-icon"><Icon size={13} strokeWidth={2.2} /></span>
+      <span className="cp-ticket-label">{label}</span>
+    </span>
   );
+}
+
+// Les leads du mois par secteur, lus comme les ventes par canal (dev 04/12/2026) : une barre de couleur, puis une
+// ligne par secteur, son étiquette, ses leads, sa part. Le closing vient des leads des 3 mois (assez pour un taux).
+function AdsSectors({ s, windowLabel }) {
+  if (!s || !s.total) return null;
+  const perf = Object.fromEntries((s.performance || []).map((x) => [x.key, x]));
+  const known = s.top.reduce((t, x) => t + x.leads, 0);
+  const other = Math.max(0, s.total - (s.without_sector || 0) - known);
+  const rows = [
+    ...s.top.map((x) => ({ key: x.key, label: SECTOR_SHORT[x.key] || x.label, n: x.leads, tone: SECTOR_COLOR[x.key] || SECTOR_OTHER, perf: perf[x.key] })),
+    other ? { key: 'other', label: 'Autres secteurs', n: other, tone: SECTOR_OTHER } : null,
+    s.without_sector ? { key: 'broad', label: 'Sans secteur', n: s.without_sector, tone: SECTOR_NONE, perf: s.broad, hatch: true } : null,
+  ].filter(Boolean);
+  const bestKey = s.best?.sales ? s.best.key : null;
+  return (
+    <>
+      <div className="cp-stack" aria-hidden="true">
+        {rows.map((x) => <i key={x.key} className={x.hatch ? 'is-hatch' : ''} style={{ flexGrow: x.n, background: x.hatch ? undefined : x.tone[0] }} />)}
+      </div>
+      <div className="cp-channels">
+        {rows.map((x) => (
+          <div key={x.key} className="cp-channel" title={x.perf?.closing_pct != null ? `Closing des leads ${windowLabel} : ${plural(x.perf.sales, 'vente')} sur ${count(x.perf.leads)}` : undefined}>
+            <span className="cp-channel-name">
+              <SectorTicket k={x.key} label={x.label} tone={x.tone} />
+              {x.key === bestKey && <span className="cp-profit-pill">Meilleur closing</span>}
+            </span>
+            <span className="cp-channel-n fst-num"><b>{plural(x.n, 'lead')}</b><small>{x.perf?.closing_pct != null ? `closing ${pct1(x.perf.closing_pct)}` : ''}</small></span>
+            <span className="cp-channel-share fst-num">{Math.round((x.n / s.total) * 100)} %</span>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+// Ventes signées dans le mois sur des leads Meta du mois ou des deux mois d'avant : le mois d'arrivée des leads en sous-titre.
+function salesSub(ads) {
+  const parts = [...(ads.by_month || [])].filter((m) => m.sales).sort((x, y) => (x.month < y.month ? -1 : 1));
+  if (!parts.length) return 'aucune sur 3 mois';
+  if (parts.length === 1) return `leads ${/^[aeiouéè]/i.test(monthName(parts[0].month)) ? "d'" : 'de '}${monthName(parts[0].month)}`;
+  return parts.map((m) => `${m.sales} ${monthName(m.month).slice(0, 4)}.`).join(' · ');
 }
 
 // Leads par jour : tous les jours comptent, du lundi au dimanche (les ads tournent le week-end) ; sur le mois en cours,
@@ -553,18 +585,17 @@ function AdsCard({ ads, month, range }) {
     const before = shiftDay(day, -1);
     fetchAdsSpan(before, before).catch(() => {});
   }, [day, daily.data, range.from]);
-  const months = ads.by_month || [];
-  const max = Math.max(1, ...months.map((m) => m.sales));
   const intake = a?.intake || {};
+  const first = ads.window?.months?.[ads.window.months.length - 1];
+  const windowLabel = first ? `${/^[aeiouéè]/i.test(monthName(first)) ? "d'" : 'de '}${monthName(first)} à ${monthName(month)}` : '';
+  const metaLate = day && a && a.meta_status !== 'ok';
   const reasons = [
     intake.small_revenue ? `${intake.small_revenue} CA sous 100 000 €` : null,
     intake.duplicate ? plural(intake.duplicate, 'doublon') : null,
     intake.other ? `${intake.other} autres` : null,
-  ].filter(Boolean).join(' · ');
-  const last = ads.window?.months?.[ads.window.months.length - 1];
-  const metaLate = day && a && a.meta_status !== 'ok';
+  ].filter(Boolean).join(', ');
   return (
-    <Box title="Ads Meta" Icon={MetaLogo} tone="ads"
+    <Box title="Ads Meta" Icon={MetaLogo} className="cp-ads-card"
       aside={(
         <div className="cp-when">
           <span className="cp-pill">hors webinaire</span>
@@ -584,81 +615,40 @@ function AdsCard({ ads, month, range }) {
       {day && !a ? (daily.error ? <div className="cp-loading is-still">{daily.error}</div>
         : <AdsDayLoading label={`Lecture du ${dayTitle(day, today).toLowerCase()}`} />) : (
         <>
-          <div className="cp-big is-ink fst-num">
-            <Num value={a.leads} format={whole} duration={600} /><span className="cp-big-unit">{day ? 'leads reçus' : `leads reçus en ${monthName(month)}`}</span>
-            {!day && (
-              <span className="cp-per-day">
-                <b>
-                  {perDay(ads.leads, daysIn(range.from, range.to))}
-                  <Trend t={ads.trend} />
-                </b>
-                par jour
-              </span>
-            )}
+          <div className="cp-big fst-num">
+            <Num value={a.leads} format={whole} duration={600} /><span className="cp-big-unit">leads</span>
+            {!day && <span className="cp-ads-pace">·&nbsp;{perDay(ads.leads, daysIn(range.from, range.to))} par jour<Trend t={ads.trend} /></span>}
           </div>
-          <div className="cp-split" aria-hidden="true">
-            <i style={{ flexGrow: intake.assigned || 0 }} />
-            <i className="is-off" style={{ flexGrow: intake.not_assigned || 0 }} />
-          </div>
-          <div className="cp-tiles">
-            <Mini label="Affectés à un sales" value={count(intake.assigned || 0)} />
-            <Mini label="Non affectés" value={count(intake.not_assigned || 0)} sub={reasons} />
-            <Mini label="Coût par lead" value={a.cpl_eur == null ? '–' : eur(a.cpl_eur, 2)} sub={metaLate ? 'Meta pas encore à jour' : null} />
-            <button type="button" className="cp-mini-link" onClick={() => setDetail(true)} aria-label="Détail de la dépense">
-              <Mini label="Dépensé" value={a.spend_eur == null ? '–' : eur2(a.spend_eur)} sub="Détail" />
+          <div className="cp-hero-facts cp-ads-facts">
+            <button type="button" className="cp-mini is-link" onClick={() => setDetail(true)} aria-label="Détail de la dépense">
+              <span className="cp-mini-label">Dépensé</span>
+              <span className="cp-mini-value fst-num">{a.spend_eur == null ? '–' : eur2(a.spend_eur)}<ChevronRight size={15} strokeWidth={2.2} /></span>
+              {metaLate && <span className="cp-mini-sub is-late">Meta pas encore à jour</span>}
             </button>
+            <Mini label="Coût par lead" value={a.cpl_eur == null ? '–' : eur(a.cpl_eur, 2)} />
+            <span title={reasons || undefined}>
+              <Mini label="Affectés" value={count(intake.assigned || 0)}
+                sub={intake.not_assigned ? `${count(intake.not_assigned)} écartés` : 'aucun écarté'} />
+            </span>
           </div>
-          <AdsSectors s={a.sectors} />
+          <AdsSectors s={a.sectors} windowLabel={windowLabel} />
           {toCut.length > 0 && (
             <button type="button" className="cp-cut-line" onClick={() => setDetail(true)}>
               <span className="cp-cut-tag">À couper</span>
               <span>{toCut.map((x) => x.ad).join(', ')} : inscrit encore à un webinaire passé</span>
             </button>
           )}
-          <SpendDrawer open={detail} title={day ? dayTitle(day, today) : `${monthName(month)[0].toUpperCase()}${monthName(month).slice(1)}`}
-            state={spend} onClose={closeDetail} />
           {!day && (
-            <div className="cp-ads-return">
-              <div className="cp-ads-return-head">
-                <span>Rentabilité, leads {/^[aeiouéè]/i.test(monthName(last)) ? "d'" : 'de '}{monthName(last)} à {monthName(month)}</span>
-                <b className="fst-num">{plural(ads.window?.sales || 0, 'vente')} · {pct1(ads.closing_pct)}</b>
-              </div>
-              {months.map((m) => (
-                <div key={m.month} className="cp-month-row">
-                  <span className="cp-month-name">{monthName(m.month)}</span>
-                  <span className="cp-month-track"><i style={{ width: `${(m.sales / max) * 100}%` }} data-now={m.month === month || undefined} /></span>
-                  <b className="fst-num">{m.sales}</b>
-                </div>
-              ))}
+            <div className="cp-ads-foot fst-num">
+              <span><b>{count(ads.window?.sales || 0)}</b> {(ads.window?.sales || 0) > 1 ? 'ventes signées' : 'vente signée'} en {monthName(month)}</span>
+              <small>{salesSub(ads)}</small>
             </div>
           )}
+          <SpendDrawer open={detail} title={day ? dayTitle(day, today) : `${monthName(month)[0].toUpperCase()}${monthName(month).slice(1)}`}
+            state={spend} onClose={closeDetail} />
         </>
       )}
     </Box>
-  );
-}
-
-// Présence aux RDV du mois (R1 et R2 dont la date tombe dans le mois), tous canaux ou un canal choisi.
-const RDV_PARTS = [
-  ['held', 'Honorés', '#4cc96f'], ['no_show', 'Absents', '#f0a3a0'], ['cancelled', 'Annulés', '#d8d3cb'],
-  ['to_reschedule', 'À reprogrammer', '#e8e2d8'], ['to_qualify', 'À qualifier', '#f3dc8c'], ['upcoming', 'À venir', '#c7bce4'],
-];
-
-function RdvBlock({ title, b }) {
-  const parts = RDV_PARTS.filter(([k]) => b[k]);
-  return (
-    <div className="cp-rdv">
-      <span className="cp-rdv-title">{title}</span>
-      <div className="cp-rdv-big fst-num">{pct1(b.presence_pct)}<span className="cp-big-unit">de présence</span></div>
-      <div className="cp-rdv-bar" aria-hidden="true">
-        {parts.map(([k, , color]) => <i key={k} style={{ flexGrow: b[k], background: color }} />)}
-      </div>
-      <div className="cp-rdv-legend">
-        {parts.map(([k, label, color]) => (
-          <span key={k}><span className="cp-dot" style={{ background: color }} />{label}<b className="fst-num">{b[k]}</b></span>
-        ))}
-      </div>
-    </div>
   );
 }
 
@@ -762,13 +752,27 @@ export default function CeoCockpit() {
   const { data: d, loading, error, updating } = useCockpit(range);
   const [open, setOpen] = useState(null);
   const [tab, setTab] = useState('overview');
+  // Onglet Webinaire : la cohorte choisie (null = la dernière) et la liste lue par l'onglet, pour l'en-tête.
+  const [cohort, setCohort] = useState(null);
+  const [cohorts, setCohorts] = useState({ list: [], shown: null });
+  const onCohorts = useCallback((list, shown, fresher) => setCohorts({ list, shown, updating: !!fresher }), []);
   const close = useCallback(() => setOpen(null), []);
   const isCurrent = month === today.slice(0, 7);
 
   return (
     <AdsRights.Provider value={!!d?.can_edit}>
     <Page title="Gestion des ads"
-      actions={(
+      actions={tab === 'webinar' ? (
+        <div className="cp-cohort-pick">
+          <AnimatePresence>
+            {cohorts.updating && (
+              <Motion.span key="sync" className="cp-bud-live cp-month-sync" initial={{ opacity: 0, x: -4 }} animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0 }} transition={{ duration: 0.2, ease: EASE }}><i />Mise à jour</Motion.span>
+            )}
+          </AnimatePresence>
+          <CohortPick cohorts={cohorts.list} value={cohort ?? cohorts.shown} onChange={setCohort} />
+        </div>
+      ) : (
         <div className="cp-month-pick">
           <button type="button" className="cp-round" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Mois précédent"><ChevronLeft size={16} /></button>
           <span className="cp-month-now">{monthLabel(month)}{isCurrent ? ' · en cours' : ''}</span>
@@ -782,15 +786,17 @@ export default function CeoCockpit() {
         </div>
       )}>
       <div className="cp-tabs"><Segmented value={tab} onChange={setTab} label="Vue" options={TABS} /></div>
-      {error && tab !== 'meta' && <div className="cp-error">{error}</div>}
-      {!d && loading && tab !== 'meta' && <div className="cp-loading">Chargement des chiffres de {monthLabel(month)}…</div>}
+      {error && !['meta', 'webinar'].includes(tab) && <div className="cp-error">{error}</div>}
+      {!d && loading && !['meta', 'webinar'].includes(tab) && <div className="cp-loading">Chargement des chiffres de {monthLabel(month)}…</div>}
       {/* Monté dès l'ouverture et seulement caché : les chiffres Meta se lisent pendant qu'on regarde la vue d'ensemble. */}
       <div hidden={tab !== 'meta'}>
         <Suspense fallback={tab === 'meta' ? <div className="cp-loading">Chargement de Meta Ads…</div> : null}>
           <MetaAds cockpit={{ since: range.from, until: range.to, label: monthLabel(month), }} />
         </Suspense>
       </div>
-      {d && !['overview', 'meta'].includes(tab) && <div className="cp-soon">{TABS.find((t) => t.key === tab).label} : à venir.</div>}
+      {/* Le webinaire se lit par cohorte, sur toute sa vie : pas de mois ici, l'onglet choisit sa cohorte. */}
+      {tab === 'webinar' && <WebinarTab cohort={cohort} onCohorts={onCohorts} />}
+      {d && !['overview', 'meta', 'webinar'].includes(tab) && <div className="cp-soon">{TABS.find((t) => t.key === tab).label} : à venir.</div>}
       {d && tab === 'overview' && (
         <div className={`cp-grid${loading ? ' is-stale' : ''}`}>
           <SalesHero d={d} month={month} onOpen={setOpen} />

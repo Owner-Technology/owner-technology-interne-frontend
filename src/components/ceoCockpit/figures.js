@@ -8,6 +8,7 @@ export const perDay = (n, days) => (days > 0 && n != null ? String(Math.round((n
 export const euros = (n) => (n == null ? '–' : eur(Math.round(n)));
 export const eur2 = (n) => (n == null ? '–' : eur(n, 2));
 export const cpl = (spend, leads) => (leads ? eur2(spend / leads) : '–');
+export const pct1 = (n) => (n == null ? '–' : `${String(n).replace('.', ',')} %`);
 
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 export const monthName = (m) => MONTHS[Number(m.slice(5, 7)) - 1];

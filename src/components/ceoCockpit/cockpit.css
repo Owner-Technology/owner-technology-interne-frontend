@@ -22,12 +22,9 @@
 .cp-big { display: flex; align-items: baseline; gap: 10px; font-size: 56px; font-weight: 450; letter-spacing: -.035em; line-height: 1; }
 .cp-big .cp-big-unit { font-size: 15px; letter-spacing: 0; color: var(--muted); font-weight: 400; }
 .cp-big.is-ink { color: #1f4a17; }
-.cp-per-day { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-size: 12.5px; letter-spacing: 0; color: var(--muted); font-weight: 400; }
-.cp-per-day b { display: flex; align-items: center; gap: 6px; font-size: 28px; font-weight: 450; letter-spacing: -.02em; color: #1f4a17; }
 .cp-trend { display: inline-flex; }
 .cp-trend.is-up { color: #3f9d4f; }
 .cp-trend.is-down { color: #d1605b; }
-.cp-line { margin: -6px 0 0; font-size: 13.5px; color: #3f7a32; }
 
 .cp-mini { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .cp-mini-label { font-size: 12.5px; color: var(--muted); }
@@ -129,6 +126,8 @@
 .cp-seller small { text-align: right; color: var(--muted); font-size: 12.5px; }
 
 .cp-month-pick { display: inline-flex; align-items: center; gap: 8px; background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 4px; }
+/* Onglet Webinaire : le repère « Mise à jour » à gauche du choix de la cohorte, sans pilule autour. */
+.cp-cohort-pick { display: inline-flex; align-items: center; gap: 10px; }
 .cp-month-now { font-size: 13.5px; font-weight: 500; padding: 0 6px; text-transform: capitalize; }
 .cp-round { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: #f6f4f0; transition: transform .18s var(--ease); }
 .cp-round:hover { background: #efece7; }
@@ -183,9 +182,6 @@
 .cp-split { display: flex; height: 10px; gap: 3px; border-radius: 999px; overflow: hidden; }
 .cp-split i { display: block; min-width: 4px; border-radius: 999px; background: #4f9a3f; }
 .cp-split i.is-off { background: #cfe3c8; }
-.cp-ads-return { display: flex; flex-direction: column; gap: 7px; margin-top: auto; padding-top: 12px; border-top: 1px solid #d6ecce; }
-.cp-ads-return-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 13px; color: #3f5a38; margin-bottom: 2px; }
-.cp-ads-return-head b { font-weight: 500; color: #1f4a17; font-size: 14px; }
 /* Présence aux RDV : filtre par canal, R1 et R2 côte à côte. */
 .cp-box.cp-presence { grid-column: span 7; }
 .cp-box:has(.cp-list) { grid-column: span 5; }
@@ -222,81 +218,9 @@
 .cp-closing-facts .cp-mini { background: rgba(255, 255, 255, .1); border-radius: 14px; padding: 10px 14px; min-width: 110px; }
 .cp-closing-facts .cp-mini-label { color: rgba(255, 255, 255, .7); }
 .cp-closing-facts .cp-mini-value { color: #fff; font-size: 20px; }
-/* Audit webinaire (premier jet) : groupes clé / valeur. */
-.cp-web { display: flex; flex-direction: column; gap: 10px; }
-.cp-web-title { font-size: 14px; font-weight: 500; }
-.cp-web-group { display: flex; flex-direction: column; gap: 4px; padding-top: 8px; border-top: 1px solid var(--line-soft); }
-.cp-web-head { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 2px; }
-.cp-kv { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--ink-2); }
-.cp-kv b { font-weight: 500; color: var(--ink); text-align: right; }
-@media (max-width: 1100px) { .cp-box.cp-webcard { grid-column: span 12; } }
 .cp-pill.is-broad { background: #fff4e0; border-color: #f2d9a8; color: #8a5a00; }
-/* Webinaire en pleine largeur (01/12) : trois blocs à l'écran, le détail à la demande. */
-.cp-box.cp-webcard { grid-column: span 12; }
-.cp-web-main { display: grid; grid-template-columns: 3fr 5.2fr 3.8fr; gap: 16px; align-items: stretch; }
-.cp-web-total { display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 18px 20px; border-radius: 18px; background: var(--charcoal); color: #fff; }
-.cp-web-total .cp-closing-big { font-size: 52px; }
-.cp-web-total-sub { font-size: 13.5px; color: rgba(255, 255, 255, .75); }
-.cp-web-cohort { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; border-radius: 18px; background: #faf9f7; border: 1px solid var(--line-soft); }
-.cp-web-cohort-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-.cp-web-title { font-size: 14px; font-weight: 500; }
-.cp-web-roi { font-size: 13px; color: var(--ink-2); }
-.cp-web-roi b { font-weight: 500; color: var(--ink); font-size: 15px; }
-.cp-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.cp-step { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 14px; background: #fff; border: 1px solid var(--line-soft); min-width: 0; }
-.cp-step.is-last { background: #fff4e0; border-color: #f2d9a8; }
-.cp-step-label { font-size: 12px; color: var(--muted); }
-.cp-step-value { font-size: 30px; font-weight: 450; letter-spacing: -.025em; line-height: 1.1; }
-.cp-step-rate { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cp-web-who { display: flex; flex-direction: column; gap: 8px; justify-content: center; padding: 4px 2px; }
-.cp-web-head { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-.cp-who-row { display: grid; grid-template-columns: minmax(0, 1.4fr) 1fr 30px; align-items: center; gap: 10px; font-size: 13.5px; }
-.cp-who-row b { font-weight: 500; text-align: right; }
-.cp-who-foot { font-size: 12.5px; color: var(--ink-2); }
-.cp-pill.is-broad { background: #fff4e0; border-color: #f2d9a8; color: #8a5a00; }
-.cp-detail { display: flex; flex-direction: column; gap: 12px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
-.cp-detail-kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 40px; }
-.cp-seg { display: flex; flex-direction: column; }
-.cp-seg-row { display: grid; grid-template-columns: minmax(160px, 1.2fr) 2fr 70px 90px 60px; align-items: center; gap: 12px; padding: 6px 0;
-  border-top: 1px solid var(--line-soft); font-size: 13px; }
-.cp-seg-row.is-head { border-top: 0; padding-top: 0; font-size: 11.5px; color: var(--muted); }
-.cp-seg-row > :nth-child(n+3) { text-align: right; }
-.cp-seg-row b { font-weight: 500; }
-.cp-seg-row small { color: var(--muted); font-size: 11.5px; }
-.cp-seg-row .is-sold { font-weight: 500; color: #2f7a3a; }
-.cp-seg-row.is-muted { color: var(--muted); }
-.cp-seg-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cp-seg-track { height: 7px; border-radius: 999px; background: var(--track); overflow: hidden; }
-.cp-seg-track i { display: block; height: 100%; border-radius: 999px; background: #e8b45a; transition: width .7s var(--ease); }
-.cp-seg-row.is-muted .cp-seg-track i { background: #d8d3cb; }
-.cp-seg-note { margin: 0; font-size: 12px; color: var(--muted); }
-@media (max-width: 1100px) {
-  .cp-web-main { grid-template-columns: 1fr; }
-  .cp-detail-kv { grid-template-columns: 1fr; }
-  .cp-box:has(.cp-sellers) { grid-column: span 12; }
-}
-.cp-detail-label { font-size: 12.5px; color: var(--muted); align-self: center; margin-right: 4px; }
-/* Secteurs des leads Meta : le top 3 du mois et le plus performant, dans la place libre sous les tuiles. */
-.cp-sectors { display: flex; flex-direction: column; gap: 8px; }
-.cp-sector-top { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.cp-sector { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 8px; padding: 6px 10px 6px 6px; border-radius: 12px;
-  background: rgba(255, 255, 255, .72); border: 1px solid #d6ecce; min-width: 0; font-size: 13px; color: #1f4a17; }
-.cp-sector b { font-weight: 500; }
-.cp-sector-icon { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: #e3f2dc; color: #3f7a32; }
-.cp-sector-icon.is-best { background: rgba(255, 255, 255, .16); color: #fff; }
-.cp-sector-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cp-sector-best { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 10px; padding: 6px 12px 6px 6px; border-radius: 12px;
-  background: #2f6a25; color: #fff; font-size: 13px; }
-.cp-sector-best-text { color: rgba(255, 255, 255, .75); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cp-sector-best-text b { font-weight: 500; color: #fff; margin-left: 4px; }
-.cp-sector-best-n { color: rgba(255, 255, 255, .8); white-space: nowrap; }
-.cp-sector-best-n b { font-weight: 500; color: #fff; }
-.cp-sectors { gap: 6px; }
-.cp-sector, .cp-sector-best { padding-top: 3px; padding-bottom: 3px; grid-template-columns: 24px 1fr auto; }
-.cp-sector-icon { width: 24px; height: 24px; }
-.is-ads .cp-ads-return { padding-top: 10px; gap: 5px; }
+@media (max-width: 1100px) { .cp-box:has(.cp-sellers) { grid-column: span 12; } }
 .is-ads .cp-tiles .cp-mini { padding: 9px 13px; }
-.cp-sector { gap: 6px; font-size: 12.5px; padding-right: 9px; }
 /* Appels : deux colonnes, sales et setters. */
 .cp-box.cp-activity { grid-column: span 5; }
 @media (max-width: 1100px) { .cp-box.cp-activity { grid-column: span 12; } }
@@ -456,8 +380,6 @@
 .cp-meta .cp-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .cp-box.cp-meta-side { grid-column: span 5; }
 @media (max-width: 1100px) { .cp-box.cp-meta-side, .cp-box.cp-meta-full { grid-column: span 12; } }
-.cp-per-day.is-plain b { color: var(--ink); }
-.cp-per-day small { font-size: 12px; color: var(--muted); }
 .cp-meta-books { margin-top: auto; }
 
 /* Enrichissement d'une créa dans son détail (page Campagnes intégrée, 02/12/2026). */
@@ -792,3 +714,28 @@
 .cp-spend-ad { grid-template-columns: 34px minmax(0, 1fr) 62px 62px 76px 84px; }
 
 .cp-month-sync { margin: 0 4px; white-space: nowrap; }
+
+/* Carte Ads Meta (04/12/2026, sur sa demande « on doit trop lire ») : la même grammaire que la carte Ventes, qui marche.
+   Gros chiffre, quatre petits chiffres, une barre de couleur, une ligne par secteur avec son étiquette, ses leads et sa
+   part. Carte blanche : le vert reste à l'étiquette Meta ; la couleur sert aux secteurs. */
+.cp-box.cp-ads-card { grid-column: span 5; }
+.cp-ads-pace { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; letter-spacing: 0;
+  font-weight: 400; color: var(--muted); }
+.cp-ads-facts { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 12px 34px; }
+.cp-ads-facts .cp-mini.is-link { padding: 0; border: 0; background: none; font: inherit; text-align: left; color: inherit; cursor: pointer; }
+.cp-ads-facts .cp-mini.is-link .cp-mini-value { display: inline-flex; align-items: center; gap: 2px; }
+.cp-ads-facts .cp-mini.is-link svg { color: var(--muted); transition: transform .2s var(--ease); }
+.cp-ads-facts .cp-mini.is-link:hover svg { transform: translateX(3px); color: var(--ink); }
+.cp-ads-facts .cp-mini.is-link:focus-visible { outline: 2px solid var(--line); outline-offset: 4px; border-radius: 8px; }
+.cp-ads-facts .cp-mini-sub.is-late { color: #a2554e; }
+.cp-ads-foot { margin-top: auto; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-top: 14px;
+  border-top: 1px solid var(--line-soft); font-size: 13.5px; color: var(--ink-2); }
+.cp-ads-foot b { font-size: 15px; font-weight: 500; color: var(--ink); }
+.cp-ads-foot small { font-size: 12.5px; color: var(--muted); }
+.cp-stack i.is-hatch { background: repeating-linear-gradient(135deg, #cfc9c0 0 2px, #f1eee9 2px 5px); }
+.cp-ads-card .cp-pill { border-color: var(--line); color: var(--ink-2); }
+.cp-ads-card .cp-when-switch { border-color: var(--line); }
+.cp-ads-card .cp-when-switch button { color: var(--ink-2); }
+.cp-ads-card .cp-when-switch button.is-on { background: var(--ink); color: #fff; }
+.cp-ads-card .cp-day-nav { color: var(--ink); }
+@media (max-width: 1100px) { .cp-box.cp-ads-card { grid-column: span 12; } }

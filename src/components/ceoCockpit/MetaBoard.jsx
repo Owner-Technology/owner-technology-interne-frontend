@@ -247,8 +247,9 @@ function TopCreas({ T, rows, loading, onOpen, onSeeAll }) {
                 <CreativeThumb creative={r.creative} name={r.name} size={38} radius={12} T={T} />
                 <span><b title={r.name}>{r.name}</b><small>{r.campaign_name}</small></span>
               </span>
-              <span className="cp-crea-score" style={{ color: scoreColor(r.score, T) }}>{r.score ?? '–'}</span>
-              <span>{fmtInt(r.crm_leads ?? r.leads_meta)}</span>
+              <span className="cp-crea-score" style={{ color: scoreColor(r.score, T) }}>{r.score == null ? '–' : Math.round(r.score)}</span>
+              {/* Leads Meta, comme le tableau Détail et le coût par lead de la même ligne (dépense / leads Meta). */}
+              <span>{fmtInt(r.leads_meta ?? r.crm_leads)}</span>
               <span>{fmtEur2(r.cpl)}</span>
               <Rdv placed={r.r1_pose} held={r.r1_fait} />
               <Rdv placed={r.r2_pose} held={r.r2_fait} />

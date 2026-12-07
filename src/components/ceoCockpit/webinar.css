@@ -1,0 +1,186 @@
+/* Onglet Webinaire (04/12/2026), d'après les références du tableau de bord : cartes blanches sans icône de titre, grand
+   chiffre à l'encre, sous-titre gris, lignes à filet fin. Un webinaire se lit par cohorte : la frise de sa vie porte la page.
+   Une couleur n'a qu'un sens (07/12/2026) : rose plein = ce qui rentre (ARR, ventes) ; hachures roses = la dépense Meta ;
+   vert = la marge ; gris chaud = des personnes ou un coût hors Meta ; la rampe de rose des phases, du clair (avant le
+   live) au profond (après), et le rappel en gris. */
+.wb-grid { align-items: stretch; }
+.wb-card { grid-column: span 4; display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 22px 24px 22px;
+  background: var(--card); border: 1px solid #ece9e4; border-radius: 24px; box-shadow: var(--shadow-1); }
+.wb-card.wb-life { grid-column: span 12; display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 32px; padding: 24px 26px; }
+.wb-card.wb-sources { grid-column: span 7; gap: 20px; }
+.wb-card.wb-months { grid-column: span 5; }
+.wb-card.wb-meta { grid-column: span 7; }
+.wb-card.wb-landing { grid-column: span 5; }
+.wb-card.wb-who, .wb-card.wb-wide { grid-column: span 12; }
+/* Avant le live, la rentabilité (première carte) et les ventes passent derrière ce qui prépare le live. */
+.wb-grid.is-ahead > .wb-life:first-child, .wb-grid.is-ahead > .wb-sources, .wb-grid.is-ahead > .wb-months { order: 1; }
+@media (max-width: 1240px) {
+  .wb-card.wb-life { grid-template-columns: 1fr; }
+  .wb-card.wb-sources, .wb-card.wb-months, .wb-card.wb-meta, .wb-card.wb-landing { grid-column: span 12; }
+}
+@media (max-width: 760px) { .wb-card { grid-column: span 12; } }
+
+.wb-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.wb-title { margin: 0; font-size: 15px; font-weight: 500; letter-spacing: -.01em; color: var(--ink); }
+.wb-sub { margin: 3px 0 0; font-size: 12.5px; color: var(--muted); }
+.wb-big { font-size: 52px; font-weight: 450; letter-spacing: -.035em; line-height: 1; color: var(--ink); }
+
+/* Lignes clé / valeur : filet fin, valeur à droite. */
+.wb-lines { display: flex; flex-direction: column; margin-top: auto; }
+.wb-line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 9px 0; font-size: 13.5px;
+  color: var(--ink-2); border-top: 1px solid var(--line-soft); }
+.wb-line-value { display: inline-flex; align-items: baseline; gap: 10px; }
+.wb-line b { font-weight: 500; color: var(--ink); }
+.wb-line em { font-style: normal; font-size: 12px; color: var(--ink-2); }
+
+/* La vie de la cohorte : verdict à gauche, frise à droite. */
+.wb-life-side { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.wb-life-verdict { display: flex; flex-direction: column; gap: 14px; }
+.wb-life-main { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.wb-verdict { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--ink-2); }
+
+/* Barre fine : part de zéro à gauche (bord droit), bout arrondi côté valeur. Les voisines partagent leur échelle. */
+.wb-bar { display: block; height: 8px; min-width: 0; }
+.wb-bar i { display: block; height: 100%; border-radius: 0 4px 4px 0; transform-origin: left center; }
+.wb-bar.is-segments { display: flex; gap: 2px; }
+.wb-bar.is-segments i { border-radius: 2px; flex: 0 1 0; min-width: 2px; }
+.wb-bar.is-segments i:first-child { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.wb-bar.is-segments i:last-child { border-top-right-radius: 4px; border-bottom-right-radius: 4px; }
+.wb-bar.is-whole i:first-child { border-top-left-radius: 4px; border-bottom-left-radius: 4px; }
+.is-meta { background: repeating-linear-gradient(135deg, #e08aa4 0 2px, #fbe6ec 2px 5px); }
+.is-margin { background: #57a865; }
+
+/* La marge expliquée : ARR signé et coûts sur la même échelle, puis ce qui compose les coûts. */
+.wb-split { display: flex; flex-direction: column; gap: 10px; }
+.wb-split-row { display: flex; flex-direction: column; gap: 6px; }
+.wb-split-row .wb-bar { height: 10px; }
+.wb-split-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: var(--ink-2); }
+.wb-split-top b { font-weight: 500; color: var(--ink); }
+.wb-keys { display: flex; flex-direction: column; }
+.wb-key { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 4px 0; font-size: 12.5px; color: var(--ink-2); }
+.wb-key i { width: 10px; height: 10px; border-radius: 3px; }
+.wb-key b { font-weight: 500; color: var(--ink); }
+.wb-minis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: auto; padding-top: 16px; border-top: 1px solid var(--line-soft); }
+.wb-mini { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.wb-mini span { font-size: 12px; color: var(--ink-2); white-space: nowrap; }
+.wb-mini b { font-size: 17px; font-weight: 500; letter-spacing: -.015em; color: var(--ink); white-space: nowrap; }
+.wb-minis.is-four { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; }
+.wb-minis.is-four-wide { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.wb-minis.is-top { margin-top: 0; padding-top: 0; border-top: 0; }
+.wb-step-value { display: inline-flex; align-items: baseline; gap: 10px; }
+.wb-step-value small { font-size: 12px; color: var(--ink-2); }
+
+.wb-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: flex-end; font-size: 12px; color: var(--ink-2); }
+.wb-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.wb-legend i { width: 9px; height: 9px; border-radius: 50%; }
+.wb-legend i.is-meta { width: 12px; height: 9px; border-radius: 2px; }
+.wb-legend-title { margin-right: auto; font-size: 13px; font-weight: 500; color: var(--ink); }
+
+/* Courbes dessinées (inscrits par jour, visiteurs de la landing) : une échelle, écrite, de zéro. */
+.wb-chart { position: relative; min-width: 0; }
+.wb-chart svg { display: block; overflow: visible; }
+.wb-ax { font-size: 11.5px; fill: var(--ink-2); font-variant-numeric: tabular-nums; }
+.wb-ax.is-ink { fill: var(--ink); font-weight: 500; }
+
+.wb-timeline { position: relative; flex: 1; min-height: 238px; }
+.wb-timeline svg { position: absolute; inset: 0; display: block; overflow: visible; }
+.wb-tl-month { font-size: 13px; font-weight: 500; fill: var(--ink); }
+.wb-tl-total { font-size: 12.5px; font-weight: 500; fill: var(--ink); font-variant-numeric: tabular-nums; }
+.wb-tl-live { font-size: 11.5px; font-weight: 500; fill: #fff; letter-spacing: .01em; }
+.wb-dot { cursor: default; outline: none; transition: stroke .15s; }
+.wb-dot:focus-visible { stroke: var(--ink); stroke-width: 2.5px; }
+.wb-tip { position: absolute; transform: translate(-50%, -100%); display: flex; flex-direction: column; gap: 2px; padding: 9px 12px;
+  border-radius: 12px; background: #1c1b19; color: #d9d4cc; font-size: 12px; white-space: nowrap; pointer-events: none;
+  box-shadow: 0 8px 24px rgba(28, 27, 25, .18); }
+.wb-tip b { color: #fff; font-weight: 500; font-size: 12.5px; }
+.wb-tip span { display: inline-flex; align-items: center; gap: 6px; }
+.wb-tip i { width: 7px; height: 7px; border-radius: 50%; }
+
+/* Lignes de tableau : un nom, une barre, des chiffres alignés à droite, un filet entre deux lignes. */
+.wb-rows { display: flex; flex-direction: column; }
+.wb-row { display: grid; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line-soft); font-size: 13.5px; color: var(--ink-2); }
+.wb-row.is-head { border-top: 0; padding: 0 0 5px; font-size: 12px; }
+.wb-row b { font-weight: 500; color: var(--ink); }
+.wb-row-name { display: inline-flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wb-row-name i { flex: none; width: 9px; height: 9px; border-radius: 50%; }
+.wb-rate { display: inline-grid; grid-template-columns: 50px auto; align-items: baseline; gap: 6px; white-space: nowrap; }
+.wb-rate b { text-align: right; }
+.wb-rate small { font-size: 12px; color: var(--ink-2); }
+.wb-micro { margin: 0; font-size: 10.5px; font-weight: 500; text-transform: uppercase; letter-spacing: .09em; color: #8b867e; }
+.wb-block { display: flex; flex-direction: column; gap: 12px; }
+.wb-foot { margin: auto 0 0; font-size: 12px; color: var(--ink-2); }
+
+/* D'où viennent les ventes : qui a posé le RDV (deux grands chiffres, leur part sur une barre), puis à quel moment. */
+.wb-via { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.wb-via-item { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.wb-via-item + .wb-via-item { padding-left: 22px; border-left: 1px solid var(--line-soft); }
+.wb-via-n { font-size: 40px; font-weight: 450; letter-spacing: -.03em; line-height: 1; color: var(--ink); }
+.wb-via-label { display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 13.5px; font-weight: 500; color: var(--ink); }
+.wb-via-label i { flex: none; width: 9px; height: 9px; border-radius: 50%; }
+.wb-via-sub { font-size: 12.5px; color: var(--ink-2); }
+.wb-row.is-phase { grid-template-columns: 140px minmax(0, 1fr) 54px 46px 50px 78px 56px; }
+.wb-row.is-phase .wb-bar.is-segments { transform-origin: left center; }
+.wb-col-key { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.wb-col-key i { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.wb-row.is-phase > :nth-child(n+3) { text-align: right; }
+
+/* Les mois qu'elle a portés : par mois, l'ARR signé face à la dépense Meta, sur la même échelle en euros. */
+.wb-mlist { display: flex; flex-direction: column; }
+.wb-month { display: flex; flex-direction: column; gap: 2px; padding: 14px 0; border-top: 1px solid var(--line-soft); }
+.wb-month:first-child { padding-top: 0; border-top: 0; }
+.wb-month-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 4px; font-size: 13.5px; }
+.wb-month-top b { font-weight: 500; color: var(--ink); }
+.wb-month-name { display: inline-flex; align-items: center; gap: 10px; font-weight: 500; color: var(--ink); }
+.wb-row.is-money { grid-template-columns: 104px minmax(0, 1fr) 78px; padding: 4px 0; border-top: 0; font-size: 13px; }
+.wb-row.is-money > :last-child { text-align: right; }
+
+/* Les pubs Meta : la créa, ses inscrits et sa dépense (chacun sur son échelle), puis le coût d'un inscrit. */
+.wb-row.is-ad { grid-template-columns: minmax(120px, 1.3fr) 34px minmax(0, 1fr) 70px minmax(0, 1fr) 78px; }
+.wb-row.is-ad > :nth-child(2), .wb-row.is-ad > :nth-child(4), .wb-row.is-ad > :nth-child(6) { text-align: right; }
+.wb-row.is-ad.is-head > :nth-child(2) { grid-column: 2 / 4; text-align: left; }
+.wb-row.is-ad.is-head > :nth-child(3) { grid-column: 4 / 6; text-align: left; padding-left: 8px; }
+.wb-row.is-ad.is-head > :nth-child(4) { grid-column: 6 / 7; text-align: right; white-space: nowrap; }
+.wb-row.is-ad.is-rest b { font-weight: 400; color: var(--ink-2); }
+.wb-row.is-ad .wb-row-name { display: block; color: var(--ink); }
+.wb-row.is-ad.is-rest .wb-row-name { color: var(--ink-2); }
+.wb-landing .wb-lines { margin-top: auto; }
+
+/* Qui s'inscrit : le segment, puis deux mesures côte à côte (le volume, le taux), chacune sur son échelle. */
+.wb-row.is-who { grid-template-columns: minmax(130px, 1.1fr) 40px minmax(0, 1fr) 104px minmax(0, 1fr); }
+.wb-row.is-who > :nth-child(2) { text-align: right; }
+.wb-row.is-who.is-head > :nth-child(2) { grid-column: 2 / 4; text-align: left; }
+.wb-row.is-who.is-head > :nth-child(3) { grid-column: 4 / 6; padding-left: 8px; }
+
+/* Chargement : blocs à la forme du contenu, reflet chaud qui passe. */
+.wb-skel { display: block; border-radius: 10px; background: linear-gradient(100deg, #f1eee9 30%, #f9f7f4 50%, #f1eee9 70%);
+  background-size: 220% 100%; animation: cp-shimmer 1.25s linear infinite; }
+.wb-skel-lines { display: flex; flex-direction: column; gap: 14px; margin-top: auto; }
+
+/* Changement de cohorte : la précédente reste, estompée, le temps de la lecture. */
+.wb-grid { transition: opacity .25s var(--ease); }
+.wb-grid.is-stale { opacity: .5; pointer-events: none; }
+
+/* Erreur : bloc pastel rouge, ce qui s'est passé et le geste pour réessayer. */
+.wb-error { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 0 0 16px; padding: 12px 14px 12px 18px;
+  border-radius: 14px; background: #fde6e6; border: 1px solid #f8cccc; color: #c5221f; font-size: 13.5px; }
+.wb-retry { height: 32px; padding: 0 14px; border-radius: 10px; background: #fff; border: 1px solid #f8cccc; color: #c5221f; font-size: 13px;
+  font-weight: 500; transition: background .15s, transform .15s var(--ease); }
+.wb-retry:hover { background: #fff6f6; }
+.wb-retry:active { transform: scale(.975); }
+.wb-retry:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) { .wb-skel { animation: none; } .wb-grid { transition: none; } }
+@media (max-width: 760px) {
+  .wb-big { font-size: 44px; }
+  .wb-row.is-phase { grid-template-columns: 116px minmax(0, 1fr) 50px 40px 46px; }
+  .wb-row.is-phase > :nth-child(n+6) { display: none; }
+  .wb-row.is-ad, .wb-row.is-ad.is-head { grid-template-columns: minmax(0, 1fr) 34px 70px 78px; }
+  .wb-row.is-ad > :nth-child(3), .wb-row.is-ad > :nth-child(5) { display: none; }
+  .wb-row.is-ad.is-head > :nth-child(2) { grid-column: 2 / 3; text-align: right; }
+  .wb-row.is-ad.is-head > :nth-child(3) { display: block; grid-column: 3 / 4; text-align: right; padding-left: 0; }
+  .wb-row.is-ad.is-head > :nth-child(4) { grid-column: 4 / 5; }
+  .wb-minis.is-four-wide { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; }
+  .wb-row.is-who, .wb-row.is-who.is-head { grid-template-columns: minmax(0, 1fr) 36px 60px 100px; }
+  .wb-row.is-who > :nth-child(5) { display: none; }
+  .wb-row.is-who.is-head > :nth-child(3) { grid-column: 4 / 5; }
+}
