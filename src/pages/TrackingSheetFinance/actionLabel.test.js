@@ -92,8 +92,8 @@ test('perte, promesse, responsable', () => {
     describeAction({ field: 'payment_promise', from: 'Oui', to: 'levée automatiquement' }),
     'a levé la promesse de règlement (levée automatiquement)',
   );
-  assert.equal(describeAction({ field: 'responsible', from: null, to: 'Ismahane' }), 'a désigné Ismahane comme responsable');
-  assert.equal(describeAction({ field: 'responsible', from: 'Ismahane', to: null }), 'a retiré le responsable (Ismahane)');
+  assert.equal(describeAction({ field: 'responsible', from: null, to: 'Ismahane' }), 'a désigné Ismahane comme référente');
+  assert.equal(describeAction({ field: 'responsible', from: 'Ismahane', to: null }), 'a retiré la référente (Ismahane)');
 });
 
 test('date de paiement : fixée, changée, remise sur l’onboarding', () => {

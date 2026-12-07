@@ -38,7 +38,7 @@ import {
   Edit3, Plus, Filter, ArrowUpDown, MoreHorizontal, Share2,
   CheckCircle, Sparkles, FileText, Users, Settings, Clock,
   XCircle, CircleDot, FilterX, Eye, Check, Star, Handshake, TriangleAlert, Download, Phone,
-  CircleDashed, MailCheck, PhoneOff, ChartColumn,
+  CircleDashed, MailCheck, PhoneOff, ChartColumn, MessageCircle,
 } from 'lucide-react';
 
 import apiClient from '../../services/apiClient.js';
@@ -55,6 +55,7 @@ import { StateReviewQueue } from './components/StateReview.jsx';
 import PromisesView from './components/PromisesView.jsx';
 import BillingWeeksView from './components/BillingWeeksView.jsx';
 import SequencesView from './components/SequencesView.jsx';
+import WhatsAppView from './components/WhatsAppView.jsx';
 import StatisticsView from './statistics/StatisticsView.jsx';
 // Icônes de navigation dessinées pour la page (barre latérale, onglets,
 // filtre responsable) : filaires, monochromes, dans l'esprit de la référence
@@ -198,6 +199,8 @@ const STYLE_BLOCK = `
   .tsf-stage.is-doc > .tsf-tabrow { position: sticky; top: 0; z-index: 40; background: #ffffff; margin-top: 4px !important; padding: 10px 0 8px; }
   .tsf-stage.is-doc > .tsf-tabrow::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 10px; background: linear-gradient(#ffffff, rgba(255,255,255,0)); pointer-events: none; }
   .tsf-stage.is-doc > .tsf-toolbar:empty { display: none; }
+  /* WhatsApp clients : pas d'outils de tableau, le chat monte sous les onglets. */
+  .tsf-stage.is-chat > .tsf-toolbar:empty { display: none !important; }
   .tsf-stage.is-doc .fst-root { overflow: visible; min-height: 60vh; }
   .tsf-stage.is-doc .fst-head { top: var(--tsf-tabs-h, 56px); }
 
@@ -253,7 +256,19 @@ const STYLE_BLOCK = `
   .tsf-icon-btn:hover { background: ${N.sideHover}; }
 
   /* Subtle "gallery item" hover feedback used in the main area. */
-  .tsf-tab { position: relative; transition: color 0.16s, transform 0.18s cubic-bezier(.34,1.56,.64,1); white-space: nowrap; flex-shrink: 0; }
+  .tsf-tab { position: relative; transition: color 0.16s, transform 0.18s cubic-bezier(.34,1.56,.64,1); white-space: nowrap; flex-shrink: 0;
+    padding: 6px 11px; gap: 7px; font-size: 13px; }
+  /* La ligne d'onglets tient toujours sur une ligne (dev 03/12/2026). Elle se resserre par paliers, mesurés dans la
+     page : 1 = marges et texte un peu plus serrés, 2 = icône gardée sur l'onglet ouvert seulement, 3 = elle défile. */
+  .tsf-tabs { flex-wrap: nowrap; min-width: 0; max-width: 100%; gap: 2px; }
+  .tsf-tabs > .tsf-icon-btn { flex-shrink: 0; }
+  .tsf-tabs[data-fit="1"], .tsf-tabs[data-fit="2"], .tsf-tabs[data-fit="3"] { gap: 1px; }
+  .tsf-tabs:not([data-fit="0"]) .tsf-tab { padding: 6px 8px; gap: 5px; font-size: 12.5px; }
+  .tsf-tabs[data-fit="2"] .tsf-tab:not([data-active="true"]) .tsf-tab-ic,
+  .tsf-tabs[data-fit="3"] .tsf-tab:not([data-active="true"]) .tsf-tab-ic,
+  .tsf-tabs[data-fit="2"] > .tsf-icon-btn, .tsf-tabs[data-fit="3"] > .tsf-icon-btn { display: none !important; }
+  .tsf-tabs[data-fit="3"] { overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .tsf-tabs[data-fit="3"]::-webkit-scrollbar { display: none; }
   .tsf-tab:active { transform: scale(0.97); }
   .tsf-tab-thumb { position: absolute; inset: 0; border-radius: 10px; background: #fff; border: 1px solid #e3ded6;
     box-shadow: 0 1px 2px rgba(50,40,30,.07), 0 4px 10px -8px rgba(50,40,30,.25); }
@@ -336,6 +351,7 @@ const VIEW_ICONS = {
   pause:            PauseIcon,
   liquidation:      LiquidationIcon,
 };
+const VIEW_MENU_ICONS = { ...VIEW_ICONS, annual_renewals: RefreshCw, a_verifier: AlertCircle };
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Vision (scope) + vues-filtres — phase 2 condensation (2026-08-18).
@@ -384,6 +400,15 @@ const VIEW_FILTERS = [
   // (demande dev 2026-10-22).
   { key: 'pause',       label: 'En pause' },
   { key: 'liquidation', label: 'Liquidations' },
+];
+
+// Barre à deux niveaux (demande dev 2026-12-07, à l'image du board Opti'Lex) : les vues du quotidien restent en
+// puces, les autres sont rangées par famille dans un menu. Toute vue de VIEW_FILTERS doit figurer ici une fois.
+const PRIMARY_VIEWS = ['all', 'a_jour', 'retard_mois', 'creances'];
+const VIEW_GROUPS = [
+  { key: 'controle',   label: 'À contrôler',  Icon: Eye,               views: ['annual_renewals', 'trop_percu', 'non_auto', 'a_verifier'] },
+  { key: 'onboarding', label: 'Onboarding',   Icon: CalendarCheckIcon, views: ['onboarding', 'no_show', 'attente_optilex'] },
+  { key: 'etats',      label: 'États client', Icon: Users,             views: ['resilies', 'recuperes', 'pause', 'liquidation'] },
 ];
 
 // Les deux phases de la vue « Onboarding ».
@@ -505,6 +530,32 @@ export default function TrackingSheetFinance() {
       .catch(() => { if (live) { setCanViewCalls(false); setCallsOperators([]); } });
     return () => { live = false; };
   }, [authChecked]);
+  // WhatsApp clients (dev 03/12/2026) : l'onglet n'existe que si le serveur répond (rôles de la finance) ; sa pastille
+  // compte les messages de clients pas encore lus. Elle se met à jour sans recharger la page (dev 07/12/2026) : relue
+  // toutes les 5 s quand l'onglet du navigateur est visible, et tout de suite quand on revient sur la page. Rouge plein
+  // dès qu'un message attend (dev 07/12/2026 : « faut vraiment que ce soit bien rouge »).
+  const [whatsappUnread, setWhatsappUnread] = useState(null);
+  const [whatsappMine, setWhatsappMine] = useState(0);
+  useEffect(() => {
+    if (!authChecked) return;
+    let live = true;
+    // Une erreur passagère (réseau, bascule du serveur) garde la dernière valeur : l'onglet ne clignote pas.
+    const read = () => apiClient.get('/api/v1/finance-whatsapp/unread')
+      .then(data => { if (live) { setWhatsappUnread(Number(data?.unread) || 0); setWhatsappMine(Number(data?.mine) || 0); } })
+      .catch(() => {});
+    const onShow = () => { if (document.visibilityState === 'visible') read(); };
+    read();
+    const id = setInterval(onShow, 5000);
+    document.addEventListener('visibilitychange', onShow);
+    window.addEventListener('focus', onShow);
+    return () => {
+      live = false; clearInterval(id);
+      document.removeEventListener('visibilitychange', onShow);
+      window.removeEventListener('focus', onShow);
+    };
+  }, [authChecked]);
+  const canViewWhatsApp = whatsappUnread !== null;
+  const onWhatsappUnread = useCallback((total, mine) => { setWhatsappUnread(total); setWhatsappMine(mine || 0); }, []);
 
   const [pendingStateReviews, setPendingStateReviews] = useState(0);
   useEffect(() => {
@@ -771,8 +822,8 @@ export default function TrackingSheetFinance() {
     ];
   }, [rows, boardMap]);
 
-  // Filtre « Responsable » : les personnes qui suivent au moins un client du
-  // mois, avec leur volume, et « sans responsable » (demande dev 2026-09-03 :
+  // Filtre « Référente » : les personnes qui suivent au moins un client du
+  // mois, avec leur volume, et « sans référente » (demande dev 2026-09-03 :
   // pas de colonne, mais un filtre et la fiche).
   const responsibleFilterOptions = useMemo(() => {
     const counts = new Map();
@@ -788,12 +839,12 @@ export default function TrackingSheetFinance() {
       .sort((a, b) => a[1].name.localeCompare(b[1].name))
       .map(([id, { name, n }]) => ({
         value: `resp:${id}`,
-        label: `Responsable : ${name} (${n})`,
+        label: `Référente : ${name} (${n})`,
         Icon: ContactIcon,
       }));
-    // « Sans responsable » n'a de sens que lorsque le suivi a commencé.
+    // « Sans référente » n'a de sens que lorsque le suivi a commencé.
     if (opts.length && none) {
-      opts.push({ value: 'resp:none', label: `Sans responsable (${none})`, Icon: ContactIcon });
+      opts.push({ value: 'resp:none', label: `Sans référente (${none})`, Icon: ContactIcon });
     }
     return opts;
   }, [rows]);
@@ -961,6 +1012,14 @@ export default function TrackingSheetFinance() {
 
   // Tableau, recherche, export et KPI partagent les mêmes lignes visibles.
   const [activeTab, setActiveTab] = useState('all');
+  // ?vue=whatsapp ouvre la page sur l'onglet WhatsApp clients (lien direct), une fois le droit confirmé par le
+  // serveur ; sans droit, la page reste sur le tableau.
+  const whatsappLink = useRef(new URLSearchParams(window.location.search).get('vue') === 'whatsapp');
+  useEffect(() => {
+    if (!whatsappLink.current || !canViewWhatsApp) return;
+    whatsappLink.current = false;
+    setActiveTab('whatsapp');
+  }, [canViewWhatsApp]);
 
   // Onglets « page » : leur contenu se lit de haut en bas, donc toute la zone défile (et pas une boîte dans la
   // boîte). Le tableau et les appels gardent leur défilement interne.
@@ -1501,6 +1560,7 @@ export default function TrackingSheetFinance() {
           { id: 'losses',   label: 'Pertes',        Icon: LossIcon,    active: activeTab === 'losses',   action: () => setActiveTab('losses') },
           { id: 'promises', label: 'Promesses de règlement', Icon: Handshake, active: activeTab === 'promises', action: () => setActiveTab('promises'), count: promiseRows.length || undefined },
           { id: 'sequences', label: 'Suivi des séquences', Icon: MailCheck, active: activeTab === 'sequences', action: () => setActiveTab('sequences') },
+          ...(canViewWhatsApp ? [{ id: 'whatsapp', label: 'WhatsApp clients', Icon: MessageCircle, active: activeTab === 'whatsapp', action: () => setActiveTab('whatsapp'), count: whatsappUnread || undefined, alert: whatsappUnread > 0 }] : []),
           { id: 'billing-weeks', label: 'Onboardings par semaine', Icon: CalendarClockIcon, active: activeTab === 'billing-weeks', action: () => setActiveTab('billing-weeks') },
           { id: 'statistics', label: 'Statistiques', Icon: ChartColumn, active: activeTab === 'statistics', action: () => setActiveTab('statistics') },
           ...(canViewCalls ? [{ id: 'calls', label: 'Tracking des appels', Icon: Phone, active: activeTab === 'calls', action: () => setActiveTab('calls') }] : []),
@@ -1529,7 +1589,7 @@ export default function TrackingSheetFinance() {
         ],
       },
     ];
-  }, [activeTab, viewFilter, viewCounts, exportToExcel, exportedRows.length, canViewCalls, showValidations, pendingValidations, pendingStateReviews, promiseRows.length]);
+  }, [activeTab, viewFilter, viewCounts, exportToExcel, exportedRows.length, canViewCalls, canViewWhatsApp, whatsappUnread, whatsappMine, showValidations, pendingValidations, pendingStateReviews, promiseRows.length]);
 
   if (!authChecked) {
     return null;
@@ -1585,7 +1645,7 @@ export default function TrackingSheetFinance() {
         {/* Main content area — flex column pour que le tableau prenne tout
             l'espace vertical restant (refonte 2026-05-11 : tableau pleine
             hauteur comme Google Sheets, scrollbar horizontale en bas écran). */}
-        <div ref={stageRef} className={`tsf-scroll tsf-stage${docTab ? ' is-doc' : ''}`} style={{
+        <div ref={stageRef} className={`tsf-scroll tsf-stage${docTab ? ' is-doc' : ''}${activeTab === 'whatsapp' ? ' is-chat' : ''}`} style={{
           flex: 1,
           // Tableau et appels : la vue occupe la hauteur et défile en elle-même. Les autres onglets sont des
           // pages : c'est toute la zone qui défile, titre compris, où que soit le pointeur.
@@ -1600,7 +1660,7 @@ export default function TrackingSheetFinance() {
           <TitleBlock
             kpis={kpis}
             loading={loading}
-            showKpis={activeTab !== 'calls' && activeTab !== 'validations' && activeTab !== 'promises' && activeTab !== 'sequences' && activeTab !== 'statistics'}
+            showKpis={activeTab !== 'calls' && activeTab !== 'whatsapp' && activeTab !== 'validations' && activeTab !== 'promises' && activeTab !== 'sequences' && activeTab !== 'statistics'}
             view={activeTab === 'all' ? viewFilter : 'all'}
             pendingCount={exportedRows.filter((r) => r.pending).length}
           />
@@ -1610,6 +1670,9 @@ export default function TrackingSheetFinance() {
             activeTab={activeTab}
             setActiveTab={setActiveTab}
             canViewCalls={canViewCalls}
+            canViewWhatsApp={canViewWhatsApp}
+            whatsappUnread={whatsappUnread || 0}
+            whatsappMine={whatsappMine}
             canValidate={showValidations}
             pendingValidations={pendingValidations}
             pendingStateReviews={pendingStateReviews}
@@ -1733,6 +1796,8 @@ export default function TrackingSheetFinance() {
                 <BillingWeeksView readOnly={readOnly} />
               ) : activeTab === 'sequences' ? (
                 <SequencesView onOpenClient={openClientById} readOnly={readOnly} />
+              ) : activeTab === 'whatsapp' && canViewWhatsApp ? (
+                <WhatsAppView onOpenClient={openClientById} canOpenClient={canOpenClient} onUnread={onWhatsappUnread} />
               ) : activeTab === 'statistics' ? (
                 <StatisticsView onOpenClient={openClientById} canOpenClient={canOpenClient} />
               ) : (
@@ -1833,7 +1898,7 @@ function FinanceMenu({ sections }) {
   const shared = useMemo(() => [
     ...sections.map((sec) => ({ key: `finance-${sec.key}`, label: sec.label, items: sec.items.map((it) => ({
       id: it.id, label: it.label, icon: it.Icon ? <it.Icon size={16} strokeWidth={1.9} /> : null, disabled: !!it.disabled,
-      badge: it.count ? { value: it.count, tone: 'muted' } : undefined,
+      badge: it.count ? { value: it.count, tone: it.alert ? 'alert' : 'muted' } : undefined,
     })) })),
     ...(pages.length ? [{ key: 'pages', label: 'Mes pages', items: pages.map((p) => ({ id: p.id, label: p.label, icon: p.icon })) }] : []),
   ], [sections, pages]);
@@ -2416,153 +2481,176 @@ function RelanceMonthPicker({ selected, onChange }) {
   );
 }
 
-// Les puces se calent sur la largeur réellement disponible (barre latérale,
-// zoom, mode embarqué, police du poste) : on mesure leur texte dans le
-// navigateur et on prend la plus grande taille qui laisse toutes les puces sur
-// une seule ligne, à CHIP_ROW_MARGIN px du bord droit. Une seule variable, --chip-t
-// (0 = compact, 1 = taille d'origine), posée sur la rangée : pas de nouveau
-// rendu React, donc pas d'animation parasite de la pastille active.
-const CHIP_ROW_MARGIN = 6;
-const CHIP_MIN = { font: 10, count: 9, padX: 4, height: 22, gap: 2 };
-const CHIP_MAX = { font: 12.5, count: 11, padX: 12, height: 28, gap: 6 };
-const chipCss = (key) => `calc(${CHIP_MIN[key]}px + ${CHIP_MAX[key] - CHIP_MIN[key]}px * var(--chip-t, 1))`;
-const chipDims = (t) => Object.fromEntries(
-  Object.keys(CHIP_MIN).map((k) => [k, CHIP_MIN[k] + (CHIP_MAX[k] - CHIP_MIN[k]) * t]),
-);
+// Puce d'une vue-filtre : la pastille sombre glisse jusqu'à la puce (ou au menu) qui porte la vue active.
+// `menu` : bouton qui ouvre d'autres filtres, reconnaissable à sa forme (coins arrondis, fond teinté) et à sa flèche.
+function ViewChip({ active, menu = false, label, count, children, ...rest }) {
+  const radius = menu ? 10 : 999;
+  const restBg = menu && !active ? N.softHover : 'transparent';
+  const open = rest['aria-expanded'] === true;
+  return (
+    <button
+      type="button"
+      {...rest}
+      style={{
+        position: 'relative',
+        display: 'inline-flex', alignItems: 'center', gap: 6,
+        height: menu ? 30 : 28, padding: menu ? '0 4px 0 10px' : '0 12px',
+        border: `1px solid ${active ? 'transparent' : open ? N.text : menu ? '#dcd7cf' : N.border}`,
+        borderRadius: radius,
+        background: restBg,
+        cursor: 'pointer',
+        fontFamily: 'inherit',
+        fontSize: 12.5,
+        fontWeight: active ? 600 : 500,
+        color: active ? '#ffffff' : menu ? N.text : N.textMuted,
+        transition: 'color 0.18s ease, border-color 0.18s ease',
+        whiteSpace: 'nowrap',
+      }}
+      onMouseEnter={(e) => { if (!active) e.currentTarget.style.background = N.sideHover; }}
+      onMouseLeave={(e) => { e.currentTarget.style.background = restBg; }}
+    >
+      {active && (
+        <motion.span
+          layoutId="tsf-view-chip-pill"
+          transition={{ type: 'spring', stiffness: 480, damping: 38 }}
+          style={{
+            position: 'absolute', inset: -1,
+            background: N.text,
+            borderRadius: radius,
+          }}
+        />
+      )}
+      <span style={{ position: 'relative', zIndex: 1 }}>{label}</span>
+      {count !== undefined && (
+        <span style={{
+          position: 'relative', zIndex: 1,
+          fontSize: 11, fontWeight: 500,
+          fontVariantNumeric: 'tabular-nums',
+          color: active ? 'rgba(255,255,255,0.72)' : N.textFaint,
+        }}>
+          {count}
+        </span>
+      )}
+      {children}
+    </button>
+  );
+}
 
-function fitChipRow(row) {
-  const chips = Array.from(row.querySelectorAll('[data-chip]'));
-  const avail = row.clientWidth - CHIP_ROW_MARGIN;
-  if (chips.length < 2 || avail <= 0) return;
-  let t = Number.parseFloat(row.style.getPropertyValue('--chip-t'));
-  if (!Number.isFinite(t)) t = 1;
-  // Le texte mesuré à la taille courante sert à prédire la largeur à une autre
-  // taille ; on re-mesure après chaque réglage pour corriger l'écart.
-  for (let pass = 0; pass < 4; pass += 1) {
-    const cur = chipDims(t);
-    const parts = chips.map((c) => ({
-      label: c.querySelector('[data-chip-label]').getBoundingClientRect().width,
-      count: c.querySelector('[data-chip-count]')?.getBoundingClientRect().width ?? 0,
-    }));
-    const widthAt = (x) => {
-      const d = chipDims(x);
-      return parts.reduce((sum, p) => sum + 2 + 2 * d.padX + p.label * (d.font / cur.font)
-        + (p.count ? d.gap + p.count * (d.count / cur.count) : 0), 0) + (parts.length - 1) * d.gap;
+// Menu d'une famille de vues. Fermé sur une de ses vues, il la nomme avec son compteur.
+function ViewGroupMenu({ group, active, onChange, counts }) {
+  const [open, setOpen] = useState(false);
+  const anchorRef = useRef(null);
+  const close = useCallback(() => setOpen(false), []);
+  const current = group.views.includes(active) ? VIEW_FILTERS.find((v) => v.key === active) : null;
+  const GroupIcon = group.Icon;
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      anchorRef.current?.querySelector('button')?.focus();
     };
-    let next = 1;
-    if (widthAt(1) > avail) {
-      if (widthAt(0) >= avail) {
-        next = 0;
-      } else {
-        let lo = 0;
-        let hi = 1;
-        for (let i = 0; i < 24; i += 1) {
-          const mid = (lo + hi) / 2;
-          if (widthAt(mid) <= avail) lo = mid; else hi = mid;
-        }
-        next = Math.floor(lo * 1000) / 1000;
-      }
-    }
-    if (Math.abs(next - t) < 0.002) break;
-    t = next;
-    row.style.setProperty('--chip-t', String(t));
-  }
-  // Garde-fou : si une puce est quand même passée à la ligne, on réduit.
-  for (let guard = 0; guard < 40 && t > 0
-    && chips[chips.length - 1].offsetTop - chips[0].offsetTop > 2; guard += 1) {
-    t = Math.max(0, t - 0.01);
-    row.style.setProperty('--chip-t', String(t));
-  }
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
+
+  return (
+    <span ref={anchorRef} style={{ display: 'inline-flex' }}>
+      <ViewChip
+        menu
+        active={!!current}
+        label={(
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <GroupIcon size={13} style={{ flexShrink: 0, color: current ? '#ffffff' : N.textMuted }} />
+            {!current || current.label === group.label ? group.label : `${group.label} · ${current.label}`}
+          </span>
+        )}
+        count={current ? counts?.[current.key] : undefined}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span aria-hidden="true" style={{
+          position: 'relative', zIndex: 1,
+          display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+          width: 20, height: 20, borderRadius: 6,
+          background: current ? 'rgba(255,255,255,0.18)' : '#ffffff',
+          boxShadow: current ? 'none' : '0 1px 2px rgba(50,40,30,.14)',
+        }}>
+          <ChevronDown size={13} strokeWidth={2.4} style={{
+            transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.18s ease',
+          }} />
+        </span>
+      </ViewChip>
+      <PortalDropdown open={open} anchorRef={anchorRef} onClose={close} minWidth={250}
+        panelStyle={{ borderRadius: 14, padding: 5 }}>
+        <div role="menu" aria-label={group.label}>
+          {group.views.map((key) => {
+            const view = VIEW_FILTERS.find((v) => v.key === key);
+            const on = active === key;
+            const Icon = VIEW_MENU_ICONS[key];
+            return (
+              <button
+                key={key}
+                type="button"
+                role="menuitemradio"
+                aria-checked={on}
+                onClick={() => { onChange(key); setOpen(false); }}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 9, width: '100%',
+                  border: 'none', borderRadius: 9, cursor: 'pointer',
+                  background: on ? N.sideHover : 'transparent',
+                  padding: '8px 10px', fontFamily: 'inherit', fontSize: 12.5,
+                  fontWeight: on ? 600 : 500, color: N.text,
+                  textAlign: 'left', whiteSpace: 'nowrap',
+                }}
+                onMouseEnter={(e) => { e.currentTarget.style.background = N.sideHover; }}
+                onMouseLeave={(e) => { e.currentTarget.style.background = on ? N.sideHover : 'transparent'; }}
+              >
+                {Icon && <Icon size={14} style={{ flexShrink: 0, color: on ? N.text : N.textMuted }} />}
+                <span style={{ flex: 1 }}>{view.label}</span>
+                <span style={{ fontSize: 11, fontWeight: 500, color: N.textFaint, fontVariantNumeric: 'tabular-nums' }}>
+                  {counts?.[key]}
+                </span>
+                <Check size={13} strokeWidth={2.4} style={{ flexShrink: 0, visibility: on ? 'visible' : 'hidden' }} />
+              </button>
+            );
+          })}
+        </div>
+      </PortalDropdown>
+    </span>
+  );
 }
 
 function ViewChips({ active, onChange, counts, lateOnboarding, onLateOnboardingChange, onboardingPhase, onOnboardingPhaseChange,
   relanceMonths, onRelanceMonthsChange, creanceAge, onCreanceAgeChange,
   optilexPhase = 'all', onOptilexPhaseChange, optilexPhaseCounts, noShowPhase = 'noshow', onNoShowPhaseChange, noShowPhaseCounts }) {
-  const rowRef = useRef(null);
-  // Après chaque rendu (compteurs, puce active : le texte change de largeur).
-  useLayoutEffect(() => {
-    if (rowRef.current) fitChipRow(rowRef.current);
-  });
-  // Changement de largeur de la rangée, et polices fraîchement chargées.
-  useEffect(() => {
-    const row = rowRef.current;
-    if (!row) return undefined;
-    let raf = 0;
-    let lastWidth = row.clientWidth;
-    const refit = () => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => fitChipRow(row));
-    };
-    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
-      if (row.clientWidth !== lastWidth) { lastWidth = row.clientWidth; refit(); }
-    });
-    ro?.observe(row);
-    document.fonts?.ready?.then(refit);
-    document.fonts?.addEventListener?.('loadingdone', refit);
-    return () => {
-      cancelAnimationFrame(raf);
-      ro?.disconnect();
-      document.fonts?.removeEventListener?.('loadingdone', refit);
-    };
-  }, []);
+  const hasSubFilter = ['onboarding', 'retard_mois', 'creances', 'attente_optilex', 'no_show'].includes(active);
   return (
-    <div ref={rowRef} style={{
-      display: 'flex', alignItems: 'center', gap: chipCss('gap'),
+    <div style={{
+      display: 'flex', alignItems: 'center', gap: 6,
       padding: '10px 0 2px',
       flexWrap: 'wrap',
     }}>
-      {VIEW_FILTERS.map((v) => {
-        const isActive = active === v.key;
-        const count = counts?.[v.key];
-        return (
-          <button
-            key={v.key}
-            type="button"
-            data-chip
-            onClick={() => onChange(v.key)}
-            style={{
-              position: 'relative',
-              display: 'inline-flex', alignItems: 'center', gap: chipCss('gap'),
-              height: chipCss('height'), padding: `0 ${chipCss('padX')}`,
-              border: `1px solid ${isActive ? 'transparent' : N.border}`,
-              borderRadius: 999,
-              background: 'transparent',
-              cursor: 'pointer',
-              fontFamily: 'inherit',
-              fontSize: chipCss('font'),
-              fontWeight: isActive ? 600 : 500,
-              color: isActive ? '#ffffff' : N.textMuted,
-              transition: 'color 0.18s ease, border-color 0.18s ease',
-              whiteSpace: 'nowrap',
-            }}
-            onMouseEnter={(e) => { if (!isActive) e.currentTarget.style.background = N.sideHover; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
-          >
-            {isActive && (
-              <motion.span
-                layoutId="tsf-view-chip-pill"
-                transition={{ type: 'spring', stiffness: 480, damping: 38 }}
-                style={{
-                  position: 'absolute', inset: -1,
-                  background: N.text,
-                  borderRadius: 999,
-                }}
-              />
-            )}
-            <span data-chip-label style={{ position: 'relative', zIndex: 1 }}>{v.label}</span>
-            {count !== undefined && (
-              <span data-chip-count style={{
-                position: 'relative', zIndex: 1,
-                fontSize: chipCss('count'), fontWeight: 500,
-                fontVariantNumeric: 'tabular-nums',
-                color: isActive ? 'rgba(255,255,255,0.72)' : N.textFaint,
-              }}>
-                {count}
-              </span>
-            )}
-          </button>
-        );
-      })}
+      {PRIMARY_VIEWS.map((key) => (
+        <ViewChip
+          key={key}
+          active={active === key}
+          label={VIEW_FILTERS.find((v) => v.key === key).label}
+          count={counts?.[key]}
+          aria-pressed={active === key}
+          onClick={() => onChange(key)}
+        />
+      ))}
+      <span aria-hidden="true" style={{ width: 1, height: 18, margin: '0 4px', background: N.border }} />
+      {VIEW_GROUPS.map((group) => (
+        <ViewGroupMenu key={group.key} group={group} active={active} onChange={onChange} counts={counts} />
+      ))}
+      {/* Sous-filtres propres à la vue active. */}
+      {hasSubFilter && (
+        <span aria-hidden="true" style={{ width: 1, height: 18, marginLeft: 4, background: N.border }} />
+      )}
       <AnimatePresence initial={false}>
         {active === 'onboarding' && (
           <motion.div
@@ -3235,7 +3323,7 @@ function HiddenColsPill({ hiddenKeys, labels, onShowCol, onShowAll }) {
 }
 
 function TabRow({
-  activeTab, setActiveTab, canViewCalls = false, canValidate = false, pendingValidations = 0, pendingStateReviews = 0,
+  activeTab, setActiveTab, canViewCalls = false, canViewWhatsApp = false, whatsappUnread = 0, whatsappMine = 0, canValidate = false, pendingValidations = 0, pendingStateReviews = 0,
   promiseCount = 0,
   period, setPeriod,
   searchQuery, setSearchQuery, searchResultCount,
@@ -3261,6 +3349,10 @@ function TabRow({
       countTitle: `${promiseCount} client${promiseCount > 1 ? 's' : ''} avec une promesse de règlement` },
     // Les emails et SMS envoyés par la finance : remise, ouvertures (dev 2026-09-29).
     { key: 'sequences', label: 'Séquences', Icon: MailCheck },
+    // Les échanges WhatsApp avec les clients (dev 03/12/2026).
+    ...(canViewWhatsApp ? [{ key: 'whatsapp', label: 'WhatsApp', Icon: MessageCircle, count: whatsappUnread, alert: whatsappUnread > 0,
+      countTitle: whatsappMine > 0 ? `${whatsappMine} réponse${whatsappMine > 1 ? 's' : ''} de vos clients`
+        : `${whatsappUnread} message${whatsappUnread > 1 ? 's' : ''} non lu${whatsappUnread > 1 ? 's' : ''}` }] : []),
     // Ce que paie un client, les ventes et leur paiement, rétractations et no show (dev 2026-11-10).
     { key: 'statistics', label: 'Statistiques', Icon: ChartColumn },
     ...(canViewCalls ? [{ key: 'calls', label: 'Tracking des appels', Icon: Phone }] : []),
@@ -3269,9 +3361,42 @@ function TabRow({
     ...(canValidate ? [{ key: 'validations', label: 'Validations', Icon: CheckCircle2, count: pendingValidations }] : []),
   ];
 
+  // Toujours sur une ligne : on essaie le palier le plus large, puis on resserre tant que ça déborde. Tout se
+  // mesure dans le même passage, avant l'affichage : rien ne saute à l'écran.
+  const tabsRef = useRef(null);
+  const [fit, setFit] = useState(0);
+  const tabsSignature = tabs.map((t) => `${t.key}:${t.count || 0}`).join('|');
+  useLayoutEffect(() => {
+    const el = tabsRef.current;
+    if (!el) return undefined;
+    // Largeur voulue = somme des onglets visibles, espaces et marges. Pas scrollWidth : la pastille de l'onglet
+    // ouvert, en glissant d'un onglet à l'autre, le fausse le temps de l'animation.
+    const overflows = () => {
+      const css = getComputedStyle(el);
+      const shown = [...el.children].filter((child) => child.offsetWidth > 0);
+      const wanted = shown.reduce((sum, child) => sum + child.offsetWidth, 0)
+        + (parseFloat(css.columnGap) || 0) * Math.max(0, shown.length - 1)
+        + parseFloat(css.paddingLeft) + parseFloat(css.paddingRight)
+        + parseFloat(css.borderLeftWidth) + parseFloat(css.borderRightWidth);
+      return wanted > el.parentElement.clientWidth + 0.5;
+    };
+    const settle = () => {
+      let level = 0;
+      el.dataset.fit = '0';
+      while (level < 3 && overflows()) { level += 1; el.dataset.fit = String(level); }
+      setFit(level);
+      if (level === 3) el.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    };
+    settle();
+    const observer = new ResizeObserver(settle);
+    observer.observe(el.parentElement);
+    document.fonts?.ready.then(settle).catch(() => {});
+    return () => observer.disconnect();
+  }, [tabsSignature, activeTab]);
+
   // Scope, mois, recherche, filtres, export : sans objet sur les appels, les
   // validations et les séquences. Leur ligne reste là, vide, pour que rien ne bouge.
-  const showTools = activeTab !== 'calls' && activeTab !== 'validations' && activeTab !== 'sequences' && activeTab !== 'statistics';
+  const showTools = activeTab !== 'calls' && activeTab !== 'whatsapp' && activeTab !== 'validations' && activeTab !== 'sequences' && activeTab !== 'statistics';
 
   return (
     <>
@@ -3281,8 +3406,8 @@ function TabRow({
       gap: 6,
     }}>
       {/* Tabs */}
-      <div className="tsf-tabs" role="tablist" aria-label="Vues de la page Finance" style={{
-        display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 2,
+      <div ref={tabsRef} data-fit={fit} className="tsf-tabs" role="tablist" aria-label="Vues de la page Finance" style={{
+        display: 'flex', alignItems: 'center',
         padding: 3, borderRadius: 13,
         background: N.softHover, border: `1px solid ${N.border}`,
       }}>
@@ -3298,13 +3423,11 @@ function TabRow({
               onClick={() => setActiveTab(t.key)}
               style={{
                 position: 'relative',
-                display: 'inline-flex', alignItems: 'center', gap: 7,
-                padding: '6px 11px',
+                display: 'inline-flex', alignItems: 'center',
                 border: 'none',
                 background: 'transparent',
                 cursor: 'pointer',
                 fontFamily: 'inherit',
-                fontSize: 13,
                 fontWeight: active ? 500 : 400,
                 color: active ? N.text : N.textMuted,
                 borderRadius: 10,
@@ -3320,15 +3443,21 @@ function TabRow({
               <t.Icon className="tsf-tab-ic" size={14} strokeWidth={1.75} style={{ color: active ? N.text : N.textFaint }} />
               <span style={{ position: 'relative' }}>{t.label}</span>
               {t.count > 0 && (
-                <span title={t.countTitle || `${t.count} demande${t.count > 1 ? 's' : ''} en attente`} style={{
+                // Pastille d'alerte (WhatsApp, dev 07/12/2026) : rouge plein, chiffre blanc et gras, petit halo ; elle
+                // rebondit quand le nombre change, pour qu'un nouveau message se voie sans recharger.
+                <motion.span key={t.alert ? t.count : 'calm'} title={t.countTitle || `${t.count} demande${t.count > 1 ? 's' : ''} en attente`}
+                  initial={t.alert ? { scale: 0.6 } : false} animate={{ scale: 1 }}
+                  transition={{ type: 'spring', stiffness: 620, damping: 22 }} style={{
                   position: 'relative',
                   minWidth: 18, height: 18, padding: '0 5px', borderRadius: 999,
-                  background: '#fdf1e6', color: '#c2500e', border: '1px solid #f8d4ba',
-                  fontSize: 11, fontWeight: 500, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                  ...(t.alert ? { background: '#e5484d', color: '#fff', border: '1px solid #d93d42', fontWeight: 650,
+                    minWidth: 20, height: 20, padding: '0 6px', fontSize: 11.5, boxShadow: '0 0 0 3px rgba(229, 72, 77, 0.16)' }
+                    : { background: '#fdf1e6', color: '#c2500e', border: '1px solid #f8d4ba', fontWeight: 500, fontSize: 11 }),
+                  display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
                   fontVariantNumeric: 'tabular-nums',
                 }}>
                   {t.count}
-                </span>
+                </motion.span>
               )}
             </button>
           );

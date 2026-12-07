@@ -886,7 +886,7 @@ export const PROFILE_CHANGE_LABELS = {
   rdv_onboarding: "RDV d'onboarding",
   // Rendez-vous retenu par la Finance (départ de facturation), distinct de celui du CSM.
   finance_onboarding_date: "RDV d'onboarding (facturation)",
-  responsible: 'Responsable',
+  responsible: 'Référente',
 };
 
 // ── Visual hints for cells ───────────────────────────────────────────────

@@ -2,7 +2,7 @@
 
    Refonte du 10/11/2026, sur le modèle de la fiche du board Owner / Opti'Lex :
    pas de barre d'en-tête (la croix flotte hors du panneau), le nom du client,
-   les chiffres, un groupe « Suivi » en lignes de propriétés, puis les rubriques
+   l'état et les faits datés, les chiffres, puis les rubriques
    en onglets soulignés. Le contenu, les composants et leur comportement sont
    inchangés ; un onglet masqué reste monté (attribut `hidden`).
 
@@ -114,18 +114,95 @@
   outline-offset: 2px;
 }
 
-/* ── Suivi : état et responsable en lignes de propriétés ─────────────── */
-.fd-suivi {
-  margin: 20px -10px 0;
+/* ── Situation : l'état puis les faits datés, sous le numéro client ──── */
+.fd-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px 8px;
+  margin-top: 10px;
 }
-.fd-suivi .fd-prop {
-  grid-template-columns: 130px minmax(0, 1fr);
+.fd-status-etat {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 23px;
 }
-.fd-suivi-facts {
-  padding: 0 10px;
+
+/* ── Copie en un clic : nom, société, n°, e-mail, téléphone, SIREN ───── */
+.fd-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.14s ease;
 }
-.fd-suivi-facts:empty {
-  display: none;
+.fd-copy:hover {
+  color: #1c1b19;
+}
+.fd-copy:focus-visible {
+  outline: 2px solid #1c1b19;
+  outline-offset: 2px;
+}
+.fd-copy-t {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fd-copy.is-line .fd-copy-t {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fd-copy.is-name .fd-copy-t {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.fd-copy > svg {
+  flex-shrink: 0;
+  opacity: 0.35;
+  transition: opacity 0.14s ease;
+}
+.fd-copy.is-quiet > svg {
+  opacity: 0;
+}
+.fd-copy:hover > svg,
+.fd-copy:focus-visible > svg {
+  opacity: 0.8;
+}
+button.fd-meta-chip.fd-copy {
+  padding: 0 8px;
+  border: 1px solid #e3ded6;
+  border-radius: 7px;
+  background: #f1eee9;
+  color: #4a4540;
+  font-size: 12px;
+  font-weight: 500;
+}
+button.fd-meta-chip.fd-copy:hover {
+  border-color: #d8d3cb;
+  color: #1c1b19;
+}
+.fd-copy[data-copied="true"],
+button.fd-meta-chip.fd-copy[data-copied="true"] {
+  color: #0b7a4b;
+}
+.fd-copy[data-copied="true"] > svg {
+  opacity: 1;
+}
+@media (hover: none) {
+  .fd-copy.is-quiet > svg { opacity: 0.35; }
 }
 
 /* ── Onglets soulignés ───────────────────────────────────────────────── */
@@ -507,7 +584,9 @@
   .fd-tab,
   .fd-tab-n,
   .fd-link-btn,
-  .fd-link-btn svg {
+  .fd-link-btn svg,
+  .fd-copy,
+  .fd-copy > svg {
     transition: none;
   }
   .fd-tabpanel {

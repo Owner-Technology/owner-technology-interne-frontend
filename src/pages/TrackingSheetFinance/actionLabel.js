@@ -123,8 +123,8 @@ export function describeAction({ field, from, to, period = null, effectiveOn = n
     case 'do_not_call':
       return to === 'Oui' ? 'a indiqué que le client ne doit pas être rappelé' : 'a retiré la consigne « Ne pas rappeler »';
     case 'responsible':
-      if (isBlank(to)) return `a retiré le responsable${isBlank(from) ? '' : ` (${from})`}`;
-      return `a désigné ${to} comme responsable`;
+      if (isBlank(to)) return `a retiré la référente${isBlank(from) ? '' : ` (${from})`}`;
+      return `a désigné ${to} comme référente`;
     case 'payment_day':
       if (isBlank(to)) return "a remis la date de paiement sur le jour de l'onboarding";
       return `a fixé la date de paiement au ${to}${String(to) === '1' ? 'er' : ''} du mois${isBlank(from) ? '' : ` (au lieu du ${from})`}`;
