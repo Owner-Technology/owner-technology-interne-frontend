@@ -360,7 +360,7 @@ export default function WhatsAppView({ onOpenClient, canOpenClient, onUnread }) 
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => { apiClient.get(`${ROOT}/people`).then((d) => setPeople(d.people)).catch(() => {}); }, []);
-  useVisibleInterval(load, 10000);
+  useVisibleInterval(load, 4000);
 
   const refresh = async () => { setBusy(true); await load(); setTimeout(() => setBusy(false), 500); };
   const canWrite = data?.can_write;
