@@ -103,7 +103,10 @@
 .wb-via-label { display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 13.5px; font-weight: 500; color: var(--ink); }
 .wb-via-label i { flex: none; width: 9px; height: 9px; border-radius: 50%; }
 .wb-via-sub { font-size: 12.5px; color: var(--ink-2); }
-.wb-row.is-phase { grid-template-columns: 150px minmax(0, 1fr) 48px 84px 60px; }
+.wb-row.is-phase { grid-template-columns: 140px minmax(0, 1fr) 54px 46px 50px 78px 56px; }
+.wb-row.is-phase .wb-bar.is-segments { transform-origin: left center; }
+.wb-col-key { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.wb-col-key i { flex: none; width: 8px; height: 8px; border-radius: 50%; }
 .wb-row.is-phase > :nth-child(n+3) { text-align: right; }
 
 /* Les mois qu'elle a portés : par mois, l'ARR signé face à la dépense Meta, sur la même échelle en euros. */
@@ -150,8 +153,8 @@
 @media (prefers-reduced-motion: reduce) { .wb-skel { animation: none; } .wb-grid { transition: none; } }
 @media (max-width: 760px) {
   .wb-big { font-size: 44px; }
-  .wb-row.is-phase { grid-template-columns: 124px minmax(0, 1fr) 44px 76px; }
-  .wb-row.is-phase > :nth-child(5) { display: none; }
+  .wb-row.is-phase { grid-template-columns: 116px minmax(0, 1fr) 50px 40px 46px; }
+  .wb-row.is-phase > :nth-child(n+6) { display: none; }
   .wb-row.is-step { grid-template-columns: 120px 36px minmax(0, 1fr) 124px; }
   .wb-row.is-who, .wb-row.is-who.is-head { grid-template-columns: minmax(0, 1fr) 36px 60px 100px; }
   .wb-row.is-who > :nth-child(5) { display: none; }

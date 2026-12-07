@@ -317,17 +317,24 @@ function LifeCard({ c }) {
 }
 
 // D'où viennent les ventes : qui a posé le RDV (deux grands chiffres, la part de chacun sur une barre), puis à quel
-// moment (une ligne par phase, dans l'ordre du temps, barres sur la même échelle, teintes de la frise).
+// moment, chaque moment coupé en deux : les ventes d'un RDV posé par un setter, celles d'un RDV pris par le lien (dev
+// 07/12/2026). Une ligne par phase, dans l'ordre du temps, barres sur la même échelle ; la teinte dit qui a posé le RDV,
+// la même en haut et en bas, et la pastille de la ligne reprend la teinte de la phase dans la frise.
 const VIA = [
-  { key: 'setter', label: 'RDV posé par un setter', color: '#2b2927' },
-  { key: 'link', label: 'RDV pris par le lien du webinaire', color: '#b9b2a8' },
+  { key: 'setter', label: 'RDV posé par un setter', short: 'Setter', color: '#2b2927' },
+  { key: 'link', label: 'RDV pris par le lien du webinaire', short: 'Lien', color: '#b9b2a8' },
 ];
 function SourcesCard({ c }) {
   const kept = c.sales.filter((s) => !s.retracted);
   const total = c.phases.reduce((t, x) => t + x.sales, 0);
   const via = VIA.map((v) => ({ ...v, n: c.via?.[v.key] || 0, arr: kept.reduce((t, s) => t + (s.via === v.key ? s.arr_eur || 0 : 0), 0) }));
   const viaTotal = via.reduce((t, v) => t + v.n, 0);
-  const max = Math.max(1, ...c.phases.map((x) => x.sales));
+  const rows = PHASE_ORDER.map((k) => {
+    const mine = kept.filter((s) => s.phase === k);
+    return { key: k, sales: mine.length, arr: mine.reduce((t, s) => t + (s.arr_eur || 0), 0),
+      setter: mine.filter((s) => s.via === 'setter').length, link: mine.filter((s) => s.via === 'link').length };
+  });
+  const max = Math.max(1, ...rows.map((x) => x.sales));
   return (
     <Card title={`D'où viennent les ${plural(total, 'vente', 'ventes')}`} className="wb-sources">
       {total === 0 ? <Empty>Aucune vente signée pour cette cohorte.</Empty> : (
@@ -350,19 +357,28 @@ function SourcesCard({ c }) {
           <section className="wb-block">
             <h4 className="wb-micro">À quel moment</h4>
             <div className="wb-rows fst-num">
-              <div className="wb-row is-phase is-head"><span /><span /><span>Ventes</span><span>ARR</span><span>Part</span></div>
-              {PHASE_ORDER.map((k) => {
-                const x = c.phases.find((ph) => ph.key === k) || { sales: 0, arr_eur: 0 };
-                return (
-                  <div key={k} className="wb-row is-phase">
-                    <span className="wb-row-name"><i style={{ background: PHASES[k].color }} />{PHASES[k].label}</span>
-                    <Bar value={x.sales} max={max} color={PHASES[k].color} />
-                    <b>{x.sales}</b>
-                    <span>{x.sales ? euros(x.arr_eur) : '–'}</span>
-                    <span>{x.sales ? share(x.sales, total) : '–'}</span>
-                  </div>
-                );
-              })}
+              <div className="wb-row is-phase is-head">
+                <span /><span />
+                {VIA.map((v) => <span key={v.key} className="wb-col-key"><i style={{ background: v.color }} />{v.short}</span>)}
+                <span>Ventes</span><span>ARR</span><span>Part</span>
+              </div>
+              {rows.map((x) => (
+                <div key={x.key} className="wb-row is-phase">
+                  <span className="wb-row-name"><i style={{ background: PHASES[x.key].color }} />{PHASES[x.key].label}</span>
+                  <span className="wb-bar" aria-hidden="true">
+                    {x.sales > 0 && (
+                      <Motion.span className="wb-bar is-segments" style={{ width: `${(x.sales / max) * 100}%` }}
+                        initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.6, ease: EASE }}>
+                        {VIA.filter((v) => x[v.key] > 0).map((v) => <i key={v.key} style={{ flexGrow: x[v.key], background: v.color }} />)}
+                      </Motion.span>
+                    )}
+                  </span>
+                  {VIA.map((v) => (x[v.key] ? <b key={v.key}>{x[v.key]}</b> : <span key={v.key}>–</span>))}
+                  <b>{x.sales}</b>
+                  <span>{x.sales ? euros(x.arr) : '–'}</span>
+                  <span>{x.sales ? share(x.sales, total) : '–'}</span>
+                </div>
+              ))}
             </div>
           </section>
         </>
