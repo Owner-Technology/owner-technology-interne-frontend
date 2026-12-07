@@ -531,19 +531,28 @@ export default function TrackingSheetFinance() {
     return () => { live = false; };
   }, [authChecked]);
   // WhatsApp clients (dev 03/12/2026) : l'onglet n'existe que si le serveur répond (rôles de la finance) ; sa pastille
-  // compte les messages de clients pas encore lus, relue toutes les 30 s quand l'onglet du navigateur est visible.
-  // Elle passe au rouge quand l'un d'eux vient d'un de mes clients (dev 03/12/2026 : « un petit truc rouge »).
+  // compte les messages de clients pas encore lus. Elle se met à jour sans recharger la page (dev 07/12/2026) : relue
+  // toutes les 5 s quand l'onglet du navigateur est visible, et tout de suite quand on revient sur la page. Rouge plein
+  // dès qu'un message attend (dev 07/12/2026 : « faut vraiment que ce soit bien rouge »).
   const [whatsappUnread, setWhatsappUnread] = useState(null);
   const [whatsappMine, setWhatsappMine] = useState(0);
   useEffect(() => {
     if (!authChecked) return;
     let live = true;
+    // Une erreur passagère (réseau, bascule du serveur) garde la dernière valeur : l'onglet ne clignote pas.
     const read = () => apiClient.get('/api/v1/finance-whatsapp/unread')
       .then(data => { if (live) { setWhatsappUnread(Number(data?.unread) || 0); setWhatsappMine(Number(data?.mine) || 0); } })
-      .catch(() => { if (live) setWhatsappUnread(null); });
+      .catch(() => {});
+    const onShow = () => { if (document.visibilityState === 'visible') read(); };
     read();
-    const id = setInterval(() => { if (document.visibilityState === 'visible') read(); }, 30000);
-    return () => { live = false; clearInterval(id); };
+    const id = setInterval(onShow, 5000);
+    document.addEventListener('visibilitychange', onShow);
+    window.addEventListener('focus', onShow);
+    return () => {
+      live = false; clearInterval(id);
+      document.removeEventListener('visibilitychange', onShow);
+      window.removeEventListener('focus', onShow);
+    };
   }, [authChecked]);
   const canViewWhatsApp = whatsappUnread !== null;
   const onWhatsappUnread = useCallback((total, mine) => { setWhatsappUnread(total); setWhatsappMine(mine || 0); }, []);
@@ -1551,7 +1560,7 @@ export default function TrackingSheetFinance() {
           { id: 'losses',   label: 'Pertes',        Icon: LossIcon,    active: activeTab === 'losses',   action: () => setActiveTab('losses') },
           { id: 'promises', label: 'Promesses de règlement', Icon: Handshake, active: activeTab === 'promises', action: () => setActiveTab('promises'), count: promiseRows.length || undefined },
           { id: 'sequences', label: 'Suivi des séquences', Icon: MailCheck, active: activeTab === 'sequences', action: () => setActiveTab('sequences') },
-          ...(canViewWhatsApp ? [{ id: 'whatsapp', label: 'WhatsApp clients', Icon: MessageCircle, active: activeTab === 'whatsapp', action: () => setActiveTab('whatsapp'), count: whatsappUnread || undefined, alert: whatsappMine > 0 }] : []),
+          ...(canViewWhatsApp ? [{ id: 'whatsapp', label: 'WhatsApp clients', Icon: MessageCircle, active: activeTab === 'whatsapp', action: () => setActiveTab('whatsapp'), count: whatsappUnread || undefined, alert: whatsappUnread > 0 }] : []),
           { id: 'billing-weeks', label: 'Onboardings par semaine', Icon: CalendarClockIcon, active: activeTab === 'billing-weeks', action: () => setActiveTab('billing-weeks') },
           { id: 'statistics', label: 'Statistiques', Icon: ChartColumn, active: activeTab === 'statistics', action: () => setActiveTab('statistics') },
           ...(canViewCalls ? [{ id: 'calls', label: 'Tracking des appels', Icon: Phone, active: activeTab === 'calls', action: () => setActiveTab('calls') }] : []),
@@ -3341,7 +3350,7 @@ function TabRow({
     // Les emails et SMS envoyés par la finance : remise, ouvertures (dev 2026-09-29).
     { key: 'sequences', label: 'Séquences', Icon: MailCheck },
     // Les échanges WhatsApp avec les clients (dev 03/12/2026).
-    ...(canViewWhatsApp ? [{ key: 'whatsapp', label: 'WhatsApp', Icon: MessageCircle, count: whatsappUnread, alert: whatsappMine > 0,
+    ...(canViewWhatsApp ? [{ key: 'whatsapp', label: 'WhatsApp', Icon: MessageCircle, count: whatsappUnread, alert: whatsappUnread > 0,
       countTitle: whatsappMine > 0 ? `${whatsappMine} réponse${whatsappMine > 1 ? 's' : ''} de vos clients`
         : `${whatsappUnread} message${whatsappUnread > 1 ? 's' : ''} non lu${whatsappUnread > 1 ? 's' : ''}` }] : []),
     // Ce que paie un client, les ventes et leur paiement, rétractations et no show (dev 2026-11-10).
@@ -3434,16 +3443,21 @@ function TabRow({
               <t.Icon className="tsf-tab-ic" size={14} strokeWidth={1.75} style={{ color: active ? N.text : N.textFaint }} />
               <span style={{ position: 'relative' }}>{t.label}</span>
               {t.count > 0 && (
-                <span title={t.countTitle || `${t.count} demande${t.count > 1 ? 's' : ''} en attente`} style={{
+                // Pastille d'alerte (WhatsApp, dev 07/12/2026) : rouge plein, chiffre blanc et gras, petit halo ; elle
+                // rebondit quand le nombre change, pour qu'un nouveau message se voie sans recharger.
+                <motion.span key={t.alert ? t.count : 'calm'} title={t.countTitle || `${t.count} demande${t.count > 1 ? 's' : ''} en attente`}
+                  initial={t.alert ? { scale: 0.6 } : false} animate={{ scale: 1 }}
+                  transition={{ type: 'spring', stiffness: 620, damping: 22 }} style={{
                   position: 'relative',
                   minWidth: 18, height: 18, padding: '0 5px', borderRadius: 999,
-                  ...(t.alert ? { background: '#e5484d', color: '#fff', border: '1px solid #e5484d' }
-                    : { background: '#fdf1e6', color: '#c2500e', border: '1px solid #f8d4ba' }),
-                  fontSize: 11, fontWeight: 500, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                  ...(t.alert ? { background: '#e5484d', color: '#fff', border: '1px solid #d93d42', fontWeight: 650,
+                    minWidth: 20, height: 20, padding: '0 6px', fontSize: 11.5, boxShadow: '0 0 0 3px rgba(229, 72, 77, 0.16)' }
+                    : { background: '#fdf1e6', color: '#c2500e', border: '1px solid #f8d4ba', fontWeight: 500, fontSize: 11 }),
+                  display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
                   fontVariantNumeric: 'tabular-nums',
                 }}>
                   {t.count}
-                </span>
+                </motion.span>
               )}
             </button>
           );
