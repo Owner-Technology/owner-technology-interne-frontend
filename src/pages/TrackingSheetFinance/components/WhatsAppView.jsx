@@ -5,7 +5,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { motion as Motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import {
-  AlertCircle, ArrowLeft, Check, CheckCheck, ChevronDown, Clock3, ExternalLink, Lock, MessageCircle, MessageSquarePlus,
+  AlertCircle, Archive, ArchiveRestore, ArrowLeft, Check, CheckCheck, ChevronDown, Clock3, ExternalLink, Lock, MessageCircle, MessageSquarePlus,
   RefreshCw, Search, SendHorizontal, X,
 } from 'lucide-react';
 import apiClient from '../../../services/apiClient.js';
@@ -18,7 +18,10 @@ const FILTERS = [
   { key: 'all', label: 'Toutes' },
   { key: 'unread', label: 'Non lues' },
   { key: 'unknown', label: 'Inconnus' },
+  // Archivées (dev 07/12/2026) : rangées pour moi seulement ; un nouveau message du client les ressort.
+  { key: 'archived', label: 'Archivées' },
 ];
+const WRITER_FILTERS = new Set(['mine', 'unread', 'archived']);
 const SPRING = { type: 'spring', stiffness: 520, damping: 38, mass: 0.8 };
 const POP = { type: 'spring', stiffness: 620, damping: 26 };
 const EASE = [0.2, 0.75, 0.3, 1];
@@ -175,7 +178,7 @@ function Bubble({ message, tail, fresh }) {
   );
 }
 
-function Thread({ phone, people, onOpenClient, canOpenClient, onChanged, onBack }) {
+function Thread({ phone, people, onOpenClient, canOpenClient, onChanged, onBack, archived, onArchive }) {
   const [thread, setThread] = useState(null);
   const [error, setError] = useState('');
   const [draft, setDraft] = useState('');
@@ -281,6 +284,12 @@ function Thread({ phone, people, onOpenClient, canOpenClient, onChanged, onBack 
               {openable && <button type="button" className="wa-icon" title="Ouvrir la fiche du client" onClick={() => onOpenClient(client.id)}><ExternalLink size={17} /></button>}
             </>
           ) : <span className="wa-pill is-warn">Numéro inconnu du CRM</span>}
+          {canWrite && onArchive && (
+            <button type="button" className="wa-icon" title={archived ? 'Désarchiver' : 'Archiver'} aria-label={archived ? 'Désarchiver' : 'Archiver'}
+              onClick={() => onArchive(phone, !archived)}>
+              {archived ? <ArchiveRestore size={18} /> : <Archive size={18} />}
+            </button>
+          )}
         </div>
       </header>
 
@@ -344,7 +353,7 @@ export default function WhatsAppView({ onOpenClient, canOpenClient, onUnread }) 
   const [query, setQuery] = useState('');
   const [people, setPeople] = useState([]);
   const [newChat, setNewChat] = useState(false);
-  const scope = filter === 'unread' || filter === null ? 'all' : filter;
+  const scope = filter === 'unread' || filter === 'archived' || filter === null ? 'all' : filter;
 
   const load = useCallback(async () => {
     try {
@@ -366,13 +375,26 @@ export default function WhatsAppView({ onOpenClient, canOpenClient, onUnread }) 
   const canWrite = data?.can_write;
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    let list = data?.conversations || [];
+    let list = (data?.conversations || []).filter((c) => (filter === 'archived') === !!c.archived);
     if (filter === 'unread') list = list.filter((c) => c.unread > 0);
     if (!q) return list;
     return list.filter((c) => [conversationTitle(c), c.contact_name, c.wa_phone, c.client?.numero_client]
       .some((v) => String(v || '').toLowerCase().includes(q)));
   }, [data, query, filter]);
-  const emptyText = { mine: 'Aucune discussion avec vos clients', unread: 'Aucun message non lu', unknown: 'Aucun numéro inconnu' }[filter] || 'Aucune discussion';
+  const emptyText = { mine: 'Aucune discussion avec vos clients', unread: 'Aucun message non lu', unknown: 'Aucun numéro inconnu',
+    archived: 'Aucune discussion archivée' }[filter] || 'Aucune discussion';
+  const archivedCount = (data?.conversations || []).filter((c) => c.archived).length;
+  const selectedArchived = !!(data?.conversations || []).find((c) => c.wa_phone === selected)?.archived;
+  // Archiver range la discussion et referme le fil ; désarchiver la remet dans la liste et la garde ouverte.
+  const archive = async (phone, value) => {
+    try {
+      await apiClient.post(`${ROOT}/conversations/${phone}/archive`, { archived: value });
+      if (value) setSelected(null);
+      await load();
+    } catch (e) {
+      setError(e.message);
+    }
+  };
 
   return (
     <MotionConfig reducedMotion="user">
@@ -389,8 +411,10 @@ export default function WhatsAppView({ onOpenClient, canOpenClient, onUnread }) 
             {query && <button type="button" className="wa-clear" onClick={() => setQuery('')} aria-label="Effacer"><X size={14} /></button>}
           </div>
           <div className="wa-chips" role="group" aria-label="Discussions affichées">
-            {FILTERS.filter((f) => canWrite || (f.key !== 'mine' && f.key !== 'unread')).map((f) => (
-              <button key={f.key} type="button" className="wa-chip" aria-pressed={filter === f.key} onClick={() => setFilter(f.key)}>{f.label}</button>
+            {FILTERS.filter((f) => canWrite || !WRITER_FILTERS.has(f.key)).map((f) => (
+              <button key={f.key} type="button" className="wa-chip" aria-pressed={filter === f.key} onClick={() => setFilter(f.key)}>
+                {f.key === 'archived' && <Archive size={13} />}{f.label}{f.key === 'archived' && archivedCount > 0 ? ` · ${archivedCount}` : ''}
+              </button>
             ))}
           </div>
           <div className="wa-list">
@@ -412,7 +436,7 @@ export default function WhatsAppView({ onOpenClient, canOpenClient, onUnread }) 
             <Motion.div key={selected} className="wa-pane" initial={{ opacity: 0, x: 14 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}
               transition={{ duration: 0.2, ease: EASE }}>
               <Thread phone={selected} people={people} onOpenClient={onOpenClient} canOpenClient={canOpenClient}
-                onChanged={load} onBack={() => setSelected(null)} />
+                onChanged={load} onBack={() => setSelected(null)} archived={selectedArchived} onArchive={archive} />
             </Motion.div>
           ) : (
             <Motion.div key="intro" className="wa-pane wa-intro" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
