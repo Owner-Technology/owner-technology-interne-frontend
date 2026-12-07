@@ -334,7 +334,6 @@ export default function SharedNavbar({ session, darkMode, setDarkMode, notificat
   const notifPanelRef = useRef(null);
   const notifBellRef = useRef(null);
   const [globalPreview, setGlobalPreview] = useState(null);
-  const [previewPaused, setPreviewPaused] = useState(false);
   const [notifPosition, setNotifPosition] = useState(null);
   const seenNotifs = useRef(new Set());
   const notifsHydrated = useRef(false);
@@ -348,16 +347,12 @@ export default function SharedNavbar({ session, darkMode, setDarkMode, notificat
     const fresh = freshNotifications(items, seenNotifs.current);
     setGlobalNotifs(prev => push ? [...items.filter(n => !prev.some(p => p.id === n.id)), ...prev] : items);
     if ((push || notifsHydrated.current) && fresh.length && !notifIslandOpen) {
-      setPreviewPaused(false);
       setGlobalPreview(fresh[0]);
     }
     if (!push) notifsHydrated.current = true;
   };
-  useEffect(() => {
-    if (!globalPreview || previewPaused) return;
-    const timer = setTimeout(() => setGlobalPreview(null), 8000);
-    return () => clearTimeout(timer);
-  }, [globalPreview, previewPaused]);
+  // L'aperçu d'une nouvelle notification reste jusqu'à ce qu'on l'ouvre ou le ferme (dev 07/12/2026 : il partait seul au
+  // bout de 8 s et la direction ne retrouvait plus la notification).
 
   // Fetch global notifications on mount + poll every 30s
   useEffect(() => {
@@ -406,13 +401,12 @@ export default function SharedNavbar({ session, darkMode, setDarkMode, notificat
   const openGlobalNotification = (notif) => {
     setGlobalPreview(null);
     const target = notificationTarget(notif, apiClient.getUser()?.role);
-    if (!notif.read) markNotifsRead([notif.id]);
+    // Ouvrir ne marque plus lu (dev 07/12/2026) : la notification reste « Non lue » jusqu'à « Marquer comme lue ».
     if (target) {
       setNotifIslandOpen(false);
       setIslandOpen(false);
       navigate(target);
     } else {
-      setNotifTab('read');
       setNotifIslandOpen(true);
     }
   };
@@ -1378,8 +1372,8 @@ export default function SharedNavbar({ session, darkMode, setDarkMode, notificat
         </div>
       )}
       {createPortal(<AnimatePresence>
-        {notifIslandOpen && notifPosition && <GlobalNotificationPanel key="notifications-panel" panelRef={notifPanelRef} notifications={globalNotifs} tab={notifTab} setTab={setNotifTab} unreadCount={unreadCount} onReadAll={markAllRead} onOpen={openGlobalNotification} onClose={() => { setNotifIslandOpen(false); setIslandOpen(false); notifBellRef.current?.focus(); }} darkMode={darkMode} position={notifPosition} />}
-        {globalPreview && !notifIslandOpen && notifPosition && <GlobalNotificationPreview key={globalPreview.id} notification={globalPreview} onOpen={openGlobalNotification} onClose={() => setGlobalPreview(null)} onPause={setPreviewPaused} darkMode={darkMode} position={notifPosition} />}
+        {notifIslandOpen && notifPosition && <GlobalNotificationPanel key="notifications-panel" panelRef={notifPanelRef} notifications={globalNotifs} tab={notifTab} setTab={setNotifTab} unreadCount={unreadCount} onReadAll={markAllRead} onRead={(n) => markNotifsRead([n.id])} onOpen={openGlobalNotification} onClose={() => { setNotifIslandOpen(false); setIslandOpen(false); notifBellRef.current?.focus(); }} darkMode={darkMode} position={notifPosition} />}
+        {globalPreview && !notifIslandOpen && notifPosition && <GlobalNotificationPreview key={globalPreview.id} notification={globalPreview} onOpen={openGlobalNotification} onClose={() => setGlobalPreview(null)} darkMode={darkMode} position={notifPosition} />}
       </AnimatePresence>, document.body)}
     </div>
   );

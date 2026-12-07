@@ -43,6 +43,7 @@ import useGlobalNotifications from "./useGlobalNotifications.js";
 import { NotificationsPanel, NotificationsRow } from "./SidebarNotifications.jsx";
 import { panelMemory } from "./panelMemory.js";
 import NotificationIsland from "./NotificationIsland.jsx";
+import { markOpened } from "./openedNotifications.js";
 import { myPages } from "../../../navigation/myPages.js";
 import { otherPagesSection } from "../../../navigation/dashboardMenu.jsx";
 import SidebarProfile from "./SidebarProfile.jsx";
@@ -135,7 +136,7 @@ export default function Sidebar({ width, collapsed, onToggle, sections, activeTa
   }, []);
   useEffect(() => {
     panelMemory.open = notifOpen;
-    if (!notifOpen) { panelMemory.current = null; panelMemory.kept = {}; }
+    if (!notifOpen) panelMemory.current = null;
   }, [notifOpen]);
   const asideRef = useRef(null);
   const effCollapsed = collapsed && !hovered && !notifOpen;
@@ -192,9 +193,10 @@ export default function Sidebar({ width, collapsed, onToggle, sections, activeTa
     const sec = otherPagesSection(role, myPages(undefined, null), sections);
     return sec && sec.items.some((i) => i.path === pathname) ? { ...sec, collapsed: false } : sec;
   }, [sections, pathname]);
+  // Ouvrir ne marque plus lu (dev 07/12/2026) : la notification reste dans « Non lues » jusqu'à « Marquer comme lue ».
   const openNotification = (n, target) => {
-    if (!n.read) notifs.markRead([n.id]);
     if (!target) return;
+    markOpened(n.id);
     // Une vue de la page où l'on est déjà (ex. « Voir le pool » depuis la sheet) : la page change de vue elle-même, car
     // elle ne relit l'adresse qu'à son ouverture (`onSamePageView`, fourni par le menu des sheets).
     const url = new URL(target, window.location.origin);

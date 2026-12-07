@@ -1,8 +1,9 @@
 // Île des notifications (dev 07/12/2026) : la Dynamic Island revient en haut de la page, en verre liquide, pour les
 // notifications seulement. La direction perdait ses notifications : ouvrir une notification la marquait lue et elle
 // quittait « Non lues » au passage suivant de la liste, et le menu de gauche ne la montrait qu'une fois ouvert.
-// L'île garde devant les yeux la plus récente des non lues jusqu'à ce qu'on l'ouvre, qu'on la marque lue ou qu'on la
-// replie : rien ne s'en va tout seul (l'ancien aperçu disparaissait au bout de 8 s). « Toutes » ouvre la liste du menu.
+// L'île garde devant les yeux la plus récente des non lues jusqu'à ce qu'on la marque lue ou qu'on la replie : rien ne
+// s'en va tout seul (l'ancien aperçu disparaissait au bout de 8 s), et l'ouvrir ne la marque pas lue (elle dit alors
+// « Ouverte »). « +N » ouvre la liste du menu.
 // Même source que le menu (useGlobalNotifications, une seule instance par page) : lire ici, c'est lu dans le menu.
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -11,6 +12,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Bell, Check, ChevronUp, List } from "lucide-react";
 import { notificationDate } from "../../../utils/notificationPresentation.js";
 import { actionOf, glyphOf } from "./notificationActions.js";
+import { wasOpened } from "./openedNotifications.js";
 import "./NotificationIsland.css";
 
 // Repliée par la personne : gardé d'une page à l'autre (le menu, et l'île avec lui, remontent à chaque page).
@@ -45,6 +47,7 @@ export default function NotificationIsland({ items, unreadCount, left = 0, darkM
   useEffect(() => () => clearTimeout(leaveTimer.current), []);
   if (hidden || typeof document === "undefined") return null;
 
+  const opened = lead ? wasOpened(lead.id) : false;
   const openLead = () => { setFolded(null); onOpen(lead, action?.target || null); };
   const readLead = () => { setFolded(null); onMarkRead([lead.id]); };
   const label = unreadCount ? `${unreadCount} notification${unreadCount > 1 ? "s" : ""} non lue${unreadCount > 1 ? "s" : ""}` : "Aucune notification non lue";
@@ -67,10 +70,12 @@ export default function NotificationIsland({ items, unreadCount, left = 0, darkM
               <button type="button" className="nisl-text" onClick={openLead} title={action ? action.label : "Marquer comme lue"}>
                 <strong>{lead.title || "Notification"}</strong>
                 {lead.message && lead.message !== lead.title && <span>{lead.message}</span>}
-                <time dateTime={notificationDate(lead.created_at).iso}>{ago(lead.created_at)}{action ? ` · ${action.label}` : ""}</time>
+                <time dateTime={notificationDate(lead.created_at).iso}>{ago(lead.created_at)}{opened ? " · Ouverte" : action ? ` · ${action.label}` : ""}</time>
               </button>
               <div className="nisl-actions">
-                <button type="button" className="nisl-btn" onClick={readLead} aria-label="Marquer comme lue" title="Marquer comme lue"><Check size={15} /></button>
+                <button type="button" className={`nisl-btn${opened ? " nisl-done" : ""}`} onClick={readLead} aria-label="Marquer comme lue" title="Marquer comme lue">
+                  <Check size={15} aria-hidden="true" />{opened && <span>Lue</span>}
+                </button>
                 <button type="button" className="nisl-btn nisl-more" onClick={onShowAll} title="Voir toutes les notifications">
                   <List size={15} aria-hidden="true" />{others > 0 && <span>+{others > 99 ? "99" : others}</span>}
                 </button>

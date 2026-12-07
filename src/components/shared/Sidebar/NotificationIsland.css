@@ -59,3 +59,7 @@
 
 @media (max-width: 760px) { .nisl-dock { --nisl-left: 0px; left: 0; top: 8px; } .nisl-text span { display: none; } }
 @media (prefers-reduced-motion: reduce) { .nisl-btn { transition: none; } .nisl-btn:active { transform: none; } }
+/* Déjà ouverte : le geste qui reste à faire, « Lue », passe en avant. */
+.nisl-btn.nisl-done { padding: 0 11px 0 9px; background: var(--nisl-ink); color: #fff; box-shadow: none; }
+.nisl.is-dark .nisl-btn.nisl-done { color: #1c1b19; }
+.nisl-btn.nisl-done:hover { background: var(--nisl-ink); opacity: .88; }

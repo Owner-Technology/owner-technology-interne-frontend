@@ -6,8 +6,9 @@
 // masse ») : le texte se lit en entier (« Lire la suite »), la liste s'allonge (« Voir plus »), et « Sélectionner »
 // fait apparaître des cases pour marquer lu ou retirer plusieurs notifications d'un coup. Retirer ne touche que sa
 // propre liste : les autres destinataires gardent la leur.
-// Non lues (dev 21/11/2026) : la liste s'ouvre sur « Non lues », et une notification lue par « Lire la suite » y reste
-// affichée jusqu'à ce qu'on referme la liste ou change d'onglet, pour pouvoir la lire.
+// Non lues (dev 21/11/2026) : la liste s'ouvre sur « Non lues ». Depuis le 07/12/2026, ouvrir une notification ou la
+// lire en entier ne la marque plus lue : elle reste dans « Non lues » jusqu'à « Marquer comme lue » (bouton, point vert,
+// sélection ou « Tout marquer comme lu »). La direction perdait celles qu'elle avait ouvertes.
 // Mouvement (dev 21/11/2026 : « quand on les supprime, quand on les ouvre, que ce soit vraiment rassurant ») : une
 // notification retirée se teinte de rouge et glisse vers la droite avant que la place se referme ; une notification lue
 // quitte « Non lues » en se repliant ; plusieurs à la fois partent en cascade ; le point vert se rétracte ; le texte
@@ -102,12 +103,6 @@ function Count({ value, className }) {
   );
 }
 
-const stamp = (n) => new Date(notificationDate(n.created_at).iso || 0).getTime();
-function unreadShown(items, kept) {
-  const list = items.filter((n) => !n.read || kept[n.id]);
-  const gone = Object.values(kept).filter((k) => !items.some((n) => n.id === k.id));
-  return gone.length ? [...list, ...gone].sort((a, b) => stamp(b) - stamp(a)) : list;
-}
 
 // Repère de jour : « Aujourd'hui », « Hier », puis « Lundi 16 novembre » (heure de Paris).
 const dayKeyOf = (value) => {
@@ -130,10 +125,6 @@ export function NotificationsPanel({ items, unreadCount, total, view, onView, on
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState(() => new Set());
   const [confirm, setConfirm] = useState(false);
-  // Lues par « Lire la suite » pendant cette ouverture : elles restent dans « Non lues », même quand le prochain passage
-  // du serveur (qui ne renvoie que les non lues) ne les contient plus.
-  const [kept, setKept] = useState(() => panelMemory.kept);
-  useEffect(() => { panelMemory.kept = kept; }, [kept]);
   // La notification ouverte en dernier : surlignée dans la liste, retrouvée et montrée dans chaque onglet.
   const [current, setCurrent] = useState(() => panelMemory.current);
   // Comment chaque notification qui va quitter la liste s'en va : retirée (« remove ») ou lue (« read »), et son rang
@@ -146,13 +137,11 @@ export function NotificationsPanel({ items, unreadCount, total, view, onView, on
     leavingTimer.current = setTimeout(() => setLeaving({}), 1600);
   };
   useEffect(() => () => clearTimeout(leavingTimer.current), []);
-  const shown = view === "unread" ? unreadShown(items, kept) : items;
+  // Ouvrir ou lire en entier ne marque plus lu (dev 07/12/2026) : seule une notification marquée lue quitte « Non lues ».
+  const shown = view === "unread" ? items.filter((n) => !n.read) : items;
   const left = Math.max(0, total - items.length);
   // Changer d'onglet ou quitter la sélection repart de zéro.
   useEffect(() => { setPicked(new Set()); setConfirm(false); }, [view, selecting]);
-  // Un vrai changement d'onglet (pas le retour de la liste sur une nouvelle page) repart sans notification gardée.
-  const viewSeen = useRef(view);
-  useEffect(() => { if (viewSeen.current !== view) { viewSeen.current = view; setKept({}); } }, [view]);
   // « Toutes » : la notification ouverte est chargée (« Voir plus » au besoin), puis amenée sous les yeux.
   useEffect(() => {
     if (view !== "all" || !current || loading || items.some((n) => n.id === current) || left <= 0) return;
@@ -172,43 +161,28 @@ export function NotificationsPanel({ items, unreadCount, total, view, onView, on
   const toggle = (id) => setPicked((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   const allPicked = shown.length > 0 && shown.every((n) => picked.has(n.id));
   const ids = [...picked];
-  // Retirée = partie pour de bon (21/11/2026) : une notification gardée sous les yeux par « Lire la suite » ne doit pas
-  // revenir dans « Non lues » après qu'on l'a retirée (bug : la corbeille semblait ne rien faire).
-  const forget = (ids1) => setKept((k) => {
-    if (!ids1.some((id) => k[id])) return k;
-    const next = { ...k };
-    ids1.forEach((id) => { delete next[id]; });
-    return next;
-  });
   const readPicked = async () => { markLeaving(shown.filter((n) => picked.has(n.id)), "read"); await onMarkRead(ids, { undo: true }); setSelecting(false); };
   const removePicked = async () => {
     if (!confirm) { setConfirm(true); return; }
     markLeaving(shown.filter((n) => picked.has(n.id)), "remove");
-    forget(ids);
     await onDismiss(ids);
     setSelecting(false);
   };
-  const removeOne = (ids1) => { markLeaving(shown.filter((n) => ids1.includes(n.id)), "remove"); forget(ids1); return onDismiss(ids1); };
+  const removeOne = (ids1) => { markLeaving(shown.filter((n) => ids1.includes(n.id)), "remove"); return onDismiss(ids1); };
+  // Marquer lue, d'un geste explicite : la seule façon (avec la sélection et « Tout marquer comme lu ») de quitter « Non lues ».
+  const readOne = (n) => { markLeaving([n], "read"); return onMarkRead([n.id]); };
   const readAll = () => { markLeaving(shown.filter((n) => !n.read), "read"); return onReadAll(); };
-  // Ouvrir une notification : elle devient la notification en cours, reste à sa place dans « Non lues » (lue) et
-  // reste surlignée ; la liste ne se ferme pas.
+  // Ouvrir une notification : elle devient la notification en cours, surlignée, et reste non lue (dev 07/12/2026 : la
+  // direction perdait celles qu'elle avait ouvertes) ; la liste ne se ferme pas.
   const openOne = (n, target) => {
     if (target) {
       panelMemory.current = n.id;
       setCurrent(n.id);
       shownFor.current = `${view}|${n.id}`;   // déjà sous les yeux : pas de défilé
-      // Écrite tout de suite dans la mémoire : la page change dans le même geste, avant tout effet de cette liste.
-      if (!n.read) { panelMemory.kept = { ...kept, [n.id]: { ...n, read: true } }; setKept(panelMemory.kept); }
     }
     onOpen(n, target);
   };
-  const expand = (n) => {
-    setExpanded((e) => ({ ...e, [n.id]: !e[n.id] }));
-    if (!n.read) {                       // lue en entier : comptée comme lue, mais gardée sous les yeux
-      setKept((k) => ({ ...k, [n.id]: { ...n, read: true } }));
-      onMarkRead([n.id]);
-    }
-  };
+  const expand = (n) => setExpanded((e) => ({ ...e, [n.id]: !e[n.id] }));
   return (
     <section className={`sb-notif-panel${selecting ? " is-selecting" : ""}`} aria-label="Notifications">
       <header className="sb-notif-head">
@@ -234,7 +208,7 @@ export function NotificationsPanel({ items, unreadCount, total, view, onView, on
               : [];
             return [...head,
               <NotificationItem key={n.id} n={n} i={i} reduce={reduce} selecting={selecting} on={picked.has(n.id)} open={!!expanded[n.id]}
-                current={current === n.id} onToggle={() => toggle(n.id)} onExpand={() => expand(n)} onOpen={openOne} onDismiss={removeOne} />];
+                current={current === n.id} onToggle={() => toggle(n.id)} onExpand={() => expand(n)} onOpen={openOne} onRead={() => readOne(n)} onDismiss={removeOne} />];
           })}
         </AnimatePresence>
         {!shown.length && loading && <NotificationSkeleton reduce={reduce} />}
@@ -346,7 +320,7 @@ function UndoToast({ toast, reduce }) {
   );
 }
 
-function NotificationItem({ n, i, reduce, selecting, on, open, current, onToggle, onExpand, onOpen, onDismiss }) {
+function NotificationItem({ n, i, reduce, selecting, on, open, current, onToggle, onExpand, onOpen, onRead, onDismiss }) {
   const Glyph = glyphOf(n);
   const action = actionOf(n);
   const message = n.message && n.message !== n.title ? n.message : "";
@@ -371,7 +345,7 @@ function NotificationItem({ n, i, reduce, selecting, on, open, current, onToggle
           <time dateTime={notificationDate(n.created_at).iso} title={notificationDate(n.created_at).label}>{ago(n.created_at)}</time>
         </div>
         {message && <p ref={textRef} className={`${open ? "is-open" : ""}${!selecting && canExpand ? " is-expandable" : ""}`} onClick={!selecting && canExpand ? expand : undefined}>{message}</p>}
-        {!selecting && (canExpand || action) && (
+        {!selecting && (canExpand || action || !n.read) && (
           <div className="sb-notif-acts">
             {action && (
               <button type="button" className="sb-notif-action" onClick={() => onOpen(n, action.target)}>
@@ -379,12 +353,13 @@ function NotificationItem({ n, i, reduce, selecting, on, open, current, onToggle
               </button>
             )}
             {canExpand && <button type="button" className="sb-notif-more" aria-expanded={open} onClick={expand}>{open ? "Réduire" : "Lire la suite"}</button>}
+            {!n.read && <button type="button" className="sb-notif-action" onClick={onRead}><Check size={13} aria-hidden="true" />Marquer comme lue</button>}
           </div>
         )}
       </div>
       <AnimatePresence initial={false}>
         {!selecting && !n.read && (
-          <motion.button key="dot" type="button" className="sb-notif-dot" onClick={() => onOpen(n, null)} aria-label="Marquer comme lue" title="Marquer comme lue"
+          <motion.button key="dot" type="button" className="sb-notif-dot" onClick={onRead} aria-label="Marquer comme lue" title="Marquer comme lue"
             exit={reduce ? { opacity: 0 } : { scale: 0, opacity: 0, transition: { duration: 0.22, ease: AWAY } }} />
         )}
       </AnimatePresence>
