@@ -336,6 +336,7 @@ const VIEW_ICONS = {
   pause:            PauseIcon,
   liquidation:      LiquidationIcon,
 };
+const VIEW_MENU_ICONS = { ...VIEW_ICONS, annual_renewals: RefreshCw, a_verifier: AlertCircle };
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Vision (scope) + vues-filtres — phase 2 condensation (2026-08-18).
@@ -384,6 +385,15 @@ const VIEW_FILTERS = [
   // (demande dev 2026-10-22).
   { key: 'pause',       label: 'En pause' },
   { key: 'liquidation', label: 'Liquidations' },
+];
+
+// Barre à deux niveaux (demande dev 2026-12-07, à l'image du board Opti'Lex) : les vues du quotidien restent en
+// puces, les autres sont rangées par famille dans un menu. Toute vue de VIEW_FILTERS doit figurer ici une fois.
+const PRIMARY_VIEWS = ['all', 'a_jour', 'retard_mois', 'creances'];
+const VIEW_GROUPS = [
+  { key: 'controle',   label: 'À contrôler',  views: ['annual_renewals', 'trop_percu', 'non_auto', 'a_verifier'] },
+  { key: 'onboarding', label: 'Onboarding',   views: ['onboarding', 'no_show', 'attente_optilex'] },
+  { key: 'etats',      label: 'États client', views: ['resilies', 'recuperes', 'pause', 'liquidation'] },
 ];
 
 // Les deux phases de la vue « Onboarding ».
@@ -2416,153 +2426,158 @@ function RelanceMonthPicker({ selected, onChange }) {
   );
 }
 
-// Les puces se calent sur la largeur réellement disponible (barre latérale,
-// zoom, mode embarqué, police du poste) : on mesure leur texte dans le
-// navigateur et on prend la plus grande taille qui laisse toutes les puces sur
-// une seule ligne, à CHIP_ROW_MARGIN px du bord droit. Une seule variable, --chip-t
-// (0 = compact, 1 = taille d'origine), posée sur la rangée : pas de nouveau
-// rendu React, donc pas d'animation parasite de la pastille active.
-const CHIP_ROW_MARGIN = 6;
-const CHIP_MIN = { font: 10, count: 9, padX: 4, height: 22, gap: 2 };
-const CHIP_MAX = { font: 12.5, count: 11, padX: 12, height: 28, gap: 6 };
-const chipCss = (key) => `calc(${CHIP_MIN[key]}px + ${CHIP_MAX[key] - CHIP_MIN[key]}px * var(--chip-t, 1))`;
-const chipDims = (t) => Object.fromEntries(
-  Object.keys(CHIP_MIN).map((k) => [k, CHIP_MIN[k] + (CHIP_MAX[k] - CHIP_MIN[k]) * t]),
-);
+// Puce d'une vue-filtre : la pastille sombre glisse jusqu'à la puce (ou au menu) qui porte la vue active.
+function ViewChip({ active, label, count, children, ...rest }) {
+  return (
+    <button
+      type="button"
+      {...rest}
+      style={{
+        position: 'relative',
+        display: 'inline-flex', alignItems: 'center', gap: 6,
+        height: 28, padding: '0 12px',
+        border: `1px solid ${active ? 'transparent' : N.border}`,
+        borderRadius: 999,
+        background: 'transparent',
+        cursor: 'pointer',
+        fontFamily: 'inherit',
+        fontSize: 12.5,
+        fontWeight: active ? 600 : 500,
+        color: active ? '#ffffff' : N.textMuted,
+        transition: 'color 0.18s ease, border-color 0.18s ease',
+        whiteSpace: 'nowrap',
+      }}
+      onMouseEnter={(e) => { if (!active) e.currentTarget.style.background = N.sideHover; }}
+      onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+    >
+      {active && (
+        <motion.span
+          layoutId="tsf-view-chip-pill"
+          transition={{ type: 'spring', stiffness: 480, damping: 38 }}
+          style={{
+            position: 'absolute', inset: -1,
+            background: N.text,
+            borderRadius: 999,
+          }}
+        />
+      )}
+      <span style={{ position: 'relative', zIndex: 1 }}>{label}</span>
+      {count !== undefined && (
+        <span style={{
+          position: 'relative', zIndex: 1,
+          fontSize: 11, fontWeight: 500,
+          fontVariantNumeric: 'tabular-nums',
+          color: active ? 'rgba(255,255,255,0.72)' : N.textFaint,
+        }}>
+          {count}
+        </span>
+      )}
+      {children}
+    </button>
+  );
+}
 
-function fitChipRow(row) {
-  const chips = Array.from(row.querySelectorAll('[data-chip]'));
-  const avail = row.clientWidth - CHIP_ROW_MARGIN;
-  if (chips.length < 2 || avail <= 0) return;
-  let t = Number.parseFloat(row.style.getPropertyValue('--chip-t'));
-  if (!Number.isFinite(t)) t = 1;
-  // Le texte mesuré à la taille courante sert à prédire la largeur à une autre
-  // taille ; on re-mesure après chaque réglage pour corriger l'écart.
-  for (let pass = 0; pass < 4; pass += 1) {
-    const cur = chipDims(t);
-    const parts = chips.map((c) => ({
-      label: c.querySelector('[data-chip-label]').getBoundingClientRect().width,
-      count: c.querySelector('[data-chip-count]')?.getBoundingClientRect().width ?? 0,
-    }));
-    const widthAt = (x) => {
-      const d = chipDims(x);
-      return parts.reduce((sum, p) => sum + 2 + 2 * d.padX + p.label * (d.font / cur.font)
-        + (p.count ? d.gap + p.count * (d.count / cur.count) : 0), 0) + (parts.length - 1) * d.gap;
+// Menu d'une famille de vues. Fermé sur une de ses vues, il la nomme avec son compteur.
+function ViewGroupMenu({ group, active, onChange, counts }) {
+  const [open, setOpen] = useState(false);
+  const anchorRef = useRef(null);
+  const close = useCallback(() => setOpen(false), []);
+  const current = group.views.includes(active) ? VIEW_FILTERS.find((v) => v.key === active) : null;
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      anchorRef.current?.querySelector('button')?.focus();
     };
-    let next = 1;
-    if (widthAt(1) > avail) {
-      if (widthAt(0) >= avail) {
-        next = 0;
-      } else {
-        let lo = 0;
-        let hi = 1;
-        for (let i = 0; i < 24; i += 1) {
-          const mid = (lo + hi) / 2;
-          if (widthAt(mid) <= avail) lo = mid; else hi = mid;
-        }
-        next = Math.floor(lo * 1000) / 1000;
-      }
-    }
-    if (Math.abs(next - t) < 0.002) break;
-    t = next;
-    row.style.setProperty('--chip-t', String(t));
-  }
-  // Garde-fou : si une puce est quand même passée à la ligne, on réduit.
-  for (let guard = 0; guard < 40 && t > 0
-    && chips[chips.length - 1].offsetTop - chips[0].offsetTop > 2; guard += 1) {
-    t = Math.max(0, t - 0.01);
-    row.style.setProperty('--chip-t', String(t));
-  }
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
+
+  return (
+    <span ref={anchorRef} style={{ display: 'inline-flex' }}>
+      <ViewChip
+        active={!!current}
+        label={!current ? group.label : current.label === group.label ? group.label : `${group.label} · ${current.label}`}
+        count={current ? counts?.[current.key] : undefined}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <ChevronDown size={13} style={{
+          position: 'relative', zIndex: 1, marginRight: -3,
+          transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.18s ease',
+        }} />
+      </ViewChip>
+      <PortalDropdown open={open} anchorRef={anchorRef} onClose={close} minWidth={250}
+        panelStyle={{ borderRadius: 14, padding: 5 }}>
+        <div role="menu" aria-label={group.label}>
+          {group.views.map((key) => {
+            const view = VIEW_FILTERS.find((v) => v.key === key);
+            const on = active === key;
+            const Icon = VIEW_MENU_ICONS[key];
+            return (
+              <button
+                key={key}
+                type="button"
+                role="menuitemradio"
+                aria-checked={on}
+                onClick={() => { onChange(key); setOpen(false); }}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 9, width: '100%',
+                  border: 'none', borderRadius: 9, cursor: 'pointer',
+                  background: on ? N.sideHover : 'transparent',
+                  padding: '8px 10px', fontFamily: 'inherit', fontSize: 12.5,
+                  fontWeight: on ? 600 : 500, color: N.text,
+                  textAlign: 'left', whiteSpace: 'nowrap',
+                }}
+                onMouseEnter={(e) => { e.currentTarget.style.background = N.sideHover; }}
+                onMouseLeave={(e) => { e.currentTarget.style.background = on ? N.sideHover : 'transparent'; }}
+              >
+                {Icon && <Icon size={14} style={{ flexShrink: 0, color: on ? N.text : N.textMuted }} />}
+                <span style={{ flex: 1 }}>{view.label}</span>
+                <span style={{ fontSize: 11, fontWeight: 500, color: N.textFaint, fontVariantNumeric: 'tabular-nums' }}>
+                  {counts?.[key]}
+                </span>
+                <Check size={13} strokeWidth={2.4} style={{ flexShrink: 0, visibility: on ? 'visible' : 'hidden' }} />
+              </button>
+            );
+          })}
+        </div>
+      </PortalDropdown>
+    </span>
+  );
 }
 
 function ViewChips({ active, onChange, counts, lateOnboarding, onLateOnboardingChange, onboardingPhase, onOnboardingPhaseChange,
   relanceMonths, onRelanceMonthsChange, creanceAge, onCreanceAgeChange,
   optilexPhase = 'all', onOptilexPhaseChange, optilexPhaseCounts, noShowPhase = 'noshow', onNoShowPhaseChange, noShowPhaseCounts }) {
-  const rowRef = useRef(null);
-  // Après chaque rendu (compteurs, puce active : le texte change de largeur).
-  useLayoutEffect(() => {
-    if (rowRef.current) fitChipRow(rowRef.current);
-  });
-  // Changement de largeur de la rangée, et polices fraîchement chargées.
-  useEffect(() => {
-    const row = rowRef.current;
-    if (!row) return undefined;
-    let raf = 0;
-    let lastWidth = row.clientWidth;
-    const refit = () => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => fitChipRow(row));
-    };
-    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
-      if (row.clientWidth !== lastWidth) { lastWidth = row.clientWidth; refit(); }
-    });
-    ro?.observe(row);
-    document.fonts?.ready?.then(refit);
-    document.fonts?.addEventListener?.('loadingdone', refit);
-    return () => {
-      cancelAnimationFrame(raf);
-      ro?.disconnect();
-      document.fonts?.removeEventListener?.('loadingdone', refit);
-    };
-  }, []);
+  const hasSubFilter = ['onboarding', 'retard_mois', 'creances', 'attente_optilex', 'no_show'].includes(active);
   return (
-    <div ref={rowRef} style={{
-      display: 'flex', alignItems: 'center', gap: chipCss('gap'),
+    <div style={{
+      display: 'flex', alignItems: 'center', gap: 6,
       padding: '10px 0 2px',
       flexWrap: 'wrap',
     }}>
-      {VIEW_FILTERS.map((v) => {
-        const isActive = active === v.key;
-        const count = counts?.[v.key];
-        return (
-          <button
-            key={v.key}
-            type="button"
-            data-chip
-            onClick={() => onChange(v.key)}
-            style={{
-              position: 'relative',
-              display: 'inline-flex', alignItems: 'center', gap: chipCss('gap'),
-              height: chipCss('height'), padding: `0 ${chipCss('padX')}`,
-              border: `1px solid ${isActive ? 'transparent' : N.border}`,
-              borderRadius: 999,
-              background: 'transparent',
-              cursor: 'pointer',
-              fontFamily: 'inherit',
-              fontSize: chipCss('font'),
-              fontWeight: isActive ? 600 : 500,
-              color: isActive ? '#ffffff' : N.textMuted,
-              transition: 'color 0.18s ease, border-color 0.18s ease',
-              whiteSpace: 'nowrap',
-            }}
-            onMouseEnter={(e) => { if (!isActive) e.currentTarget.style.background = N.sideHover; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
-          >
-            {isActive && (
-              <motion.span
-                layoutId="tsf-view-chip-pill"
-                transition={{ type: 'spring', stiffness: 480, damping: 38 }}
-                style={{
-                  position: 'absolute', inset: -1,
-                  background: N.text,
-                  borderRadius: 999,
-                }}
-              />
-            )}
-            <span data-chip-label style={{ position: 'relative', zIndex: 1 }}>{v.label}</span>
-            {count !== undefined && (
-              <span data-chip-count style={{
-                position: 'relative', zIndex: 1,
-                fontSize: chipCss('count'), fontWeight: 500,
-                fontVariantNumeric: 'tabular-nums',
-                color: isActive ? 'rgba(255,255,255,0.72)' : N.textFaint,
-              }}>
-                {count}
-              </span>
-            )}
-          </button>
-        );
-      })}
+      {PRIMARY_VIEWS.map((key) => (
+        <ViewChip
+          key={key}
+          active={active === key}
+          label={VIEW_FILTERS.find((v) => v.key === key).label}
+          count={counts?.[key]}
+          aria-pressed={active === key}
+          onClick={() => onChange(key)}
+        />
+      ))}
+      <span aria-hidden="true" style={{ width: 1, height: 18, margin: '0 4px', background: N.border }} />
+      {VIEW_GROUPS.map((group) => (
+        <ViewGroupMenu key={group.key} group={group} active={active} onChange={onChange} counts={counts} />
+      ))}
+      {/* Sous-filtres propres à la vue active. */}
+      {hasSubFilter && (
+        <span aria-hidden="true" style={{ width: 1, height: 18, marginLeft: 4, background: N.border }} />
+      )}
       <AnimatePresence initial={false}>
         {active === 'onboarding' && (
           <motion.div
