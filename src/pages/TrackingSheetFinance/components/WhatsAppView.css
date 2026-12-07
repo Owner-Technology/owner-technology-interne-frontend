@@ -34,6 +34,7 @@
 .wa-chip { flex: none; height: 32px; padding: 0 13px; border: 0; border-radius: 999px; background: var(--wa-panel); color: #54656f !important;
   font-size: 14px !important; cursor: pointer; transition: background .18s ease, color .18s ease, transform .12s ease; }
 .wa-chip:hover { background: #e7eaec; }
+.wa-chip svg { margin-right: 5px; vertical-align: -2px; }
 .wa-chip:active { transform: scale(.95); }
 .wa-chip[aria-pressed='true'] { background: var(--wa-out); color: var(--wa-green-deep) !important; }
 .wa-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
