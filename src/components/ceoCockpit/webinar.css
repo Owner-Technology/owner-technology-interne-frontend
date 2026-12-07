@@ -9,11 +9,14 @@
 .wb-card.wb-life { grid-column: span 12; display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 32px; padding: 24px 26px; }
 .wb-card.wb-sources { grid-column: span 7; gap: 20px; }
 .wb-card.wb-months { grid-column: span 5; }
-.wb-card.wb-funnel { grid-column: span 5; }
-.wb-card.wb-who { grid-column: span 7; }
+.wb-card.wb-meta { grid-column: span 7; }
+.wb-card.wb-landing { grid-column: span 5; }
+.wb-card.wb-who, .wb-card.wb-wide { grid-column: span 12; }
+/* Avant le live, la rentabilité (première carte) et les ventes passent derrière ce qui prépare le live. */
+.wb-grid.is-ahead > .wb-life:first-child, .wb-grid.is-ahead > .wb-sources, .wb-grid.is-ahead > .wb-months { order: 1; }
 @media (max-width: 1240px) {
   .wb-card.wb-life { grid-template-columns: 1fr; }
-  .wb-card.wb-sources, .wb-card.wb-months, .wb-card.wb-funnel, .wb-card.wb-who { grid-column: span 12; }
+  .wb-card.wb-sources, .wb-card.wb-months, .wb-card.wb-meta, .wb-card.wb-landing { grid-column: span 12; }
 }
 @media (max-width: 760px) { .wb-card { grid-column: span 12; } }
 
@@ -60,12 +63,24 @@
 .wb-minis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: auto; padding-top: 16px; border-top: 1px solid var(--line-soft); }
 .wb-mini { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .wb-mini span { font-size: 12px; color: var(--ink-2); white-space: nowrap; }
-.wb-mini b { font-size: 17px; font-weight: 500; letter-spacing: -.015em; color: var(--ink); }
+.wb-mini b { font-size: 17px; font-weight: 500; letter-spacing: -.015em; color: var(--ink); white-space: nowrap; }
+.wb-minis.is-four { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; }
+.wb-minis.is-four-wide { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.wb-minis.is-top { margin-top: 0; padding-top: 0; border-top: 0; }
+.wb-step-value { display: inline-flex; align-items: baseline; gap: 10px; }
+.wb-step-value small { font-size: 12px; color: var(--ink-2); }
 
 .wb-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: flex-end; font-size: 12px; color: var(--ink-2); }
 .wb-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .wb-legend i { width: 9px; height: 9px; border-radius: 50%; }
 .wb-legend i.is-meta { width: 12px; height: 9px; border-radius: 2px; }
+.wb-legend-title { margin-right: auto; font-size: 13px; font-weight: 500; color: var(--ink); }
+
+/* Courbes dessinées (inscrits par jour, visiteurs de la landing) : une échelle, écrite, de zéro. */
+.wb-chart { position: relative; min-width: 0; }
+.wb-chart svg { display: block; overflow: visible; }
+.wb-ax { font-size: 11.5px; fill: var(--ink-2); font-variant-numeric: tabular-nums; }
+.wb-ax.is-ink { fill: var(--ink); font-weight: 500; }
 
 .wb-timeline { position: relative; flex: 1; min-height: 238px; }
 .wb-timeline svg { position: absolute; inset: 0; display: block; overflow: visible; }
@@ -119,12 +134,16 @@
 .wb-row.is-money { grid-template-columns: 104px minmax(0, 1fr) 78px; padding: 4px 0; border-top: 0; font-size: 13px; }
 .wb-row.is-money > :last-child { text-align: right; }
 
-/* Du visiteur à la vente : l'étape, son nombre, sa barre, puis le taux de passage et sa base. */
-.wb-row.is-step { grid-template-columns: 132px 36px minmax(0, 1fr) 128px; }
-.wb-row.is-step > :nth-child(2) { text-align: right; }
-.wb-row.is-step.is-head > :last-child { padding-left: 14px; }
-.wb-row.is-step.is-last .wb-row-name { color: var(--ink); font-weight: 500; }
-.wb-funnel .wb-lines { margin-top: auto; }
+/* Les pubs Meta : la créa, ses inscrits et sa dépense (chacun sur son échelle), puis le coût d'un inscrit. */
+.wb-row.is-ad { grid-template-columns: minmax(120px, 1.3fr) 34px minmax(0, 1fr) 70px minmax(0, 1fr) 78px; }
+.wb-row.is-ad > :nth-child(2), .wb-row.is-ad > :nth-child(4), .wb-row.is-ad > :nth-child(6) { text-align: right; }
+.wb-row.is-ad.is-head > :nth-child(2) { grid-column: 2 / 4; text-align: left; }
+.wb-row.is-ad.is-head > :nth-child(3) { grid-column: 4 / 6; text-align: left; padding-left: 8px; }
+.wb-row.is-ad.is-head > :nth-child(4) { grid-column: 6 / 7; text-align: right; white-space: nowrap; }
+.wb-row.is-ad.is-rest b { font-weight: 400; color: var(--ink-2); }
+.wb-row.is-ad .wb-row-name { display: block; color: var(--ink); }
+.wb-row.is-ad.is-rest .wb-row-name { color: var(--ink-2); }
+.wb-landing .wb-lines { margin-top: auto; }
 
 /* Qui s'inscrit : le segment, puis deux mesures côte à côte (le volume, le taux), chacune sur son échelle. */
 .wb-row.is-who { grid-template-columns: minmax(130px, 1.1fr) 40px minmax(0, 1fr) 104px minmax(0, 1fr); }
@@ -155,7 +174,12 @@
   .wb-big { font-size: 44px; }
   .wb-row.is-phase { grid-template-columns: 116px minmax(0, 1fr) 50px 40px 46px; }
   .wb-row.is-phase > :nth-child(n+6) { display: none; }
-  .wb-row.is-step { grid-template-columns: 120px 36px minmax(0, 1fr) 124px; }
+  .wb-row.is-ad, .wb-row.is-ad.is-head { grid-template-columns: minmax(0, 1fr) 34px 70px 78px; }
+  .wb-row.is-ad > :nth-child(3), .wb-row.is-ad > :nth-child(5) { display: none; }
+  .wb-row.is-ad.is-head > :nth-child(2) { grid-column: 2 / 3; text-align: right; }
+  .wb-row.is-ad.is-head > :nth-child(3) { display: block; grid-column: 3 / 4; text-align: right; padding-left: 0; }
+  .wb-row.is-ad.is-head > :nth-child(4) { grid-column: 4 / 5; }
+  .wb-minis.is-four-wide { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; }
   .wb-row.is-who, .wb-row.is-who.is-head { grid-template-columns: minmax(0, 1fr) 36px 60px 100px; }
   .wb-row.is-who > :nth-child(5) { display: none; }
   .wb-row.is-who.is-head > :nth-child(3) { grid-column: 4 / 5; }

@@ -1,8 +1,10 @@
 // Onglet « Webinaire » de la Gestion des ads (dev 04/12/2026). Un webinaire se lit par cohorte, sur toute sa vie, pas
 // mois par mois (« on va regarder dans la globalité quel mois elle a impacté le plus ») : on choisit la cohorte, pas
 // le mois. En haut, le verdict (la marge, expliquée par l'ARR face aux coûts) à côté de la vie de la cohorte en une
-// frise (chaque vente à sa date, de la couleur de sa phase, le live, la dépense Meta jour par jour) ; puis d'où viennent
-// les ventes (qui a posé le RDV, à quel moment), les mois qu'elle a portés, le chemin du visiteur à la vente, qui s'inscrit.
+// frise (chaque vente à sa date, de la couleur de sa phase, le live, la dépense Meta jour par jour) ; puis ce qu'elle a
+// attiré (les inscrits jour par jour, leur chemin jusqu'à la vente), les pubs Meta et la landing, d'où viennent les ventes
+// (qui a posé le RDV, à quel moment), les mois qu'elle a portés, qui s'inscrit. Tant que le live n'est pas passé, les
+// inscrits, les pubs et la landing passent devant la rentabilité : c'est ce que regarde l'équipe qui prépare le live.
 // Le serveur compte (/lead-statistics/cockpit/webinar) ; la marge est celle de la vue d'ensemble (`cohort_profit`).
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion as Motion } from 'framer-motion';
@@ -10,7 +12,7 @@ import apiClient from '../../services/apiClient';
 import { Empty, Reveal, Segmented, Tag } from '../../pages/TrackingSheetFinance/components/PageKit.jsx';
 import { count, eur } from '../../pages/TrackingSheetFinance/statistics/model.js';
 import { EASE } from '../perfSales/motion.jsx';
-import { euros, monthName, pct1 } from './figures.js';
+import { euros, monthName, pct1, shiftDay } from './figures.js';
 import './webinar.css';
 
 const decimal = (n) => String(n).replace('.', ',');
@@ -101,6 +103,18 @@ const Line = ({ label, value, note }) => (
   </div>
 );
 
+// Le repère du live : un trait pointillé sur son jour, coiffé de sa pastille (la même dans toutes les courbes).
+const LiveMark = ({ x, top, base, width, day }) => (
+  <g>
+    <line x1={x} x2={x} y1={top + 18} y2={base} stroke="#1c1b19" strokeWidth="1.2" strokeDasharray="3 4" />
+    <g transform={`translate(${Math.min(Math.max(x, 62), width - 62)}, ${top})`}>
+      <rect x="-56" y="-12" width="112" height="24" rx="12" fill="#1c1b19" />
+      <circle cx="-43" cy="0" r="3.5" fill="#ff4d7d" />
+      <text x="7" y="4" textAnchor="middle" className="wb-tl-live">Live · {shortDay(day)}</text>
+    </g>
+  </g>
+);
+
 // ── La vie de la cohorte : une frise ───────────────────────────────────────────────────────────────────
 const PAD = { l: 6, r: 6, t: 40, b: 34 };
 const MIN_H = 238;
@@ -177,16 +191,7 @@ function Timeline({ c }) {
             <text x={Math.min(dots[dots.length - 1].cx + 10, W - PAD.r - 4)} y={dots[dots.length - 1].cy - 12}
               textAnchor={dots[dots.length - 1].cx > W - 120 ? 'end' : 'start'} className="wb-tl-total">{euros(cum)} d'ARR</text>
           )}
-          {liveX != null && (
-            <g>
-              <line x1={liveX} x2={liveX} y1={PAD.t - 4} y2={base} stroke="#1c1b19" strokeWidth="1.2" strokeDasharray="3 4" />
-              <g transform={`translate(${Math.min(Math.max(liveX, 62), W - 62)}, ${PAD.t - 22})`}>
-                <rect x="-56" y="-12" width="112" height="24" rx="12" fill="#1c1b19" />
-                <circle cx="-43" cy="0" r="3.5" fill="#ff4d7d" />
-                <text x="7" y="4" textAnchor="middle" className="wb-tl-live">Live · {shortDay(c.live)}</text>
-              </g>
-            </g>
-          )}
+          {liveX != null && <LiveMark x={liveX} top={PAD.t - 22} base={base} width={W} day={c.live} />}
           {dots.map((s, i) => (
             <Motion.circle key={`${s.day}-${s.client}-${i}`} cx={s.cx} cy={s.cy} r={s.r} className="wb-dot" tabIndex={0}
               aria-label={`${s.client}, ${dayLabel(s.day)}, ${PHASES[s.phase].label}`}
@@ -280,6 +285,8 @@ function LifeCard({ c }) {
   const p = c.profit;
   const life = c.economics?.lifetime || {};
   const gain = p ? p.margin_eur >= 0 : null;
+  // Avant le live, sans vente encore, la marge n'est que la dépense engagée : pas de verdict.
+  const early = c.live > c.today && !(p?.net > 0);
   return (
     <Reveal amount={0.01} className="wb-card wb-life">
       <div className="wb-life-side">
@@ -292,17 +299,18 @@ function LifeCard({ c }) {
             <div className="wb-life-verdict">
               <div className="wb-big fst-num">{signed(p.margin_eur)}</div>
               <div className="wb-verdict">
-                <Tag tone={gain ? 'green' : 'red'}>{gain ? 'Rentable' : 'Pas rentable'}</Tag>
-                <span className="fst-num">{p.ratio == null ? '–' : decimal(p.ratio)} € d'ARR pour 1 € de coût</span>
+                {early ? <Tag>Avant le live</Tag> : <Tag tone={gain ? 'green' : 'red'}>{gain ? 'Rentable' : 'Pas rentable'}</Tag>}
+                <span className="fst-num">{early ? 'Dépense engagée, pas encore de vente' : `${p.ratio == null ? '–' : decimal(p.ratio)} € d'ARR pour 1 € de coût`}</span>
               </div>
             </div>
             <MarginSplit p={p} />
           </>
         ) : <div className="wb-big fst-num">–</div>}
-        <div className="wb-minis">
+        <div className="wb-minis is-four">
           <Mini label="Ventes" value={p?.net ?? life.sales ?? 0} />
           <Mini label="Coût par vente" value={life.cac_eur ? euros(life.cac_eur) : '–'} />
-          <Mini label="Coût par inscrit" value={c.economics?.cost_per_registrant_eur ? eur(c.economics.cost_per_registrant_eur, 2) : '–'} />
+          <Mini label="MRR signé" value={p?.mrr_eur ? euros(p.mrr_eur) : '–'} />
+          <Mini label="Coûts couverts en" value={p?.payback_months ? `${decimal(p.payback_months)} mois de MRR` : '–'} />
         </div>
       </div>
       <div className="wb-life-main">
@@ -409,44 +417,289 @@ function MonthsCard({ c }) {
   );
 }
 
-// Du visiteur à la vente : une ligne par étape, le nombre et sa barre sur la même échelle, puis le taux de passage avec
-// sa base écrite (« des inscrits », « des R1 »). Le lien du live et le R1 se lisent tous deux sur les inscrits.
-function FunnelCard({ c }) {
+// ── Ce que la cohorte a attiré ──────────────────────────────────────────────────────────────────────────
+// Les jours d'une cohorte, de son ouverture au live (ou au dernier jour qui compte encore), un par colonne.
+const SOURCES = [
+  { key: 'meta', label: 'Formulaire Meta', color: '#8b867e' },
+  { key: 'landing', label: 'Landing', color: '#cfc8be' },
+];
+const NICE = [4, 10, 20, 40, 50, 100, 200, 400, 500, 1000, 2000, 5000];
+const niceMax = (v) => NICE.find((x) => x >= v) || Math.ceil(v / 5000) * 5000;
+function cohortDays(c, field) {
+  const rows = c.audience?.by_day || [];
+  const byDay = new Map(rows.map((d) => [d.day, d]));
+  const lastActive = rows.reduce((m, d) => (d[field] > 0 && d.day > m ? d.day : m), c.opened);
+  const last = c.live && c.live > lastActive ? c.live : lastActive;
+  const n = daysBetween(c.opened, last) + 1;
+  return Array.from({ length: n }, (_, i) => {
+    const day = shiftDay(c.opened, i);
+    return byDay.get(day) || { day, registrants: 0, meta: 0, landing: 0, visitors: 0 };
+  });
+}
+// Colonne à tête arrondie, posée sur la ligne de base.
+const column = (x, w, yTop, yBottom, r) => {
+  const k = Math.min(r, w / 2, Math.max(0, yBottom - yTop));
+  return `M ${x} ${yBottom} V ${yTop + k} Q ${x} ${yTop} ${x + k} ${yTop} H ${x + w - k} Q ${x + w} ${yTop} ${x + w} ${yTop + k} V ${yBottom} Z`;
+};
+
+// Les inscrits jour par jour : une colonne par jour, de zéro, sur une seule échelle écrite à gauche ; la teinte dit par
+// où l'inscrit est arrivé (formulaire Meta ou landing). Le live est repéré, le meilleur jour porte son chiffre.
+const DAYS_H = 268;
+const DAYS_PAD = { l: 34, r: 8, t: 44, b: 30 };
+function DaysChart({ c }) {
+  const [ref, W] = useSize();
+  const [hover, setHover] = useState(null);
+  const days = cohortDays(c, 'registrants');
+  const spend = new Map(c.spend_days.map((x) => [x.day, x.eur]));
+  const top = niceMax(Math.max(1, ...days.map((d) => d.registrants)));
+  const P = DAYS_PAD;
+  const base = DAYS_H - P.b;
+  const step = W ? (W - P.l - P.r) / days.length : 0;
+  const bw = Math.max(2, Math.min(28, step - 2));
+  const x = (i) => P.l + i * step + (step - bw) / 2;
+  const y = (v) => base - (v / top) * (base - P.t);
+  const best = days.reduce((m, d) => (d.registrants > (m?.registrants || 0) ? d : m), null);
+  const liveAt = days.findIndex((d) => d.day === c.live);
+  const every = Math.max(1, Math.ceil(days.length / Math.max(1, Math.floor((W - P.l - P.r) / 74))));
+  return (
+    <div className="wb-chart" ref={ref} style={{ height: DAYS_H }}>
+      {W > 0 && (
+        <svg width={W} height={DAYS_H} role="img" aria-label={`Inscrits jour par jour, ${count(c.audience.registrants)} en tout`}>
+          {[0, top / 2, top].map((v) => (
+            <g key={v}>
+              <line x1={P.l} x2={W - P.r} y1={y(v)} y2={y(v)} stroke={v ? '#f0ece6' : '#e4dfd8'} />
+              <text x={P.l - 8} y={y(v) + 4} textAnchor="end" className="wb-ax">{count(v)}</text>
+            </g>
+          ))}
+          {days.map((d, i) => {
+            const on = hover?.day === d.day;
+            const yMeta = y(d.meta);
+            const yAll = y(d.registrants);
+            const future = d.day > c.today;
+            return (
+              <g key={d.day} onMouseEnter={() => !future && setHover({ ...d, cx: x(i) + bw / 2, cy: yAll })} onMouseLeave={() => setHover(null)}>
+                <rect x={P.l + i * step} y={P.t} width={step} height={base - P.t} fill={on ? '#f7f5f2' : 'transparent'} />
+                {d.meta > 0 && <path d={column(x(i), bw, yMeta, base, d.landing > 0 ? 0 : 3)} fill={SOURCES[0].color} />}
+                {d.landing > 0 && <path d={column(x(i), bw, yAll, Math.max(yAll, yMeta - (d.meta > 0 ? 2 : 0)), 3)} fill={SOURCES[1].color} />}
+                {i % every === 0 && <text x={x(i) + bw / 2} y={base + 19} textAnchor="middle" className="wb-ax">{shortDay(d.day)}</text>}
+              </g>
+            );
+          })}
+          {best?.registrants > 0 && !hover && (
+            <text x={x(days.indexOf(best)) + bw / 2} y={y(best.registrants) - 7} textAnchor="middle" className="wb-tl-total">{count(best.registrants)}</text>
+          )}
+          {liveAt >= 0 && <LiveMark x={x(liveAt) + bw / 2} top={14} base={base} width={W} day={c.live} />}
+        </svg>
+      )}
+      <AnimatePresence>
+        {hover && (
+          <Motion.div className="wb-tip fst-num" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
+            transition={{ duration: 0.15 }} style={{ left: Math.min(Math.max(hover.cx, 110), W - 110), top: hover.cy - 10 }}>
+            <b>{plural(hover.registrants, 'inscrit', 'inscrits')}</b>
+            <span>{dayLabel(hover.day)}</span>
+            {SOURCES.filter((x) => hover[x.key] > 0).map((x) => <span key={x.key}><i style={{ background: x.color }} />{x.label} · {count(hover[x.key])}</span>)}
+            {spend.get(hover.day) > 0 && (
+              <span>{euros(spend.get(hover.day))} dépensés sur Meta{hover.registrants > 0 ? `, ${eur(spend.get(hover.day) / hover.registrants, 2)} par inscrit` : ''}</span>
+            )}
+          </Motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+// Les inscrits : le grand chiffre, par où ils sont arrivés, puis leur chemin jusqu'à la vente (chaque étape sur l'échelle
+// des inscrits, son taux avec sa base écrite) ; à droite, les inscriptions jour par jour.
+function AudienceCard({ c }) {
+  const a = c.audience;
   const e = c.economics || {};
+  if (!a || a.registrants == null) {
+    return <Card title="Les inscrits" className="wb-wide"><Empty>La landing n'a pas répondu : les inscrits ne se lisent pas pour l'instant.</Empty></Card>;
+  }
+  const ahead = c.live && c.live > c.today ? daysBetween(c.today, c.live) : null;
   const sales = c.profit?.net ?? e.lifetime?.sales ?? 0;
   const steps = [
-    { label: 'Visiteurs', v: e.visitors },
-    { label: 'Inscrits', v: e.registrants, base: e.visitors, of: 'des visiteurs' },
-    { label: 'Lien du live cliqué', v: e.live_link_clicks, base: e.registrants, of: 'des inscrits' },
-    { label: 'R1 pris', v: e.profile?.r1, base: e.registrants, of: 'des inscrits' },
+    { label: 'Lien du live cliqué', v: a.live_link_clicks, base: a.registrants, of: 'des inscrits' },
+    { label: 'Présents au live (Zoom)', v: a.attendees, base: a.registrants, of: 'des inscrits' },
+    { label: 'R1 pris', v: e.profile?.r1, base: a.registrants, of: 'des inscrits' },
     { label: 'R2 pris', v: e.profile?.r2, base: e.profile?.r1, of: 'des R1' },
     { label: 'Ventes', v: sales, base: e.profile?.r2, of: 'des R2', last: true },
-  ].filter((s) => s.v != null || s.last);
-  const max = Math.max(1, ...steps.map((s) => s.v || 0));
-  const signRate = share(sales, e.registrants);
+  ].filter((x) => x.v != null && (ahead == null || x.v > 0));
+  const from = [a.meta_form > 0 && `${count(a.meta_form)} par le formulaire Meta`, a.landing > 0 && `${count(a.landing)} par la landing`].filter(Boolean).join(', ');
   return (
-    <Card title="Du visiteur à la vente" sub={signRate ? `${signRate} des inscrits signent` : null} className="wb-funnel">
-      <div className="wb-rows fst-num">
-        <div className="wb-row is-step is-head"><span /><span /><span /><span>Passage</span></div>
-        {steps.map((s) => {
-          // Un passage au-dessus de 100 % (visiteurs comptés en partie seulement) ne se lit pas : on ne l'affiche pas.
-          const rate = s.base && s.v != null && s.v <= s.base ? share(s.v, s.base) : null;
-          return (
-            <div key={s.label} className={`wb-row is-step${s.last ? ' is-last' : ''}`}>
-              <span className="wb-row-name">{s.label}</span>
-              <b>{s.v == null ? '–' : count(s.v)}</b>
-              <Bar value={s.v || 0} max={max} color={s.last ? ROSE : PEOPLE} />
-              <span className="wb-rate">{rate ? <><b>{rate}</b><small>{s.of}</small></> : null}</span>
-            </div>
-          );
-        })}
-      </div>
-      {(e.email_open_pct != null || e.unsubscribed != null) && (
-        <div className="wb-lines">
-          {e.email_open_pct != null && <Line label="E-mails ouverts" value={pct1(Math.round(e.email_open_pct * 10) / 10)} />}
-          {e.unsubscribed != null && <Line label="Désinscrits" value={count(e.unsubscribed)} />}
+    <Reveal amount={0.01} className="wb-card wb-life">
+      <div className="wb-life-side">
+        <div>
+          <h3 className="wb-title">Les inscrits</h3>
+          <p className="wb-sub">{ahead == null ? `Du ${dayLabel(c.opened)} au live du ${dayLabel(c.live)}` : `Ouverte le ${dayLabel(c.opened)}, live le ${dayLabel(c.live)}`}</p>
         </div>
+        <div className="wb-life-verdict">
+          <div className="wb-big fst-num">{count(a.registrants)}</div>
+          <div className="wb-verdict">
+            {ahead != null && <Tag>{ahead === 0 ? "Live aujourd'hui" : `Live dans ${plural(ahead, 'jour', 'jours')}`}</Tag>}
+            {from && <span className="fst-num">{from}</span>}
+          </div>
+        </div>
+        {steps.length > 0 && (
+          <div className="wb-split fst-num">
+            {steps.map((x) => {
+              // Un passage au-dessus de 100 % ne se lit pas : on ne l'affiche pas.
+              const rate = x.base && x.v <= x.base ? share(x.v, x.base) : null;
+              return (
+                <div key={x.label} className="wb-split-row">
+                  <div className="wb-split-top">
+                    <span>{x.label}</span>
+                    <span className="wb-step-value">{rate && <small>{rate} {x.of}</small>}<b>{count(x.v)}</b></span>
+                  </div>
+                  <Bar value={x.v} max={a.registrants} color={x.last ? ROSE : PEOPLE} />
+                </div>
+              );
+            })}
+          </div>
+        )}
+        <div className="wb-minis">
+          <Mini label="Coût par inscrit" value={e.cost_per_registrant_eur ? eur(e.cost_per_registrant_eur, 2) : '–'} />
+          <Mini label="E-mails ouverts" value={e.email_open_pct != null ? pct1(Math.round(e.email_open_pct * 10) / 10) : '–'} />
+          <Mini label="Désinscrits" value={e.unsubscribed != null ? count(e.unsubscribed) : '–'} />
+        </div>
+      </div>
+      <div className="wb-life-main">
+        <div className="wb-legend">
+          <span className="wb-legend-title">Inscrits par jour</span>
+          {SOURCES.map((x) => <span key={x.key}><i style={{ background: x.color }} />{x.label}</span>)}
+        </div>
+        <DaysChart c={c} />
+      </div>
+    </Reveal>
+  );
+}
+
+// Les pubs Meta de la cohorte, créa par créa : les inscrits qu'elle amène (gris, des personnes) face à ce qu'elle a
+// dépensé (hachures, la dépense Meta), chaque mesure sur sa propre échelle, puis le coût d'un inscrit. La somme des
+// dépenses est le budget Meta de la cohorte.
+const ADS_SHOWN = 6;
+function MetaCard({ c }) {
+  const m = c.meta;
+  if (!m?.ads?.length) return <Card title="Les pubs Meta" className="wb-meta"><Empty>Aucune pub Meta sur cette cohorte.</Empty></Card>;
+  const shown = m.ads.slice(0, ADS_SHOWN);
+  const rest = m.ads.slice(ADS_SHOWN);
+  const maxN = Math.max(1, ...shown.map((x) => x.registrants));
+  const maxS = Math.max(1, ...shown.map((x) => x.spend_eur));
+  const best = shown.filter((x) => x.registrants >= BEST_MIN && x.cost_per_registrant_eur)
+    .reduce((b, x) => (!b || x.cost_per_registrant_eur < b.cost_per_registrant_eur ? x : b), null);
+  return (
+    <Card title="Les pubs Meta" className="wb-meta"
+      sub={best ? `${best.ad} amène l'inscrit le moins cher : ${eur(best.cost_per_registrant_eur, 2)}` : `${plural(m.ads.length, 'pub', 'pubs')} sur cette cohorte`}>
+      <div className="wb-minis is-top is-four-wide">
+        <Mini label="Dépense" value={euros(m.spend_eur)} />
+        <Mini label="Impressions" value={count(m.impressions)} />
+        <Mini label="Clics" value={count(m.clicks)} />
+        <Mini label="Taux de clic" value={pct1(m.ctr_pct)} />
+      </div>
+      <div className="wb-rows fst-num">
+        <div className="wb-row is-ad is-head"><span /><span>Inscrits</span><span>Dépense</span><span>Coût par inscrit</span></div>
+        {shown.map((x) => (
+          <div key={`${x.campaign}-${x.ad}`} className="wb-row is-ad">
+            <span className="wb-row-name" title={`${x.ad}, ${x.campaign}`}>{x.ad}</span>
+            <b>{count(x.registrants)}</b>
+            <Bar value={x.registrants} max={maxN} color={PEOPLE} />
+            <b>{euros(x.spend_eur)}</b>
+            <Bar value={x.spend_eur} max={maxS} hatch />
+            <b>{x.cost_per_registrant_eur ? eur(x.cost_per_registrant_eur, 2) : '–'}</b>
+          </div>
+        ))}
+        {rest.length > 0 && (
+          <div className="wb-row is-ad is-rest">
+            <span className="wb-row-name">{plural(rest.length, 'autre pub', 'autres pubs')}</span>
+            <b>{count(rest.reduce((t, x) => t + x.registrants, 0))}</b><span />
+            <b>{euros(rest.reduce((t, x) => t + x.spend_eur, 0))}</b><span /><span />
+          </div>
+        )}
+      </div>
+      {m.without_ad > 0 && <p className="wb-foot fst-num">{plural(m.without_ad, 'inscrit', 'inscrits')} sans pub rattachée</p>}
+    </Card>
+  );
+}
+
+// La landing : ses visiteurs jour par jour (une aire, de zéro, son plus haut jour chiffré), puis ce qu'elle en fait.
+// Elle ne convertit que ses propres inscrits : ceux du formulaire Meta ne l'ont pas vue.
+const SPARK_H = 118;
+function VisitorsChart({ c }) {
+  const [ref, W] = useSize();
+  const [hover, setHover] = useState(null);
+  const days = cohortDays(c, 'visitors');
+  const top = Math.max(1, ...days.map((d) => d.visitors));
+  const P = { l: 2, r: 2, t: 22, b: 22 };
+  const base = SPARK_H - P.b;
+  const step = W && days.length > 1 ? (W - P.l - P.r) / (days.length - 1) : 0;
+  const x = (i) => P.l + i * step;
+  const y = (v) => base - (v / top) * (base - P.t);
+  const shownDays = days.filter((d) => d.day <= c.today);
+  const line = shownDays.map((d, i) => `${i ? 'L' : 'M'} ${x(i)} ${y(d.visitors)}`).join(' ');
+  const best = shownDays.reduce((m, d) => (d.visitors > (m?.visitors || 0) ? d : m), null);
+  const bestAt = best ? days.indexOf(best) : -1;
+  const liveAt = days.findIndex((d) => d.day === c.live);
+  const pick = (ev) => {
+    const box = ev.currentTarget.getBoundingClientRect();
+    const i = Math.min(shownDays.length - 1, Math.max(0, Math.round((ev.clientX - box.left - P.l) / (step || 1))));
+    setHover({ ...shownDays[i], cx: x(i), cy: y(shownDays[i].visitors) });
+  };
+  return (
+    <div className="wb-chart" ref={ref} style={{ height: SPARK_H }}>
+      {W > 0 && shownDays.length > 1 && (
+        <svg width={W} height={SPARK_H} role="img" aria-label="Visiteurs de la landing jour par jour" onMouseMove={pick} onMouseLeave={() => setHover(null)}>
+          <defs>
+            <linearGradient id="wb-visit" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor={PEOPLE} stopOpacity=".2" /><stop offset="1" stopColor={PEOPLE} stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <line x1={P.l} x2={W - P.r} y1={base} y2={base} stroke="#e4dfd8" />
+          <path d={`${line} V ${base} H ${x(0)} Z`} fill="url(#wb-visit)" />
+          <Motion.path d={line} fill="none" stroke={PEOPLE} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round"
+            initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.9, ease: EASE }} />
+          {liveAt >= 0 && <line x1={x(liveAt)} x2={x(liveAt)} y1={P.t - 6} y2={base} stroke="#1c1b19" strokeWidth="1.2" strokeDasharray="3 4" />}
+          {liveAt >= 0 && <text x={Math.min(Math.max(x(liveAt), 16), W - 16)} y={base + 16} textAnchor="middle" className="wb-ax is-ink">Live</text>}
+          {bestAt >= 0 && !hover && (
+            <g>
+              <circle cx={x(bestAt)} cy={y(best.visitors)} r="4" fill={PEOPLE} stroke="#fff" strokeWidth="2" />
+              <text x={Math.min(Math.max(x(bestAt), 40), W - 40)} y={y(best.visitors) - 9} textAnchor="middle" className="wb-tl-total">{count(best.visitors)}</text>
+            </g>
+          )}
+          {hover && <circle cx={hover.cx} cy={hover.cy} r="4" fill={PEOPLE} stroke="#fff" strokeWidth="2" />}
+          <text x={P.l} y={base + 16} className="wb-ax">{shortDay(days[0].day)}</text>
+          {liveAt < days.length - 3 && <text x={W - P.r} y={base + 16} textAnchor="end" className="wb-ax">{shortDay(days[days.length - 1].day)}</text>}
+        </svg>
       )}
+      <AnimatePresence>
+        {hover && (
+          <Motion.div className="wb-tip fst-num" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
+            transition={{ duration: 0.15 }} style={{ left: Math.min(Math.max(hover.cx, 70), W - 70), top: hover.cy - 10 }}>
+            <b>{plural(hover.visitors, 'visiteur', 'visiteurs')}</b>
+            <span>{dayLabel(hover.day)}{hover.landing > 0 ? ` · ${plural(hover.landing, 'inscrit', 'inscrits')}` : ''}</span>
+          </Motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+const minutes = (sec) => (sec == null ? '–' : sec < 60 ? `${sec} s` : `${Math.floor(sec / 60)} min ${String(sec % 60).padStart(2, '0')}`);
+function LandingCard({ c }) {
+  const g = c.audience?.page;
+  if (!g || g.visitors == null) return <Card title="La landing" className="wb-landing"><Empty>La landing n'a pas répondu.</Empty></Card>;
+  return (
+    <Card title="La landing" className="wb-landing"
+      sub={g.conversion_pct != null ? `${pct1(g.conversion_pct)} de ses visiteurs s'inscrivent` : `${plural(g.visitors, 'visiteur', 'visiteurs')}`}>
+      <section className="wb-block">
+        <h4 className="wb-micro">Visiteurs par jour</h4>
+        <VisitorsChart c={c} />
+      </section>
+      <div className="wb-lines">
+        <Line label="Visiteurs" value={count(g.visitors)} />
+        <Line label="Inscrits par la landing" value={g.registrants == null ? '–' : count(g.registrants)} note={g.conversion_pct != null ? `${pct1(g.conversion_pct)} des visiteurs` : null} />
+        <Line label="Temps moyen sur la page" value={minutes(g.visit_seconds)} />
+        <Line label="Repartent sans rien faire" value={g.bounce_pct == null ? '–' : pct1(g.bounce_pct)} />
+      </div>
     </Card>
   );
 }
@@ -531,11 +784,13 @@ export default function WebinarTab({ cohort = null, onCohorts }) {
       )}
       {!c && !error && <Loading />}
       {c && (
-        <div className={`cp-grid wb-grid${stale ? ' is-stale' : ''}`} aria-busy={stale || undefined}>
+        <div className={`cp-grid wb-grid${stale ? ' is-stale' : ''}${c.live > c.today ? ' is-ahead' : ''}`} aria-busy={stale || undefined}>
           <LifeCard c={c} />
+          <AudienceCard c={c} />
+          <MetaCard c={c} />
+          <LandingCard c={c} />
           <SourcesCard c={c} />
           <MonthsCard c={c} />
-          <FunnelCard c={c} />
           {c.economics?.profile && <WhoCard p={c.economics.profile} />}
         </div>
       )}
