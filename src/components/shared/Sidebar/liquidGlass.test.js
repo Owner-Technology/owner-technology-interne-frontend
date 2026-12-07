@@ -1,7 +1,7 @@
 // Carte de déviation du verre liquide : plate au centre, déviée vers l'intérieur sur le bord, neutre hors de la forme.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { lensBend, lensMapPixels } from "./liquidGlass.js";
+import { lensBend, lensCore, lensMapPixels } from "./liquidGlass.js";
 
 const at = (map, x, y) => { const i = (y * map.width + x) * 4; return [map.data[i], map.data[i + 1]]; };
 
@@ -34,4 +34,15 @@ test("une pastille plus haute que large garde un rayon valable", () => {
   const map = lensMapPixels(30, 34, 999, 13);
   assert.equal(map.data.length, 30 * 34 * 4);
   assert.ok(at(map, 15, 0)[1] > 128);
+});
+
+test("le bord reste net, le centre est dépoli", () => {
+  assert.equal(lensCore(0), 0);
+  assert.equal(lensCore(0.3), 0);
+  assert.equal(lensCore(0.8), 1);
+  const map = lensMapPixels(200, 60, 30, 13);
+  const blue = (x, y) => map.data[(y * map.width + x) * 4 + 2];
+  assert.equal(blue(100, 1), 0);
+  assert.equal(blue(100, 30), 255);
+  assert.equal(blue(0, 0), 0);
 });

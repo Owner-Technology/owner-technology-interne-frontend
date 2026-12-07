@@ -22,26 +22,31 @@ import "./NotificationIsland.css";
 // Repliée par la personne : gardé d'une page à l'autre (le menu, et l'île avec lui, remontent à chaque page).
 const memory = { folded: null };
 const SPRING = { type: "spring", stiffness: 420, damping: 34, mass: 0.9 };
-const BEZEL = 13;          // largeur du bord bombé, en pixels
-const BEND = 52;           // force de la déviation au ras du bord
+const BEZEL = 17;          // largeur du bord bombé, en pixels
+const BEND = 84;           // force de la déviation au ras du bord
 const ONLY = { r: "1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0", g: "0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0", b: "0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" };
+const CORE = "0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 1 0 0";   // le bleu de la carte devient la part de cœur dépoli
 
-// Le filtre que le navigateur applique au fond : un léger dépoli pour lire le texte, puis la déviation du bord. Le rouge,
-// le vert et le bleu sont déviés un peu différemment, comme dans un vrai verre (frange irisée au ras du bord).
+// Le filtre que le navigateur applique au fond. D'abord la déviation du bord, sur l'image nette : le rouge, le vert
+// et le bleu sont déviés un peu différemment, comme dans un vrai verre (frange irisée au ras du bord). Puis le cœur
+// seul est légèrement dépoli pour lire le texte ; le bord reste net, c'est lui qui fait le verre.
 function LensFilter({ id, w, h, r }) {
   const map = lensMapURL(w, h, r, BEZEL);
   return (
     <svg className="nisl-defs" aria-hidden="true" width="0" height="0">
       <filter id={id} x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
-        <feGaussianBlur in="SourceGraphic" stdDeviation="2.6" result="soft" />
         <feImage href={map} x="0" y="0" width={w} height={h} preserveAspectRatio="none" result="map" />
-        {[["r", 1], ["g", 0.93], ["b", 0.86]].map(([c, k]) => [
-          <feDisplacementMap key={`d${c}`} in="soft" in2="map" scale={BEND * k} xChannelSelector="R" yChannelSelector="G" result={`d${c}`} />,
+        {[["r", 1], ["g", 0.94], ["b", 0.88]].map(([c, k]) => [
+          <feDisplacementMap key={`d${c}`} in="SourceGraphic" in2="map" scale={BEND * k} xChannelSelector="R" yChannelSelector="G" result={`d${c}`} />,
           <feColorMatrix key={`c${c}`} in={`d${c}`} type="matrix" values={ONLY[c]} result={c} />,
         ])}
         <feBlend in="r" in2="g" mode="screen" result="rg" />
-        <feBlend in="rg" in2="b" mode="screen" result="rgb" />
-        <feColorMatrix in="rgb" type="saturate" values="1.55" />
+        <feBlend in="rg" in2="b" mode="screen" result="bent" />
+        <feGaussianBlur in="bent" stdDeviation="4.5" result="soft" />
+        <feColorMatrix in="map" type="matrix" values={CORE} result="core" />
+        <feComposite in="soft" in2="core" operator="in" result="softCore" />
+        <feMerge result="glass"><feMergeNode in="bent" /><feMergeNode in="softCore" /></feMerge>
+        <feColorMatrix in="glass" type="saturate" values="1.45" />
       </filter>
     </svg>
   );
@@ -103,10 +108,10 @@ export default function NotificationIsland({ items, unreadCount, left = 0, darkM
 
   return createPortal(
     <div className="nisl-dock" style={{ "--nisl-left": `${left}px` }}>
-      {lens && box && <LensFilter id={filterId} w={box.w} h={box.h} r={open ? 26 : box.h / 2} />}
+      {lens && box && <LensFilter id={filterId} w={box.w} h={box.h} r={box.h / 2} />}
       <motion.div ref={shell} layout transition={reduce ? { duration: 0 } : SPRING}
         className={`nisl${open ? " is-open" : ""}${darkMode ? " is-dark" : ""}${unreadCount ? " has-unread" : ""}${lens ? " has-lens" : ""}`}
-        style={{ borderRadius: open ? 26 : 999 }} onPointerMove={trackLight}
+        style={{ borderRadius: 999 }} onPointerMove={trackLight}
         onMouseEnter={() => { clearTimeout(leaveTimer.current); if (lead && folded === lead.id) setHover(true); }}
         onMouseLeave={() => { leaveTimer.current = setTimeout(() => setHover(false), 350); }}
         role="region" aria-label="Notifications">

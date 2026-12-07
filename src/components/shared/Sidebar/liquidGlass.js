@@ -9,18 +9,29 @@ const MAX_BEND = Math.tan(Math.PI / 2 - Math.asin(1 / GLASS_INDEX));
 
 // Déviation de la lumière à la distance t du bord (0 = le bord, 1 = là où le verre redevient plat), de 0 à 1.
 // Profil du bombé : un « squircle » convexe ; la pente donne l'angle d'entrée, la loi de Snell l'angle de sortie.
+// La physique seule concentre tout sur deux ou trois pixels : à la taille de l'île on ne verrait qu'un trait. On
+// l'élargit donc d'une retombée douce, pour que la bande déformée se lise sur les coins comme sur un vrai verre épais.
 export function lensBend(t) {
   if (t >= 1) return 0;
   const u = 1 - Math.max(t, 0.002);
   const slope = (u ** 3) / ((1 - u ** 4) ** 0.75);
   const incoming = Math.atan(slope);
   const refracted = Math.asin(Math.sin(incoming) / GLASS_INDEX);
-  return Math.min(1, Math.tan(incoming - refracted) / MAX_BEND);
+  const physical = Math.min(1, Math.tan(incoming - refracted) / MAX_BEND);
+  return 0.45 * physical + 0.55 * u ** 2.4;
+}
+
+// Part de « cœur » à la distance t du bord : 0 sur le bord (le verre y reste net, c'est là qu'on voit la déformation),
+// 1 au centre (léger dépoli, pour lire le texte posé dessus).
+export function lensCore(t) {
+  const k = Math.min(1, Math.max(0, (t - 0.3) / 0.5));
+  return k * k * (3 - 2 * k);
 }
 
 // Pixels RGBA de la carte pour un rectangle arrondi (largeur, hauteur, rayon) dont le bombé fait `bezel` pixels.
-// Rouge = décalage horizontal, vert = décalage vertical, 128 = aucun. Chaque point du bord va chercher son image
-// plus loin vers l'intérieur (jamais hors de l'élément, où le navigateur n'a rien à montrer).
+// Rouge = décalage horizontal, vert = décalage vertical, 128 = aucun ; bleu = part de cœur dépoli (lensCore). Chaque
+// point du bord va chercher son image plus loin vers l'intérieur (jamais hors de l'élément, où le navigateur n'a rien
+// à montrer).
 export function lensMapPixels(width, height, radius, bezel) {
   const w = Math.max(1, Math.round(width)); const h = Math.max(1, Math.round(height));
   const r = Math.min(radius, w / 2, h / 2);
@@ -37,7 +48,7 @@ export function lensMapPixels(width, height, radius, bezel) {
       } else if (qx > qy) { inside = r - qx; nx = Math.sign(dx); } else { inside = r - qy; ny = Math.sign(dy); }
       const bend = inside <= 0 ? 0 : lensBend(inside / bezel);
       const i = (y * w + x) * 4;
-      px[i] = 128 - nx * bend * 127; px[i + 1] = 128 - ny * bend * 127; px[i + 2] = 128; px[i + 3] = 255;
+      px[i] = 128 - nx * bend * 127; px[i + 1] = 128 - ny * bend * 127; px[i + 2] = inside <= 0 ? 0 : lensCore(inside / bezel) * 255; px[i + 3] = 255;
     }
   }
   return { width: w, height: h, data: px };

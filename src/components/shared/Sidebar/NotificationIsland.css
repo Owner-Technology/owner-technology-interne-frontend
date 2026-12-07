@@ -15,17 +15,26 @@
   box-shadow: 0 1px 2px rgba(40,32,24,.10), 0 16px 36px -12px rgba(40,32,24,.30);
 }
 .nisl-lens, .nisl-core, .nisl-tint, .nisl-spec, .nisl-glow { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
-.nisl-lens { z-index: -5; -webkit-backdrop-filter: blur(3px) saturate(200%) brightness(1.06); backdrop-filter: blur(3px) saturate(200%) brightness(1.06); }
-.nisl-core { z-index: -4; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
-  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%), linear-gradient(180deg, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%);
-  mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%), linear-gradient(180deg, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%);
+.nisl-lens { z-index: -5; -webkit-backdrop-filter: blur(.6px) saturate(210%) brightness(1.08); backdrop-filter: blur(.6px) saturate(210%) brightness(1.08); }
+.nisl-core { z-index: -4; -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px);
+  -webkit-mask-image: linear-gradient(90deg, transparent 6px, #000 26px, #000 calc(100% - 26px), transparent calc(100% - 6px)), linear-gradient(180deg, transparent 4px, #000 16px, #000 calc(100% - 16px), transparent calc(100% - 4px));
+  mask-image: linear-gradient(90deg, transparent 6px, #000 26px, #000 calc(100% - 26px), transparent calc(100% - 6px)), linear-gradient(180deg, transparent 4px, #000 16px, #000 calc(100% - 16px), transparent calc(100% - 4px));
   -webkit-mask-composite: source-in; mask-composite: intersect; }
-.nisl-tint { z-index: -3; background: linear-gradient(180deg, rgba(255,255,255,.52) 0%, rgba(252,251,249,.36) 100%); }
+/* La teinte : presque rien sur le bord (le verre y est clair), un voile au centre, sous le texte. */
+.nisl-tint { z-index: -3; background:
+  radial-gradient(120% 150% at 50% 50%, rgba(255,255,255,.44) 0%, rgba(255,255,255,.34) 55%, rgba(255,255,255,.10) 100%); }
+/* L'épaisseur du verre : un trait de lumière net tout autour, plus vif en haut à gauche et en bas à droite, une lueur
+   interne sur le bord, une ombre portée par le bord opposé à la lumière. */
 .nisl-spec { z-index: -2;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.90), inset 0 -1px 0 rgba(255,255,255,.35), inset 0 0 16px rgba(255,255,255,.30), inset 0 -10px 16px -12px rgba(40,32,24,.14); }
-.nisl-spec::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px;
-  background: linear-gradient(135deg, rgba(255,255,255,.98) 0%, rgba(255,255,255,.25) 26%, rgba(255,255,255,0) 50%, rgba(255,255,255,.18) 74%, rgba(255,255,255,.85) 100%);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.34), inset 0 1.5px 1px rgba(255,255,255,.95), inset 0 -1.5px 1px rgba(255,255,255,.55),
+    inset 0 0 9px 1px rgba(255,255,255,.42), inset 0 -9px 12px -9px rgba(40,32,24,.20), inset 0 9px 12px -10px rgba(255,255,255,.55); }
+.nisl-spec::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px;
+  background: linear-gradient(125deg, rgba(255,255,255,1) 0%, rgba(255,255,255,.35) 18%, rgba(255,255,255,0) 42%, rgba(255,255,255,0) 58%, rgba(255,255,255,.30) 82%, rgba(255,255,255,.95) 100%);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+/* Deux éclats sur les extrémités arrondies, là où un verre accroche la lumière. */
+.nisl-spec::after { content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background: radial-gradient(26px 18px at 20px 9px, rgba(255,255,255,.75), rgba(255,255,255,0) 70%),
+    radial-gradient(26px 18px at calc(100% - 20px) calc(100% - 8px), rgba(255,255,255,.50), rgba(255,255,255,0) 70%); }
 .nisl-glow { z-index: -1; opacity: 0; transition: opacity .25s ease;
   background: radial-gradient(150px circle at var(--nisl-mx, 50%) var(--nisl-my, 0px), rgba(255,255,255,.42), rgba(255,255,255,0) 70%); }
 @media (hover: hover) and (pointer: fine) { .nisl:hover .nisl-glow { opacity: 1; } }
@@ -33,9 +42,11 @@
   --nisl-ink: #f2f1ef; --nisl-muted: #b8b3ab; --nisl-red: #f87171; --nisl-btn: rgba(255,255,255,.09); --nisl-btn-hover: rgba(255,255,255,.18);
   box-shadow: 0 1px 2px rgba(0,0,0,.35), 0 16px 38px -10px rgba(0,0,0,.6);
 }
-.nisl.is-dark .nisl-tint { background: linear-gradient(180deg, rgba(44,44,44,.58) 0%, rgba(24,24,24,.46) 100%); }
-.nisl.is-dark .nisl-spec { box-shadow: inset 0 1px 0 rgba(255,255,255,.22), inset 0 -1px 0 rgba(255,255,255,.06), inset 0 0 16px rgba(255,255,255,.05); }
-.nisl.is-dark .nisl-spec::before { background: linear-gradient(135deg, rgba(255,255,255,.55) 0%, rgba(255,255,255,.10) 26%, rgba(255,255,255,0) 50%, rgba(255,255,255,.06) 74%, rgba(255,255,255,.35) 100%); }
+.nisl.is-dark .nisl-tint { background: radial-gradient(120% 150% at 50% 50%, rgba(30,30,30,.60) 0%, rgba(30,30,30,.50) 55%, rgba(30,30,30,.20) 100%); }
+.nisl.is-dark .nisl-spec { box-shadow: inset 0 0 0 1px rgba(255,255,255,.10), inset 0 1.5px 1px rgba(255,255,255,.34), inset 0 -1.5px 1px rgba(255,255,255,.12), inset 0 0 9px 1px rgba(255,255,255,.08); }
+.nisl.is-dark .nisl-spec::before { background: linear-gradient(125deg, rgba(255,255,255,.70) 0%, rgba(255,255,255,.14) 18%, rgba(255,255,255,0) 42%, rgba(255,255,255,0) 58%, rgba(255,255,255,.10) 82%, rgba(255,255,255,.45) 100%); }
+.nisl.is-dark .nisl-spec::after { background: radial-gradient(26px 18px at 20px 9px, rgba(255,255,255,.22), rgba(255,255,255,0) 70%),
+    radial-gradient(26px 18px at calc(100% - 20px) calc(100% - 8px), rgba(255,255,255,.12), rgba(255,255,255,0) 70%); }
 .nisl.is-dark .nisl-glow { background: radial-gradient(150px circle at var(--nisl-mx, 50%) var(--nisl-my, 0px), rgba(255,255,255,.14), rgba(255,255,255,0) 70%); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .nisl-tint { background: rgba(252,251,249,.96); } .nisl.is-dark .nisl-tint { background: rgba(30,30,30,.96); }
@@ -53,7 +64,7 @@
   display: inline-flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; }
 
 /* Ouverte : la notification devant soi. */
-.nisl-lead { display: flex; align-items: center; gap: 12px; width: min(560px, calc(100vw - var(--nisl-left, 0px) - 32px)); padding: 9px 9px 9px 12px; }
+.nisl-lead { display: flex; align-items: center; gap: 12px; width: min(560px, calc(100vw - var(--nisl-left, 0px) - 32px)); padding: 12px 12px 12px 14px; }
 .nisl-icon { flex: none; width: 32px; height: 32px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
   background: var(--nisl-btn); color: var(--nisl-ink); box-shadow: inset 0 1px 0 rgba(255,255,255,.6); }
 .nisl.has-unread .nisl-icon { box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 0 0 2px color-mix(in srgb, var(--nisl-red) 22%, transparent); }
