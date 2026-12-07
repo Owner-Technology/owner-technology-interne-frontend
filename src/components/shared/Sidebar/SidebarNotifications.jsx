@@ -13,6 +13,10 @@
 // notification retirée se teinte de rouge et glisse vers la droite avant que la place se referme ; une notification lue
 // quitte « Non lues » en se repliant ; plusieurs à la fois partent en cascade ; le point vert se rétracte ; le texte
 // révélé apparaît en fondu ; les compteurs rebondissent quand ils changent. Animations réduites : simple fondu.
+// Arrivée sur une page (dev 07/12/2026 : « quand tu arrives sur un message, la transition est mauvaise ») : chaque page
+// remonte le menu, et la liste rejouait son entrée (fondu, glissé) puis repartait du haut avant de recentrer la
+// notification ouverte. Désormais la liste n'entre en mouvement que quand on l'ouvre ; d'une page à l'autre elle reste
+// immobile, au même endroit de défilement, la notification ouverte posée sur une surface claire (plus de barre à gauche).
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 // eslint-disable-next-line no-unused-vars -- motion utilisé via JSX (faux positif)
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -20,6 +24,7 @@ import { ArrowLeft, Bell, Check, CheckCheck, ShieldAlert, Trash2 } from "lucide-
 import { notificationDate } from "../../../utils/notificationPresentation.js";
 import { actionOf, glyphOf } from "./notificationActions.js";
 import { panelMemory } from "./panelMemory.js";
+import { wasOpened } from "./openedNotifications.js";
 import { UNDO_MS } from "./useGlobalNotifications.js";
 import { pinIntoView } from "../../../utils/pinIntoView.js";
 
@@ -33,15 +38,21 @@ const ago = (value) => {
   if (h < 24) return `il y a ${h} h`;
   return `il y a ${Math.round(h / 24)} j`;
 };
-// Titre ou texte coupé (mesuré, pas deviné à la longueur) : « Lire la suite » affiche tout.
-function useClipped(open, deps) {
+// Titre ou texte coupé (mesuré, pas deviné à la longueur) : « Lire la suite » affiche tout. La mesure est gardée d'une
+// page à l'autre : la liste remontée a d'emblée la même hauteur, rien ne bouge sous les yeux.
+const clipMemory = new Map();
+function useClipped(id, open, deps) {
   const titleRef = useRef(null);
   const textRef = useRef(null);
-  const [clipped, setClipped] = useState(false);
+  const [clipped, setClipped] = useState(() => clipMemory.get(id) || false);
   useLayoutEffect(() => {
     if (open) return undefined;
     const t = titleRef.current; const p = textRef.current;
-    const measure = () => setClipped(!!((t && t.scrollWidth > t.clientWidth + 1) || (p && p.scrollHeight > p.clientHeight + 1)));
+    const measure = () => {
+      const v = !!((t && t.scrollWidth > t.clientWidth + 1) || (p && p.scrollHeight > p.clientHeight + 1));
+      clipMemory.set(id, v);
+      setClipped(v);
+    };
     measure();
     // Le menu s'élargit à l'ouverture du panneau : on remesure quand la largeur change.
     if (typeof ResizeObserver === "undefined") return undefined;
@@ -121,12 +132,20 @@ function dayLabel(key) {
 
 export function NotificationsPanel({ items, unreadCount, total, view, onView, onMore, loading, failed, onRetry, onOpen, onMarkRead, onReadAll, onDismiss, toast, onClose }) {
   const reduce = useReducedMotion();
-  const [expanded, setExpanded] = useState({});
+  const [expanded, setExpanded] = useState(() => panelMemory.expanded || {});
+  useEffect(() => { panelMemory.expanded = expanded; }, [expanded]);
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState(() => new Set());
   const [confirm, setConfirm] = useState(false);
   // La notification ouverte en dernier : surlignée dans la liste, retrouvée et montrée dans chaque onglet.
   const [current, setCurrent] = useState(() => panelMemory.current);
+  // Ouverte à l'instant (geste de la personne) ou simplement remontée par le changement de page.
+  const [entering] = useState(() => !panelMemory.shown);
+  useEffect(() => { panelMemory.shown = true; }, []);
+  const listRef = useRef(null);
+  useLayoutEffect(() => {
+    if (!entering && listRef.current) listRef.current.scrollTop = panelMemory.scroll || 0;
+  }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   // Comment chaque notification qui va quitter la liste s'en va : retirée (« remove ») ou lue (« read »), et son rang
   // dans un départ groupé. Lu par les cartes qui sortent au moment de leur départ (AnimatePresence `custom`).
   const [leaving, setLeaving] = useState({});
@@ -148,7 +167,7 @@ export function NotificationsPanel({ items, unreadCount, total, view, onView, on
     onMore();
   }, [view, current, loading, items, left, onMore]);
   // Centrée et gardée là le temps que la liste finisse de se remplir (même outil que les messages de la fiche).
-  const shownFor = useRef(null);
+  const shownFor = useRef(entering ? null : `${view}|${current}`);   // remontée : déjà à sa place
   const stopShow = useRef(() => {});
   useEffect(() => () => stopShow.current(), []);
   useEffect(() => {
@@ -184,7 +203,7 @@ export function NotificationsPanel({ items, unreadCount, total, view, onView, on
   };
   const expand = (n) => setExpanded((e) => ({ ...e, [n.id]: !e[n.id] }));
   return (
-    <section className={`sb-notif-panel${selecting ? " is-selecting" : ""}`} aria-label="Notifications">
+    <section className={`sb-notif-panel${selecting ? " is-selecting" : ""}${entering ? " is-entering" : ""}`} aria-label="Notifications">
       <header className="sb-notif-head">
         <button type="button" className="sb-notif-back" onClick={onClose} aria-label="Revenir au menu"><ArrowLeft size={16} aria-hidden="true" /></button>
         <h2>Notifications</h2>
@@ -198,7 +217,7 @@ export function NotificationsPanel({ items, unreadCount, total, view, onView, on
           ))}
         </div>
       </header>
-      <div className="sb-notif-list ceo-side-scroll">
+      <div ref={listRef} className="sb-notif-list ceo-side-scroll" onScroll={(e) => { panelMemory.scroll = e.currentTarget.scrollTop; }}>
         <AnimatePresence initial={false} custom={leaving}>
           {shown.flatMap((n, i) => {
             const key = dayKeyOf(n.created_at);
@@ -324,9 +343,10 @@ function NotificationItem({ n, i, reduce, selecting, on, open, current, onToggle
   const Glyph = glyphOf(n);
   const action = actionOf(n);
   const message = n.message && n.message !== n.title ? n.message : "";
-  const { titleRef, textRef, clipped } = useClipped(open, [n.title, n.message]);
+  const { titleRef, textRef, clipped } = useClipped(n.id, open, [n.title, n.message]);
   const canExpand = open || clipped;
   const { cardRef, expand } = useHeightGlide(open, reduce, onExpand);
+  const opened = !n.read && wasOpened(n.id);
   return (
     <motion.article ref={cardRef} id={`notif-${n.id}`} className={`sb-notif-item${n.read ? "" : " is-unread"}${on ? " is-picked" : ""}${open ? " is-open" : ""}${current ? " is-current" : ""}${n.fresh ? " is-fresh" : ""}`}
       variants={itemMotion(n.id, reduce)} custom={i} initial={reduce ? false : "hidden"} animate="shown" exit="gone"
@@ -345,15 +365,16 @@ function NotificationItem({ n, i, reduce, selecting, on, open, current, onToggle
           <time dateTime={notificationDate(n.created_at).iso} title={notificationDate(n.created_at).label}>{ago(n.created_at)}</time>
         </div>
         {message && <p ref={textRef} className={`${open ? "is-open" : ""}${!selecting && canExpand ? " is-expandable" : ""}`} onClick={!selecting && canExpand ? expand : undefined}>{message}</p>}
-        {!selecting && (canExpand || action || !n.read) && (
+        {!selecting && canExpand && <button type="button" className="sb-notif-more" aria-expanded={open} onClick={expand}>{open ? "Réduire" : "Lire la suite"}</button>}
+        {!selecting && (action || !n.read) && (
           <div className="sb-notif-acts">
             {action && (
               <button type="button" className="sb-notif-action" onClick={() => onOpen(n, action.target)}>
                 <action.Icon size={13} aria-hidden="true" />{action.label}
               </button>
             )}
-            {canExpand && <button type="button" className="sb-notif-more" aria-expanded={open} onClick={expand}>{open ? "Réduire" : "Lire la suite"}</button>}
-            {!n.read && <button type="button" className="sb-notif-action" onClick={onRead}><Check size={13} aria-hidden="true" />Marquer comme lue</button>}
+            {!n.read && <button type="button" className="sb-notif-read" onClick={onRead} aria-label="Marquer comme lue" title="Marquer comme lue"><Check size={13} aria-hidden="true" />Lue</button>}
+            {opened && <span className="sb-notif-opened">Ouverte</span>}
           </div>
         )}
       </div>

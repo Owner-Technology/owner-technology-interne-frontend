@@ -80,7 +80,7 @@ const OWNER_T = { duration: 0.3, ease: [0.22, 1, 0.36, 1] };
 // Palette du menu en mode clair : toile grège, encre chaude (docs/STYLE-OWNER.md).
 const OWNER_C = { bg: "#f4f2ef", surface: "#f4f2ef", border: "#e8e4de", text: "#1c1b19", muted: "#9d9890", subtle: "#ebe8e3", secondary: "#55514b", accent: "#2b2927" };
 const EXPANDED_W = 260;   // largeur de la barre dépliée au survol
-const NOTIF_W = 360;      // largeur le temps de lire les notifications
+const NOTIF_W = 380;      // largeur le temps de lire les notifications
 
 // ── Layout perso de la sidebar (ordre sections + items), fusionné avec le défaut ──
 // Les sections/items absents du layout sauvegardé sont AJOUTÉS à la fin -> rien perdu
@@ -136,7 +136,7 @@ export default function Sidebar({ width, collapsed, onToggle, sections, activeTa
   }, []);
   useEffect(() => {
     panelMemory.open = notifOpen;
-    if (!notifOpen) panelMemory.current = null;
+    if (!notifOpen) { panelMemory.current = null; panelMemory.shown = false; panelMemory.scroll = 0; panelMemory.expanded = {}; }
   }, [notifOpen]);
   const asideRef = useRef(null);
   const effCollapsed = collapsed && !hovered && !notifOpen;
