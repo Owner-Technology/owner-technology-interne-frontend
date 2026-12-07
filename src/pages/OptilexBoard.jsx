@@ -46,6 +46,7 @@ import { isReadOnlyViewer, READ_ONLY_PROPS, READ_ONLY_TITLE } from "../utils/rea
 import { boardViewRole, isBoardReadGrantee } from "../utils/boardAccess";
 // Météo client : primitives partagées avec la météo d'onboarding (fiche d'intégration, parcours).
 import { METEO_BANDS, meteoBandOf, meteoStyle, METEO_MEANING, MeteoIcon } from "../components/meteo.jsx";
+import Pager from "../components/shared/Pager";
 
 // ── Charte sobre (navy + neutre, style Attio/Linear) ─────────────────────────
 const NAVY = "#1c1b19";
@@ -403,9 +404,11 @@ const TABLE_MIN_W = TABLE_COLS.reduce((a, b) => a + b, 0) + TABLE_CHEVRON_W;
 
 // Changement de vue (dev 28/10/2026) : la liste glisse comme une page de carrousel. L'ancienne part vers le côté
 // opposé au contrôle cliqué, la nouvelle arrive de son côté, sur un ressort. Elle n'arrive qu'avec ses premières
-// lignes : le reste se dessine par paquets, une fois la glissade posée, à mesure qu'on approche du bas.
+// lignes : le reste de la page se dessine une fois la glissade posée.
+// Pagination (dev 07/12/2026 : « mettre de la pagination, surtout au niveau du tableau en bas ») : PAGE_ROWS clients
+// par page. La recherche, les filtres et le tri portent toujours sur tous les clients, jamais sur la page affichée.
 const ROWS_FIRST = 30;
-const ROWS_CHUNK = 60;
+const PAGE_ROWS = 50;
 const ROWS_SETTLE_MS = 520;
 const VIEW_SLIDE = {
   enter: (dir) => ({ x: 72 * dir, opacity: 0 }),
@@ -1422,14 +1425,21 @@ const BoardRow = memo(function BoardRow({ r, rk, isSel, newIdx, noShow, renewal,
   );
 });
 
+// Dernier board reçu (dev 07/12/2026, « il met tellement de temps à charger ») : en revenant sur la page, les lignes
+// s'affichent tout de suite, telles qu'on les a laissées, puis le rafraîchissement demande au serveur s'il y a du neuf.
+// Une seule copie, pour le compte affiché (un admin qui consulte le compte de quelqu'un n'hérite pas de la sienne).
+let boardMemo = null;   // { who, version, rows, csms, permissions }
+const boardWho = () => { const u = apiClient.getUser() || {}; return `${u.id}:${u.role}`; };
+
 export default function OptilexBoard({ embed = false }) {
+  const [memo] = useState(() => (boardMemo && boardMemo.who === boardWho() ? boardMemo : null));
   const [searchParams, setSearchParams] = useSearchParams();
   // Lu une fois : passé aux lignes du tableau (des centaines) plutôt que relu ligne par ligne.
   const [readOnly] = useState(isBoardReadOnly);
   const requestedClient = searchParams.get('client');
   const requestedFocus = searchParams.get('focus');
-  const [rows, setRows] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [rows, setRows] = useState(() => memo?.rows || []);
+  const [loading, setLoading] = useState(!memo);
   const [etatFilter, setEtatFilter] = useState("Signé");   // onglet primaire actif (défaut Signé, décision dev 2026-08-25)
   const [multiFilter, setMultiFilter] = useState([]);      // catégories secondaires cochées (union)
   const [sigRange, setSigRange] = useState({ from: "", to: "" });
@@ -1446,9 +1456,9 @@ export default function OptilexBoard({ embed = false }) {
   const [onboardingSel, setOnboardingSel] = useState([]);  // 'venir' | 'done' | 'confirm' | 'todo' | 'noshow' | 'recaler'
   // Portefeuille client (dev 13/11/2026) : CSM du board (serveur) et CSM cochés dans « Affiner » (union, « none » =
   // sans CSM). Coché, le board entier se réduit au portefeuille : onglets, compteurs et liste.
-  const [csmList, setCsmList] = useState([]);
-  const [canAssignCsm, setCanAssignCsm] = useState(false);
-  const [canActExit, setCanActExit] = useState(false);
+  const [csmList, setCsmList] = useState(() => memo?.csms || []);
+  const [canAssignCsm, setCanAssignCsm] = useState(!!memo?.permissions?.assign_csm);
+  const [canActExit, setCanActExit] = useState(!!memo?.permissions?.act_exit);
   const [csmSel, setCsmSel] = useState([]);
   const [sortCol, setSortCol] = useState(null);  // tri manuel par en-tête : null | owner_signed | onboarding
   // Largeur disponible du tableau -> part égale du surplus pour chaque colonne (cf. TABLE_COLS).
@@ -1519,28 +1529,44 @@ export default function OptilexBoard({ embed = false }) {
     setCanAssignCsm(!!r.permissions?.assign_csm);
     setCanActExit(!!r.permissions?.act_exit);
   }, []);
+  // Temps réel (dev 07/12/2026, « il met tellement de temps à charger ») : le rafraîchissement de 30 s envoie la
+  // version affichée ; tant que rien ne change, le serveur répond en une ligne et la page ne redessine rien. Onglet
+  // caché : pas de rafraîchissement ; au retour sur l'onglet, il part tout de suite.
+  const boardVersion = useRef(memo?.version || null);
+  const takeBoard = useCallback((r) => {
+    if (r.unchanged) return;
+    boardVersion.current = r.version || null;
+    boardMemo = { who: boardWho(), version: r.version || null, rows: r.clients || [], csms: r.csms || [], permissions: r.permissions || {} };
+    setRows(r.clients || []);
+    takeCsms(r);
+  }, [takeCsms]);
+  // Les gestes faits ici (état, météo, CSM…) restent dans la copie : on retrouve la page telle qu'on l'a laissée.
+  useEffect(() => { if (boardMemo && boardMemo.who === boardWho() && !loading) boardMemo.rows = rows; }, [rows, loading]);
   useEffect(() => {
     let alive = true;
     const load = (spinner) => {
       if (spinner) setLoading(true);
       const seq = mutSeq.current;
-      apiClient.get("/api/v1/optilex/board")
-        .then((r) => { if (alive && seq === mutSeq.current) { setRows(r.clients || []); takeCsms(r); } })
+      const known = !spinner && boardVersion.current ? `?known=${boardVersion.current}` : "";
+      apiClient.get(`/api/v1/optilex/board${known}`)
+        .then((r) => { if (alive && seq === mutSeq.current) takeBoard(r); })
         .catch((e) => console.error("board load failed", e))
         .finally(() => { if (alive && spinner) setLoading(false); });
     };
-    load(true);
-    const id = setInterval(() => load(false), 30000);   // temps réel : refetch toutes les 30 s
-    return () => { alive = false; clearInterval(id); };
-  }, [takeCsms]);
+    const refresh = () => { if (document.visibilityState === "visible") load(false); };
+    load(!boardVersion.current);
+    const id = setInterval(refresh, 30000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => { alive = false; clearInterval(id); document.removeEventListener("visibilitychange", refresh); };
+  }, [takeBoard]);
 
   // Rechargement manuel du board (ex. apres un envoi force) -- additif, ne touche pas le polling.
   const reloadBoard = useCallback(() => {
     const seq = mutSeq.current;
     apiClient.get("/api/v1/optilex/board")
-      .then((r) => { if (seq === mutSeq.current) { setRows(r.clients || []); takeCsms(r); } })
+      .then((r) => { if (seq === mutSeq.current) takeBoard(r); })
       .catch((e) => console.error("board reload failed", e));
-  }, [takeCsms]);
+  }, [takeBoard]);
 
   const csmById = useMemo(() => csmIndex(csmList), [csmList]);
   const csmContext = useMemo(() => ({ csms: csmList, byId: csmById, canAssign: canAssignCsm && !readOnly }), [csmList, csmById, canAssignCsm, readOnly]);
@@ -1841,25 +1867,22 @@ export default function OptilexBoard({ embed = false }) {
   const viewKey = JSON.stringify([etatFilter, multiFilter, meteoFilter, sigRange, dateTarget, onboardingSel, programmeSel, csmSel]);
   const slideNav = useRef({ pos: 1, dir: 1 });
   const navTo = (pos) => { const n = slideNav.current; n.dir = pos < n.pos ? -1 : 1; n.pos = pos; };
-  const [view, setView] = useState({ key: viewKey, dir: 1, limit: ROWS_FIRST });
-  if (view.key !== viewKey) setView({ key: viewKey, dir: slideNav.current.dir, limit: ROWS_FIRST });
+  const [view, setView] = useState({ key: viewKey, dir: 1 });
+  if (view.key !== viewKey) setView({ key: viewKey, dir: slideNav.current.dir });
   useEffect(() => { slideNav.current.dir = 1; }, [viewKey]);
-  // Rendu à la demande (29/10/2026) : les premières lignes glissent ; après la glissade, un paquet de lignes
-  // s'ajoute chaque fois que le bas de la liste approche en défilant. Les 680 lignes rendues d'un coup faisaient
-  // 57 000 nœuds et ralentissaient toute la page, fiche comprise.
-  const sentinelRef = useRef(null);
+  // Rendu par page (29/10/2026, paginé le 07/12/2026) : les premières lignes glissent, le reste de la page suit une
+  // fois la glissade posée. Toute la liste rendue d'un coup faisait 57 000 nœuds et ralentissait la page, fiche comprise.
+  // La page revient à 1 quand la vue, la recherche ou le tri changent ; le rafraîchissement de 30 s la garde.
   const [settledKey, setSettledKey] = useState(null);
   useEffect(() => { const t = setTimeout(() => setSettledKey(view.key), ROWS_SETTLE_MS); return () => clearTimeout(t); }, [view.key]);
-  const moreRows = view.limit < filtered.length;
-  useEffect(() => {
-    const el = sentinelRef.current;
-    if (!el || !moreRows || settledKey !== view.key || typeof IntersectionObserver === "undefined") return undefined;
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) setView((v) => ({ ...v, limit: v.limit + ROWS_CHUNK })); },
-      { root: tableWrapRef.current, rootMargin: "0px 0px 900px 0px" });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [moreRows, settledKey, view.key, view.limit]);
-  const shownRows = moreRows ? filtered.slice(0, view.limit) : filtered;
+  const pageKey = JSON.stringify([viewKey, q, sortCol, sortDir]);
+  const [paging, setPaging] = useState({ key: pageKey, n: 1 });
+  if (paging.key !== pageKey) setPaging({ key: pageKey, n: 1 });
+  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_ROWS));
+  const page = Math.min(paging.n, pages);
+  const pageRows = filtered.slice((page - 1) * PAGE_ROWS, page * PAGE_ROWS);
+  const shownRows = settledKey === view.key ? pageRows : pageRows.slice(0, ROWS_FIRST);
+  const toPage = (n) => { setPaging({ key: pageKey, n }); if (tableWrapRef.current) tableWrapRef.current.scrollTop = 0; };
 
   // Attribution groupée de CSM (dev 16/11/2026), sous n'importe quel filtre : appui long sur un client = mode
   // sélection (ligne bleue) ; un clic coche ou décoche ; le panneau des CSM entre à droite de l'étiquette ; « Attribuer »
@@ -2954,7 +2977,13 @@ export default function OptilexBoard({ embed = false }) {
                   )}
                 </tbody>
               </table>
-              {moreRows && <div ref={sentinelRef} aria-hidden="true" style={{ height: 1 }} />}
+              {/* Au bout des lignes de la page, là où l'on arrive en défilant : la page suivante ou une autre. */}
+              {pages > 1 && (
+                <div style={{ position: "sticky", left: 0, width: tableW || "100%", padding: "0 0 16px" }}>
+                  <Pager page={page} pages={pages} total={filtered.length} unit={["client", "clients"]} onPage={toPage}
+                    C={{ border: BORDER, muted: MUTED, text: TEXT }} />
+                </div>
+              )}
             </motion.div>
           </AnimatePresence>
         )}

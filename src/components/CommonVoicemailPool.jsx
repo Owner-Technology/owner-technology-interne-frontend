@@ -17,6 +17,7 @@ import { leadAvatar } from "../utils/leadAvatar";
 import { poolBusinessDetails, sortByMyLastCall } from "../utils/commonPoolPresentation";
 import { elapsedLabel, firstName, mergeLive, waitLabel } from "./poolCommun/poolLive";
 import PoolHistory from "./poolCommun/PoolHistory";
+import Pager from "./shared/Pager";
 
 const ORIGIN_TONE = { bg: "rgba(139,134,126,0.12)", text: "#8c867d" };
 
@@ -221,39 +222,6 @@ function LeadFace({ lead }) {
     <img src={leadAvatar(lead.full_name, lead.id, lead.origin, lead.campaign_name)} alt="" width={44} height={44}
       loading="lazy"
       style={{ width: 44, height: 44, borderRadius: 12, flexShrink: 0, display: "block", objectFit: "cover" }} />
-  );
-}
-
-// Accès direct à une page, en plus de précédent / suivant.
-function Pager({ page, pages, total, onPage, C, darkMode }) {
-  if (pages <= 1) return null;
-  const chev = (d) => (
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-      {d === "l" ? <polyline points="15 18 9 12 15 6" /> : <polyline points="9 18 15 12 9 6" />}
-    </svg>
-  );
-  const btn = (dis) => ({
-    display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 13px",
-    borderRadius: 9, border: `1px solid ${C.border}`,
-    background: darkMode ? "rgba(255,255,255,0.04)" : "#fff",
-    color: dis ? C.muted : C.text, fontSize: 12.5, fontWeight: 500,
-    cursor: dis ? "default" : "pointer", fontFamily: "inherit", opacity: dis ? 0.5 : 1,
-    transition: "background 0.15s",
-  });
-  const go = (n) => { onPage(n); window.scrollTo({ top: 0, behavior: "smooth" }); };
-  return (
-    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: 14, marginTop: 14 }}>
-      <button disabled={page <= 1} onClick={() => go(page - 1)} style={btn(page <= 1)}>{chev("l")} Précédent</button>
-      <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5, color: C.muted, whiteSpace: "nowrap" }}>
-        Page
-        <select aria-label="Aller à la page" value={page} onChange={(e) => go(Number(e.target.value))}
-          style={{ ...btn(false), padding: "6px 8px", fontWeight: 500 }}>
-          {Array.from({ length: pages }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1}</option>)}
-        </select>
-        / {pages} · {total} leads
-      </label>
-      <button disabled={page >= pages} onClick={() => go(page + 1)} style={btn(page >= pages)}>Suivant {chev("r")}</button>
-    </div>
   );
 }
 
@@ -573,6 +541,7 @@ export default function CommonVoicemailPool({ leads = [], loading = false, claim
   const PAGE_SIZE = 100;
   const [page, setPage] = useState(1);
   useEffect(() => { setPage(1); }, [pool, q, mine, callOrder]);
+  const toPage = (n) => { setPage(n); window.scrollTo({ top: 0, behavior: "smooth" }); };
   useEffect(() => { if (pool !== "traitement") setMine("all"); }, [pool]);
 
   const fetchPools = async (search) => {
@@ -898,7 +867,7 @@ export default function CommonVoicemailPool({ leads = [], loading = false, claim
           </div>
         )}
         {pool === "reactivite" && (
-          <Pager page={cur} pages={pages} total={activeAll.length} onPage={setPage} C={C} darkMode={darkMode} />
+          <Pager page={cur} pages={pages} total={activeAll.length} onPage={toPage} C={C} darkMode={darkMode} />
         )}
       </div>
 
@@ -1027,7 +996,7 @@ export default function CommonVoicemailPool({ leads = [], loading = false, claim
           </div>
         )}
         {pool === "traitement" && (
-          <Pager page={cur} pages={pages} total={activeAll.length} onPage={setPage} C={C} darkMode={darkMode} />
+          <Pager page={cur} pages={pages} total={activeAll.length} onPage={toPage} C={C} darkMode={darkMode} />
         )}
       </div>
 
