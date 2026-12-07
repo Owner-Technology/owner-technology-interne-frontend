@@ -1,8 +1,8 @@
 // Onglet « Webinaire » de la Gestion des ads (dev 04/12/2026). Un webinaire se lit par cohorte, sur toute sa vie, pas
 // mois par mois (« on va regarder dans la globalité quel mois elle a impacté le plus ») : on choisit la cohorte, pas
-// le mois. En haut, la vie de la cohorte en une frise (chaque vente à sa date, de la couleur de sa phase, le live, la
-// dépense Meta jour par jour, les mois et le meilleur) à côté de son verdict ; puis les quatre phases (inscrit avant,
-// pendant, après le live, rappel), les mois qu'elle a portés, le chemin du visiteur à la vente, qui s'inscrit.
+// le mois. En haut, le verdict (la marge, expliquée par l'ARR face aux coûts) à côté de la vie de la cohorte en une
+// frise (chaque vente à sa date, de la couleur de sa phase, le live, la dépense Meta jour par jour) ; puis d'où viennent
+// les ventes (qui a posé le RDV, à quel moment), les mois qu'elle a portés, le chemin du visiteur à la vente, qui s'inscrit.
 // Le serveur compte (/lead-statistics/cockpit/webinar) ; la marge est celle de la vue d'ensemble (`cohort_profit`).
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion as Motion } from 'framer-motion';
@@ -66,16 +66,16 @@ function useCohort(key) {
   return { data: state.data, error: state.key === key ? state.error : '', stale, retry: () => setAttempt((n) => n + 1) };
 }
 
-function useWidth() {
+function useSize() {
   const ref = useRef(null);
-  const [width, setWidth] = useState(0);
+  const [size, setSize] = useState({ width: 0, height: 0 });
   useLayoutEffect(() => {
     if (!ref.current) return undefined;
-    const ro = new ResizeObserver(([e]) => setWidth(Math.round(e.contentRect.width)));
+    const ro = new ResizeObserver(([e]) => setSize({ width: Math.round(e.contentRect.width), height: Math.round(e.contentRect.height) }));
     ro.observe(ref.current);
     return () => ro.disconnect();
   }, []);
-  return [ref, width];
+  return [ref, size.width, size.height];
 }
 
 // ── Pièces ────────────────────────────────────────────────────────────────────────────────────────────
@@ -101,26 +101,14 @@ const Line = ({ label, value, note }) => (
   </div>
 );
 
-// Petite frise d'une phase : la ligne de vie de la cohorte, le live en losange, le moment de la phase surligné.
-function PhaseGlyph({ phase }) {
-  const c = PHASES[phase].color;
-  const seg = { pre: [6, 40], live: [44, 52], post: [56, 82], recall: [86, 106] }[phase];
-  return (
-    <svg className="wb-glyph" viewBox="0 0 112 28" aria-hidden="true">
-      <line x1="4" y1="16" x2="108" y2="16" stroke="#e4dfd8" strokeWidth="2" strokeLinecap="round" />
-      <line x1="84" y1="10" x2="84" y2="22" stroke="#d8d2c9" strokeWidth="1.5" strokeDasharray="2 2" />
-      <line x1={seg[0]} y1="16" x2={seg[1]} y2="16" stroke={c} strokeWidth="6" strokeLinecap="round" />
-      <rect x="43" y="11" width="10" height="10" rx="2" transform="rotate(45 48 16)" fill={phase === 'live' ? c : '#fff'} stroke={phase === 'live' ? c : '#cfc8be'} strokeWidth="1.5" />
-    </svg>
-  );
-}
-
 // ── La vie de la cohorte : une frise ───────────────────────────────────────────────────────────────────
 const PAD = { l: 6, r: 6, t: 40, b: 34 };
-const H = 238;
+const MIN_H = 238;
 
 function Timeline({ c }) {
-  const [ref, W] = useWidth();
+  // La frise prend la hauteur de la carte (le verdict à sa gauche la fixe), jamais moins que MIN_H.
+  const [ref, W, boxH] = useSize();
+  const H = Math.max(MIN_H, boxH);
   const [hover, setHover] = useState(null);
   const days = Math.max(1, daysBetween(c.opened, c.today) + 1);
   const step = W ? (W - PAD.l - PAD.r) / days : 0;
@@ -156,7 +144,7 @@ function Timeline({ c }) {
         <svg width={W} height={H} role="img" aria-label="Vie de la cohorte">
           <defs>
             <pattern id="wb-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-              <rect width="5" height="5" fill="#fbeef2" /><line x1="0" y1="0" x2="0" y2="5" stroke="#eaa0b5" strokeWidth="2" />
+              <rect width="5" height="5" fill="#fbe6ec" /><line x1="0" y1="0" x2="0" y2="5" stroke="#e08aa4" strokeWidth="2" />
             </pattern>
             <linearGradient id="wb-fade" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0" stopColor="#e5577e" stopOpacity=".14" /><stop offset="1" stopColor="#e5577e" stopOpacity="0" />
@@ -232,11 +220,66 @@ function Timeline({ c }) {
   );
 }
 
+// Règles de lecture de l'onglet (dev 07/12/2026) : une couleur n'a qu'un sens sur toute la page. Rose plein = ce qui
+// rentre (ARR, ventes) ; hachures roses = la dépense Meta, ici comme dans la frise ; vert = la marge ; gris chaud = des
+// personnes ou un coût hors Meta. Toute barre part de zéro, sur la même échelle que ses voisines, sa valeur écrite au
+// bout de la ligne ; tout taux dit de quoi il est la part.
+const ROSE = '#b93a62';
+const PEOPLE = '#8b867e';
+
+// Barre fine posée sur une échelle commune (`max`) : `hatch` pour la dépense Meta.
+const Bar = ({ value, max, color = ROSE, hatch = false }) => (
+  <span className="wb-bar" aria-hidden="true">
+    {value > 0 && (
+      <Motion.i className={hatch ? 'is-meta' : ''} style={{ width: `${Math.max(0.8, (value / max) * 100)}%`, background: hatch ? undefined : color }}
+        initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.6, ease: EASE }} />
+    )}
+  </span>
+);
+
+const Mini = ({ label, value }) => (
+  <div className="wb-mini"><span>{label}</span><b className="fst-num">{value}</b></div>
+);
+
+// La marge s'explique : l'ARR signé d'un côté, les coûts de l'autre, sur la même échelle. L'écart entre les deux
+// barres est la marge (le grand chiffre) ; dessous, ce qui compose les coûts, chaque ligne avec la teinte de son segment.
+const COSTS = [
+  { key: 'ads', label: 'Budget Meta', hatch: true },
+  { key: 'commissions', label: 'Commissions', color: '#55514b' },
+  { key: 'sales_team', label: 'Équipe sales', color: '#8b867e' },
+  { key: 'setters', label: 'Setters', color: '#b9b2a8' },
+];
+function MarginSplit({ p }) {
+  const parts = COSTS.map((x) => ({ ...x, eur: p.costs?.[x.key] || 0 })).filter((x) => x.eur > 0);
+  const whole = Math.max(p.arr_eur || 0, p.cost_eur || 0, 1);
+  const margin = p.margin_eur > 0 ? p.margin_eur : 0;
+  return (
+    <div className="wb-split fst-num">
+      <div className="wb-split-row">
+        <div className="wb-split-top"><span>ARR signé</span><b>{euros(p.arr_eur)}</b></div>
+        <Bar value={p.arr_eur} max={whole} />
+      </div>
+      <div className="wb-split-row">
+        <div className="wb-split-top"><span>Coûts</span><b>{euros(p.cost_eur)}</b></div>
+        <span className="wb-bar is-segments" aria-hidden="true">
+          {parts.map((x) => <i key={x.key} className={x.hatch ? 'is-meta' : ''} style={{ flexGrow: x.eur, background: x.hatch ? undefined : x.color }} />)}
+          {margin > 0 && <i className="is-margin" style={{ flexGrow: margin }} />}
+        </span>
+      </div>
+      <div className="wb-keys">
+        {parts.map((x) => (
+          <div key={x.key} className="wb-key"><i className={x.hatch ? 'is-meta' : ''} style={x.hatch ? undefined : { background: x.color }} /><span>{x.label}</span><b>{euros(x.eur)}</b></div>
+        ))}
+        {margin > 0 && <div className="wb-key"><i className="is-margin" /><span>Marge</span><b>{signed(p.margin_eur)}</b></div>}
+      </div>
+    </div>
+  );
+}
+
 function LifeCard({ c }) {
   const p = c.profit;
   const life = c.economics?.lifetime || {};
   const gain = p ? p.margin_eur >= 0 : null;
-  const costShare = p?.arr_eur ? Math.min(100, (p.cost_eur / p.arr_eur) * 100) : null;
   return (
     <Reveal amount={0.01} className="wb-card wb-life">
       <div className="wb-life-side">
@@ -245,31 +288,27 @@ function LifeCard({ c }) {
           <p className="wb-sub">Ouvert le {dayLabel(c.opened)}, {daysBetween(c.opened, c.today) + 1} jours{c.economics?.targeting?.broad ? ', ciblage broad' : ''}</p>
         </div>
         {p ? (
-          <div className="wb-life-verdict">
-            <div className="wb-big fst-num">{signed(p.margin_eur)}</div>
-            <div className="wb-verdict">
-              <Tag tone={gain ? 'green' : 'red'}>{gain ? 'Rentable' : 'Pas rentable'}</Tag>
-              <span className="fst-num">{p.ratio == null ? '–' : decimal(p.ratio)} € d'ARR pour 1 €</span>
-            </div>
-            {costShare != null && (
-              <div className="wb-gauge" aria-hidden="true">
-                <div className="wb-gauge-bar"><i className="is-cost" style={{ width: `${costShare}%` }} /><i className="is-margin" /></div>
-                <div className="wb-gauge-legend fst-num"><span>Coûts {euros(p.cost_eur)}</span><span>ARR {euros(p.arr_eur)}</span></div>
+          <>
+            <div className="wb-life-verdict">
+              <div className="wb-big fst-num">{signed(p.margin_eur)}</div>
+              <div className="wb-verdict">
+                <Tag tone={gain ? 'green' : 'red'}>{gain ? 'Rentable' : 'Pas rentable'}</Tag>
+                <span className="fst-num">{p.ratio == null ? '–' : decimal(p.ratio)} € d'ARR pour 1 € de coût</span>
               </div>
-            )}
-          </div>
+            </div>
+            <MarginSplit p={p} />
+          </>
         ) : <div className="wb-big fst-num">–</div>}
-        <div className="wb-lines">
-          <Line label="Ventes" value={p?.net ?? life.sales ?? 0} />
-          <Line label="Budget Meta" value={euros(life.spend_eur)} />
-          <Line label="Coût par inscrit" value={c.economics?.cost_per_registrant_eur ? eur(c.economics.cost_per_registrant_eur, 2) : '–'} />
-          <Line label="Coût par vente" value={life.cac_eur ? euros(life.cac_eur) : '–'} />
+        <div className="wb-minis">
+          <Mini label="Ventes" value={p?.net ?? life.sales ?? 0} />
+          <Mini label="Coût par vente" value={life.cac_eur ? euros(life.cac_eur) : '–'} />
+          <Mini label="Coût par inscrit" value={c.economics?.cost_per_registrant_eur ? eur(c.economics.cost_per_registrant_eur, 2) : '–'} />
         </div>
       </div>
       <div className="wb-life-main">
         <div className="wb-legend">
           {PHASE_ORDER.map((k) => <span key={k}><i style={{ background: PHASES[k].color }} />{PHASES[k].label}</span>)}
-          <span><i className="is-hatch" />Dépense Meta</span>
+          <span><i className="is-meta" />Dépense Meta</span>
         </div>
         <Timeline c={c} />
       </div>
@@ -277,49 +316,76 @@ function LifeCard({ c }) {
   );
 }
 
-// Les quatre phases : où la vente a pris naissance, chacune avec sa petite frise.
-function PhasesCard({ c }) {
+// D'où viennent les ventes : qui a posé le RDV (deux grands chiffres, la part de chacun sur une barre), puis à quel
+// moment (une ligne par phase, dans l'ordre du temps, barres sur la même échelle, teintes de la frise).
+const VIA = [
+  { key: 'setter', label: 'RDV posé par un setter', color: '#2b2927' },
+  { key: 'link', label: 'RDV pris par le lien du webinaire', color: '#b9b2a8' },
+];
+function SourcesCard({ c }) {
+  const kept = c.sales.filter((s) => !s.retracted);
   const total = c.phases.reduce((t, x) => t + x.sales, 0);
-  const top = c.phases.reduce((a, x) => (x.sales > (a?.sales || 0) ? x : a), null);
+  const via = VIA.map((v) => ({ ...v, n: c.via?.[v.key] || 0, arr: kept.reduce((t, s) => t + (s.via === v.key ? s.arr_eur || 0 : 0), 0) }));
+  const viaTotal = via.reduce((t, v) => t + v.n, 0);
+  const max = Math.max(1, ...c.phases.map((x) => x.sales));
   return (
-    <Card title="Quand la vente est née" sub={top ? `${PHASES[top.key].label} : ${share(top.sales, total)} des ventes` : 'Aucune vente'}
-      className="wb-phases">
-      <div className="wb-phase-grid">
-        {PHASE_ORDER.map((k) => {
-          const x = c.phases.find((p) => p.key === k) || { sales: 0, arr_eur: 0 };
-          return (
-            <div key={k} className={`wb-phase${top?.key === k ? ' is-top' : ''}`}>
-              <PhaseGlyph phase={k} />
-              <span className="wb-phase-label">{PHASES[k].label}</span>
-              <span className="wb-phase-n fst-num">{x.sales}</span>
-              <span className="wb-phase-sub fst-num">{x.sales ? `${euros(x.arr_eur)} · ${share(x.sales, total)}` : '—'}</span>
+    <Card title={`D'où viennent les ${plural(total, 'vente', 'ventes')}`} className="wb-sources">
+      {total === 0 ? <Empty>Aucune vente signée pour cette cohorte.</Empty> : (
+        <>
+          <section className="wb-block">
+            <h4 className="wb-micro">Qui a posé le RDV</h4>
+            <div className="wb-via">
+              {via.map((v) => (
+                <div key={v.key} className="wb-via-item">
+                  <span className="wb-via-n fst-num">{v.n}</span>
+                  <span className="wb-via-label"><i style={{ background: v.color }} />{v.label}</span>
+                  <span className="wb-via-sub fst-num">{share(v.n, viaTotal) || '0 %'} des ventes, {euros(v.arr)} d'ARR</span>
+                </div>
+              ))}
             </div>
-          );
-        })}
-      </div>
-      <div className="wb-lines">
-        <Line label="Ventes avec un RDV posé par un setter" value={c.via.setter} />
-        <Line label="Ventes avec un RDV pris par le lien du webinaire" value={c.via.link} />
-      </div>
+            <span className="wb-bar is-segments is-whole" aria-hidden="true">
+              {via.filter((v) => v.n > 0).map((v) => <i key={v.key} style={{ flexGrow: v.n, background: v.color }} />)}
+            </span>
+          </section>
+          <section className="wb-block">
+            <h4 className="wb-micro">À quel moment</h4>
+            <div className="wb-rows fst-num">
+              <div className="wb-row is-phase is-head"><span /><span /><span>Ventes</span><span>ARR</span><span>Part</span></div>
+              {PHASE_ORDER.map((k) => {
+                const x = c.phases.find((ph) => ph.key === k) || { sales: 0, arr_eur: 0 };
+                return (
+                  <div key={k} className="wb-row is-phase">
+                    <span className="wb-row-name"><i style={{ background: PHASES[k].color }} />{PHASES[k].label}</span>
+                    <Bar value={x.sales} max={max} color={PHASES[k].color} />
+                    <b>{x.sales}</b>
+                    <span>{x.sales ? euros(x.arr_eur) : '–'}</span>
+                    <span>{x.sales ? share(x.sales, total) : '–'}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        </>
+      )}
     </Card>
   );
 }
 
-// Les mois que la cohorte a portés : ventes en barres pleines, dépense Meta dessous ; le meilleur mois en avant.
+// Les mois que la cohorte a portés : pour chaque mois, ce qui est rentré (ARR) face à ce qui est sorti (dépense Meta),
+// sur la même échelle en euros. On voit le mois qui a le plus rapporté, et les ventes qui tombent après la dépense.
 function MonthsCard({ c }) {
-  const max = Math.max(1, ...c.by_month.map((m) => m.sales));
+  const max = Math.max(1, ...c.by_month.map((m) => Math.max(m.arr_eur || 0, m.spend_eur || 0)));
   return (
-    <Card title="Les mois qu'elle a portés" sub={c.best_month ? `Meilleur mois : ${monthName(`${c.best_month}-01`)}` : 'Pas encore de vente'}
-      className="wb-months">
-      <div className="wb-mbars">
+    <Card title="Les mois qu'elle a portés" sub="ARR signé et dépense Meta, mois par mois" className="wb-months">
+      <div className="wb-mlist fst-num">
         {c.by_month.map((m) => (
-          <div key={m.month} className={`wb-mbar${m.month === c.best_month ? ' is-best' : ''}`}>
-            <span className="wb-mbar-n fst-num">{m.sales}</span>
-            <div className="wb-mbar-col"><Motion.i initial={{ height: 0 }} animate={{ height: m.sales ? `${Math.max(3, (m.sales / max) * 100)}%` : 0 }}
-              transition={{ duration: 0.7, ease: EASE }} /></div>
-            <span className="wb-mbar-name">{capital(monthName(`${m.month}-01`))}</span>
-            <span className="wb-mbar-sub fst-num">{euros(m.arr_eur)} d'ARR</span>
-            <span className="wb-mbar-sub fst-num">{euros(m.spend_eur)} dépensés</span>
+          <div key={m.month} className="wb-month">
+            <div className="wb-month-top">
+              <span className="wb-month-name">{capital(monthName(`${m.month}-01`))}{m.month === c.best_month && c.by_month.length > 1 && <Tag>Meilleur mois</Tag>}</span>
+              <b>{plural(m.sales, 'vente', 'ventes')}</b>
+            </div>
+            <div className="wb-row is-money"><span>ARR signé</span><Bar value={m.arr_eur} max={max} /><b>{euros(m.arr_eur)}</b></div>
+            <div className="wb-row is-money"><span>Dépense Meta</span><Bar value={m.spend_eur} max={max} hatch /><b>{euros(m.spend_eur)}</b></div>
           </div>
         ))}
       </div>
@@ -327,61 +393,82 @@ function MonthsCard({ c }) {
   );
 }
 
+// Du visiteur à la vente : une ligne par étape, le nombre et sa barre sur la même échelle, puis le taux de passage avec
+// sa base écrite (« des inscrits », « des R1 »). Le lien du live et le R1 se lisent tous deux sur les inscrits.
 function FunnelCard({ c }) {
   const e = c.economics || {};
+  const sales = c.profit?.net ?? e.lifetime?.sales ?? 0;
   const steps = [
-    ['Visiteurs', e.visitors], ['Inscrits', e.registrants], ['Lien du live cliqué', e.live_link_clicks],
-    ['R1 pris', e.profile?.r1], ['R2 pris', e.profile?.r2], ['Ventes', c.profit?.net ?? e.lifetime?.sales],
-  ].filter(([, v], i) => v != null || i === 5);
-  const top = Math.max(1, ...steps.map(([, v]) => v || 0));
+    { label: 'Visiteurs', v: e.visitors },
+    { label: 'Inscrits', v: e.registrants, base: e.visitors, of: 'des visiteurs' },
+    { label: 'Lien du live cliqué', v: e.live_link_clicks, base: e.registrants, of: 'des inscrits' },
+    { label: 'R1 pris', v: e.profile?.r1, base: e.registrants, of: 'des inscrits' },
+    { label: 'R2 pris', v: e.profile?.r2, base: e.profile?.r1, of: 'des R1' },
+    { label: 'Ventes', v: sales, base: e.profile?.r2, of: 'des R2', last: true },
+  ].filter((s) => s.v != null || s.last);
+  const max = Math.max(1, ...steps.map((s) => s.v || 0));
+  const signRate = share(sales, e.registrants);
   return (
-    <Card title="Du visiteur à la vente" sub={e.email_open_pct != null ? `E-mails ouverts ${pct1(Math.round(e.email_open_pct * 10) / 10)}${e.unsubscribed != null ? ` · ${count(e.unsubscribed)} désinscrits` : ''}` : null}
-      className="wb-funnel">
-      <div className="wb-steps">
-        {steps.map(([label, v], i) => {
+    <Card title="Du visiteur à la vente" sub={signRate ? `${signRate} des inscrits signent` : null} className="wb-funnel">
+      <div className="wb-rows fst-num">
+        <div className="wb-row is-step is-head"><span /><span /><span /><span>Passage</span></div>
+        {steps.map((s) => {
           // Un passage au-dessus de 100 % (visiteurs comptés en partie seulement) ne se lit pas : on ne l'affiche pas.
-          const part = i > 0 && v != null && steps[i - 1][1] && v <= steps[i - 1][1] ? share(v, steps[i - 1][1]) : null;
+          const rate = s.base && s.v != null && s.v <= s.base ? share(s.v, s.base) : null;
           return (
-            <div key={label} className={`wb-step${i === steps.length - 1 ? ' is-last' : ''}`}>
-              <div className="wb-step-top fst-num">
-                <span>{label}</span>
-                <span>{part && <em>{part}</em>}<b>{v == null ? '–' : count(v)}</b></span>
-              </div>
-              <div className="wb-step-bar"><i style={{ width: `${v ? Math.max(1.2, (v / top) * 100) : 0}%` }} /></div>
+            <div key={s.label} className={`wb-row is-step${s.last ? ' is-last' : ''}`}>
+              <span className="wb-row-name">{s.label}</span>
+              <b>{s.v == null ? '–' : count(s.v)}</b>
+              <Bar value={s.v || 0} max={max} color={s.last ? ROSE : PEOPLE} />
+              <span className="wb-rate">{rate ? <><b>{rate}</b><small>{s.of}</small></> : null}</span>
             </div>
           );
         })}
       </div>
+      {(e.email_open_pct != null || e.unsubscribed != null) && (
+        <div className="wb-lines">
+          {e.email_open_pct != null && <Line label="E-mails ouverts" value={pct1(Math.round(e.email_open_pct * 10) / 10)} />}
+          {e.unsubscribed != null && <Line label="Désinscrits" value={count(e.unsubscribed)} />}
+        </div>
+      )}
     </Card>
   );
 }
 
 const SEGMENTS = [{ key: 'sectors', label: 'Secteur' }, { key: 'sizes', label: 'Salariés' }, { key: 'revenues', label: 'CA' }];
+// Un taux ne se compare que sur assez d'inscrits : en dessous, le segment ne peut pas être « le meilleur ».
+const BEST_MIN = 10;
+const segmentName = (seg, label) => (seg !== 'sizes' ? label : label.includes('+') ? `${label.replace(/\s*et\s*\+/, '')} salariés et plus` : `${label.replace('-', ' à ')} salariés`);
 
+// Qui s'inscrit : deux mesures côte à côte, chacune sur sa propre échelle. Le volume (inscrits) en gris, le taux de
+// prise de R1 à côté ; le segment qui prend le plus de R1 est en rose et dit dans la phrase du haut.
 function WhoCard({ p }) {
   const [seg, setSeg] = useState(() => (SEGMENTS.find((x) => (p[x.key] || []).some((r) => !isUnknown(r))) || SEGMENTS[0]).key);
   const rows = (p[seg] || []).filter((r) => !isUnknown(r));
   const shown = seg === 'sectors' ? rows.slice(0, 6) : rows;
-  const max = Math.max(1, ...rows.map((r) => r.registrants));
+  const max = Math.max(1, ...shown.map((r) => r.registrants));
+  const maxRate = Math.max(1, ...shown.map((r) => (r.r1 ? r.r1_pct : 0)));
   const known = rows.reduce((t, r) => t + r.registrants, 0);
+  const best = shown.filter((r) => r.registrants >= BEST_MIN && r.r1).reduce((a, r) => (!a || r.r1_pct > a.r1_pct ? r : a), null);
   return (
-    <Card title="Qui s'inscrit" sub={`${plural(known, 'inscrit renseigné', 'inscrits renseignés')} sur ${count(p.registrants)}`} className="wb-who"
+    <Card title="Qui s'inscrit" className="wb-who"
+      sub={best ? `Les ${segmentName(seg, best.label)} prennent le plus de R1 : ${pct1(best.r1_pct)}` : `${plural(known, 'inscrit renseigné', 'inscrits renseignés')} sur ${count(p.registrants)}`}
       aside={<Segmented small value={seg} onChange={setSeg} label="Découpage" options={SEGMENTS} />}>
       {shown.length === 0 ? <Empty>Aucun inscrit renseigné pour ce découpage.</Empty> : (
-      <div className="wb-who-list">
-        <div className="wb-who-row is-head"><span /><span>Inscrits</span><span>Prennent un R1</span></div>
-        {shown.map((r) => (
-          <div key={r.label} className="wb-who-row fst-num">
-            <div className="wb-who-name">
-              <span>{r.label}</span>
-              <div className="wb-step-bar is-thin"><i style={{ width: `${(r.registrants / max) * 100}%` }} /></div>
+        <div className="wb-rows fst-num">
+          <div className="wb-row is-who is-head"><span /><span>Inscrits</span><span>Prennent un R1</span></div>
+          {shown.map((r) => (
+            <div key={r.label} className="wb-row is-who">
+              <span className="wb-row-name" title={segmentName(seg, r.label)}>{segmentName(seg, r.label)}</span>
+              <b>{count(r.registrants)}</b>
+              <Bar value={r.registrants} max={max} color={PEOPLE} />
+              <span className="wb-rate"><b>{r.r1 ? pct1(r.r1_pct) : '–'}</b><small>{r.r1 ? `${count(r.r1)} R1` : ''}</small></span>
+              <Bar value={r.r1 ? r.r1_pct : 0} max={maxRate} color={best && r.label === best.label ? ROSE : PEOPLE} />
             </div>
-            <b>{r.registrants}</b>
-            <span>{r.r1 ? pct1(r.r1_pct) : '–'}</span>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
       )}
+      {best && shown.length > 0 && <p className="wb-foot fst-num">{plural(known, 'inscrit renseigné', 'inscrits renseignés')} sur {count(p.registrants)}</p>}
     </Card>
   );
 }
@@ -399,7 +486,7 @@ function Loading() {
         </div>
         <div className="wb-life-main"><i className="wb-skel" style={{ flex: 1, minHeight: 250, borderRadius: 16 }} /></div>
       </div>
-      <div className="wb-card wb-phases"><i className="wb-skel" style={{ width: '40%', height: 16 }} /><i className="wb-skel" style={{ height: 150, borderRadius: 16 }} /></div>
+      <div className="wb-card wb-sources"><i className="wb-skel" style={{ width: '40%', height: 16 }} /><i className="wb-skel" style={{ height: 150, borderRadius: 16 }} /></div>
       <div className="wb-card wb-months"><i className="wb-skel" style={{ width: '50%', height: 16 }} /><i className="wb-skel" style={{ height: 150, borderRadius: 16 }} /></div>
     </div>
   );
@@ -430,7 +517,7 @@ export default function WebinarTab({ cohort = null, onCohorts }) {
       {c && (
         <div className={`cp-grid wb-grid${stale ? ' is-stale' : ''}`} aria-busy={stale || undefined}>
           <LifeCard c={c} />
-          <PhasesCard c={c} />
+          <SourcesCard c={c} />
           <MonthsCard c={c} />
           <FunnelCard c={c} />
           {c.economics?.profile && <WhoCard p={c.economics.profile} />}

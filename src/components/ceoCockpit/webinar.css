@@ -1,21 +1,21 @@
 /* Onglet Webinaire (04/12/2026), d'après les références du tableau de bord : cartes blanches sans icône de titre, grand
-   chiffre à l'encre, sous-titre gris, lignes clé / valeur à filet fin, barres hachurées. Un webinaire se lit par cohorte :
-   la frise de sa vie porte la page. Une seule famille de couleur, le rose du canal webinaire, du clair (avant le live)
-   au profond (après) ; le rappel en gris chaud. */
+   chiffre à l'encre, sous-titre gris, lignes à filet fin. Un webinaire se lit par cohorte : la frise de sa vie porte la page.
+   Une couleur n'a qu'un sens (07/12/2026) : rose plein = ce qui rentre (ARR, ventes) ; hachures roses = la dépense Meta ;
+   vert = la marge ; gris chaud = des personnes ou un coût hors Meta ; la rampe de rose des phases, du clair (avant le
+   live) au profond (après), et le rappel en gris. */
 .wb-grid { align-items: stretch; }
 .wb-card { grid-column: span 4; display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 22px 24px 22px;
   background: var(--card); border: 1px solid #ece9e4; border-radius: 24px; box-shadow: var(--shadow-1); }
-.wb-card.wb-life { grid-column: span 12; display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 28px; padding: 24px 26px; }
-.wb-card.wb-phases { grid-column: span 7; }
+.wb-card.wb-life { grid-column: span 12; display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 32px; padding: 24px 26px; }
+.wb-card.wb-sources { grid-column: span 7; gap: 20px; }
 .wb-card.wb-months { grid-column: span 5; }
 .wb-card.wb-funnel { grid-column: span 5; }
 .wb-card.wb-who { grid-column: span 7; }
 @media (max-width: 1240px) {
   .wb-card.wb-life { grid-template-columns: 1fr; }
-  .wb-card.wb-phases, .wb-card.wb-months, .wb-card.wb-funnel, .wb-card.wb-who { grid-column: span 12; }
+  .wb-card.wb-sources, .wb-card.wb-months, .wb-card.wb-funnel, .wb-card.wb-who { grid-column: span 12; }
 }
 @media (max-width: 760px) { .wb-card { grid-column: span 12; } }
-
 
 .wb-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .wb-title { margin: 0; font-size: 15px; font-weight: 500; letter-spacing: -.01em; color: var(--ink); }
@@ -35,21 +35,40 @@
 .wb-life-verdict { display: flex; flex-direction: column; gap: 14px; }
 .wb-life-main { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .wb-verdict { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--ink-2); }
-.wb-gauge { display: flex; flex-direction: column; gap: 7px; }
-.wb-gauge-bar { display: flex; gap: 3px; height: 10px; }
-.wb-gauge-bar i { display: block; height: 100%; border-radius: 999px; }
-.wb-gauge-bar .is-cost { background: repeating-linear-gradient(135deg, #bdb6ab 0 2px, transparent 2px 5px); flex: none; }
-.wb-gauge-bar .is-margin { flex: 1; background: #57a865; }
-.wb-gauge-legend { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-2); }
+
+/* Barre fine : part de zéro à gauche (bord droit), bout arrondi côté valeur. Les voisines partagent leur échelle. */
+.wb-bar { display: block; height: 8px; min-width: 0; }
+.wb-bar i { display: block; height: 100%; border-radius: 0 4px 4px 0; transform-origin: left center; }
+.wb-bar.is-segments { display: flex; gap: 2px; }
+.wb-bar.is-segments i { border-radius: 2px; flex: 0 1 0; min-width: 2px; }
+.wb-bar.is-segments i:first-child { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.wb-bar.is-segments i:last-child { border-top-right-radius: 4px; border-bottom-right-radius: 4px; }
+.wb-bar.is-whole i:first-child { border-top-left-radius: 4px; border-bottom-left-radius: 4px; }
+.is-meta { background: repeating-linear-gradient(135deg, #e08aa4 0 2px, #fbe6ec 2px 5px); }
+.is-margin { background: #57a865; }
+
+/* La marge expliquée : ARR signé et coûts sur la même échelle, puis ce qui compose les coûts. */
+.wb-split { display: flex; flex-direction: column; gap: 10px; }
+.wb-split-row { display: flex; flex-direction: column; gap: 6px; }
+.wb-split-row .wb-bar { height: 10px; }
+.wb-split-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: var(--ink-2); }
+.wb-split-top b { font-weight: 500; color: var(--ink); }
+.wb-keys { display: flex; flex-direction: column; }
+.wb-key { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 4px 0; font-size: 12.5px; color: var(--ink-2); }
+.wb-key i { width: 10px; height: 10px; border-radius: 3px; }
+.wb-key b { font-weight: 500; color: var(--ink); }
+.wb-minis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: auto; padding-top: 16px; border-top: 1px solid var(--line-soft); }
+.wb-mini { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.wb-mini span { font-size: 12px; color: var(--ink-2); white-space: nowrap; }
+.wb-mini b { font-size: 17px; font-weight: 500; letter-spacing: -.015em; color: var(--ink); }
 
 .wb-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: flex-end; font-size: 12px; color: var(--ink-2); }
 .wb-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .wb-legend i { width: 9px; height: 9px; border-radius: 50%; }
-.wb-legend i.is-hatch { width: 12px; height: 9px; border-radius: 2px;
-  background: repeating-linear-gradient(135deg, #eaa0b5 0 2px, #fbeef2 2px 4px); }
+.wb-legend i.is-meta { width: 12px; height: 9px; border-radius: 2px; }
 
 .wb-timeline { position: relative; flex: 1; min-height: 238px; }
-.wb-timeline svg { display: block; overflow: visible; }
+.wb-timeline svg { position: absolute; inset: 0; display: block; overflow: visible; }
 .wb-tl-month { font-size: 13px; font-weight: 500; fill: var(--ink); }
 .wb-tl-total { font-size: 12.5px; font-weight: 500; fill: var(--ink); font-variant-numeric: tabular-nums; }
 .wb-tl-live { font-size: 11.5px; font-weight: 500; fill: #fff; letter-spacing: .01em; }
@@ -62,56 +81,53 @@
 .wb-tip span { display: inline-flex; align-items: center; gap: 6px; }
 .wb-tip i { width: 7px; height: 7px; border-radius: 50%; }
 
-/* Les quatre phases : quatre colonnes séparées d'un filet (pas de tuile dans la carte) ; petite frise, nom, grand nombre,
-   ARR et part. La phase qui a le plus vendu garde l'encre, les autres passent en encre secondaire. */
-.wb-phase-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.wb-phase { display: flex; flex-direction: column; gap: 4px; padding: 4px 16px; border-left: 1px solid var(--line-soft); }
-.wb-phase:first-child { padding-left: 0; border-left: 0; }
-.wb-glyph { width: 100%; max-width: 112px; height: 28px; margin-bottom: 6px; overflow: visible; }
-.wb-phase-label { font-size: 12.5px; color: var(--ink-2); }
-.wb-phase-n { font-size: 34px; font-weight: 450; letter-spacing: -.03em; line-height: 1.05; color: var(--ink-2); }
-.wb-phase.is-top .wb-phase-n { color: var(--ink); }
-.wb-phase-sub { font-size: 12px; color: var(--ink-2); }
-.wb-phases .wb-lines { margin-top: auto; }
-@media (max-width: 760px) {
-  .wb-phase-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 18px; }
-  .wb-phase:nth-child(3) { padding-left: 0; border-left: 0; }
-}
+/* Lignes de tableau : un nom, une barre, des chiffres alignés à droite, un filet entre deux lignes. */
+.wb-rows { display: flex; flex-direction: column; }
+.wb-row { display: grid; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line-soft); font-size: 13.5px; color: var(--ink-2); }
+.wb-row.is-head { border-top: 0; padding: 0 0 5px; font-size: 12px; }
+.wb-row b { font-weight: 500; color: var(--ink); }
+.wb-row-name { display: inline-flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wb-row-name i { flex: none; width: 9px; height: 9px; border-radius: 50%; }
+.wb-rate { display: inline-grid; grid-template-columns: 50px auto; align-items: baseline; gap: 6px; white-space: nowrap; }
+.wb-rate b { text-align: right; }
+.wb-rate small { font-size: 12px; color: var(--ink-2); }
+.wb-micro { margin: 0; font-size: 10.5px; font-weight: 500; text-transform: uppercase; letter-spacing: .09em; color: #8b867e; }
+.wb-block { display: flex; flex-direction: column; gap: 12px; }
+.wb-foot { margin: auto 0 0; font-size: 12px; color: var(--ink-2); }
 
-/* Les mois qu'elle a portés : une colonne par mois, le meilleur en rose plein. */
-.wb-mbars { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 14px; flex: 1; min-height: 210px; }
-.wb-mbar { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.wb-mbar-n { font-size: 22px; font-weight: 500; letter-spacing: -.02em; color: var(--ink); }
-.wb-mbar-col { flex: 1; display: flex; align-items: flex-end; min-height: 90px; margin-bottom: 6px; border-radius: 12px; background: #f7f5f2; overflow: hidden; }
-.wb-mbar-col i { display: block; width: 100%; border-radius: 12px;
-  background: repeating-linear-gradient(135deg, #ec8aa2 0 2px, #fbe3ea 2px 5px); }
-.wb-mbar.is-best .wb-mbar-col i { background: #b93a62; }
-.wb-mbar-name { font-size: 13px; font-weight: 500; color: var(--ink); }
-.wb-mbar-sub { font-size: 12px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* D'où viennent les ventes : qui a posé le RDV (deux grands chiffres, leur part sur une barre), puis à quel moment. */
+.wb-via { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.wb-via-item { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.wb-via-item + .wb-via-item { padding-left: 22px; border-left: 1px solid var(--line-soft); }
+.wb-via-n { font-size: 40px; font-weight: 450; letter-spacing: -.03em; line-height: 1; color: var(--ink); }
+.wb-via-label { display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 13.5px; font-weight: 500; color: var(--ink); }
+.wb-via-label i { flex: none; width: 9px; height: 9px; border-radius: 50%; }
+.wb-via-sub { font-size: 12.5px; color: var(--ink-2); }
+.wb-row.is-phase { grid-template-columns: 150px minmax(0, 1fr) 48px 84px 60px; }
+.wb-row.is-phase > :nth-child(n+3) { text-align: right; }
 
-/* Du visiteur à la vente : libellé et nombre au-dessus, barre hachurée rose dessous, la vente en plein. */
-.wb-steps { display: flex; flex-direction: column; gap: 11px; }
-.wb-step { display: flex; flex-direction: column; gap: 5px; }
-.wb-step-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 13px; color: var(--ink-2); }
-.wb-step-top > span:last-child { display: inline-flex; align-items: baseline; gap: 10px; }
-.wb-step-top b { font-weight: 500; color: var(--ink); min-width: 28px; text-align: right; }
-.wb-step-top em { font-style: normal; font-size: 12px; color: var(--ink-2); }
-.wb-step-bar { height: 10px; border-radius: 999px; background: #f5f2ee; overflow: hidden; }
-.wb-step-bar i { display: block; height: 100%; border-radius: 999px; transition: width .7s var(--ease);
-  background: repeating-linear-gradient(135deg, #ec8aa2 0 2px, #fbe3ea 2px 5px); }
-.wb-step.is-last .wb-step-top span:first-child { color: var(--ink); font-weight: 500; }
-.wb-step.is-last .wb-step-bar i { background: #b93a62; }
-.wb-step-bar.is-thin { height: 6px; }
+/* Les mois qu'elle a portés : par mois, l'ARR signé face à la dépense Meta, sur la même échelle en euros. */
+.wb-mlist { display: flex; flex-direction: column; }
+.wb-month { display: flex; flex-direction: column; gap: 2px; padding: 14px 0; border-top: 1px solid var(--line-soft); }
+.wb-month:first-child { padding-top: 0; border-top: 0; }
+.wb-month-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 4px; font-size: 13.5px; }
+.wb-month-top b { font-weight: 500; color: var(--ink); }
+.wb-month-name { display: inline-flex; align-items: center; gap: 10px; font-weight: 500; color: var(--ink); }
+.wb-row.is-money { grid-template-columns: 104px minmax(0, 1fr) 78px; padding: 4px 0; border-top: 0; font-size: 13px; }
+.wb-row.is-money > :last-child { text-align: right; }
 
-/* Qui s'inscrit : le segment et sa barre, les inscrits, la part qui prend un R1. */
-.wb-who-list { display: flex; flex-direction: column; }
-.wb-who-row { display: grid; grid-template-columns: minmax(0, 1fr) 70px 110px; align-items: center; gap: 16px; padding: 9px 0;
-  border-top: 1px solid var(--line-soft); font-size: 13.5px; color: var(--ink-2); }
-.wb-who-row.is-head { border-top: 0; padding: 0 0 4px; font-size: 12px; color: var(--ink-2); }
-.wb-who-row > :nth-child(n+2) { text-align: right; }
-.wb-who-row b { font-weight: 500; color: var(--ink); }
-.wb-who-name { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.wb-who-name span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Du visiteur à la vente : l'étape, son nombre, sa barre, puis le taux de passage et sa base. */
+.wb-row.is-step { grid-template-columns: 132px 36px minmax(0, 1fr) 128px; }
+.wb-row.is-step > :nth-child(2) { text-align: right; }
+.wb-row.is-step.is-head > :last-child { padding-left: 14px; }
+.wb-row.is-step.is-last .wb-row-name { color: var(--ink); font-weight: 500; }
+.wb-funnel .wb-lines { margin-top: auto; }
+
+/* Qui s'inscrit : le segment, puis deux mesures côte à côte (le volume, le taux), chacune sur son échelle. */
+.wb-row.is-who { grid-template-columns: minmax(130px, 1.1fr) 40px minmax(0, 1fr) 104px minmax(0, 1fr); }
+.wb-row.is-who > :nth-child(2) { text-align: right; }
+.wb-row.is-who.is-head > :nth-child(2) { grid-column: 2 / 4; text-align: left; }
+.wb-row.is-who.is-head > :nth-child(3) { grid-column: 4 / 6; padding-left: 8px; }
 
 /* Chargement : blocs à la forme du contenu, reflet chaud qui passe. */
 .wb-skel { display: block; border-radius: 10px; background: linear-gradient(100deg, #f1eee9 30%, #f9f7f4 50%, #f1eee9 70%);
@@ -134,5 +150,10 @@
 @media (prefers-reduced-motion: reduce) { .wb-skel { animation: none; } .wb-grid { transition: none; } }
 @media (max-width: 760px) {
   .wb-big { font-size: 44px; }
-  .wb-who-row { grid-template-columns: minmax(0, 1fr) 56px 90px; gap: 10px; }
+  .wb-row.is-phase { grid-template-columns: 124px minmax(0, 1fr) 44px 76px; }
+  .wb-row.is-phase > :nth-child(5) { display: none; }
+  .wb-row.is-step { grid-template-columns: 120px 36px minmax(0, 1fr) 124px; }
+  .wb-row.is-who, .wb-row.is-who.is-head { grid-template-columns: minmax(0, 1fr) 36px 60px 100px; }
+  .wb-row.is-who > :nth-child(5) { display: none; }
+  .wb-row.is-who.is-head > :nth-child(3) { grid-column: 4 / 5; }
 }
