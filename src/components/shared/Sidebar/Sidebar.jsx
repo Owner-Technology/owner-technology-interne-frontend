@@ -42,6 +42,7 @@ import apiClient from "../../../services/apiClient";
 import useGlobalNotifications from "./useGlobalNotifications.js";
 import { NotificationsPanel, NotificationsRow } from "./SidebarNotifications.jsx";
 import { panelMemory } from "./panelMemory.js";
+import { FOLD_MS, levelMotion } from "./notificationMotion.js";
 import NotificationIsland from "./NotificationIsland.jsx";
 import { markOpened } from "./openedNotifications.js";
 import { myPages } from "../../../navigation/myPages.js";
@@ -134,10 +135,14 @@ export default function Sidebar({ width, collapsed, onToggle, sections, activeTa
     apiClient.refreshSessionOnce().then(() => { if (live) setSessionRead((n) => n + 1); });
     return () => { live = false; };
   }, []);
+  // La même liste se déploie aussi dans l'île, en haut de la page (dev 07/12/2026 : « checker mes lus et non lus
+  // directement depuis la barre en haut »). Une seule des deux est ouverte à la fois ; celle de l'île se replie quand on
+  // ouvre une notification (elle couvrirait ce qu'on vient d'ouvrir) et ne suit pas d'une page à l'autre.
+  const [islandOpen, setIslandOpen] = useState(false);
   useEffect(() => {
     panelMemory.open = notifOpen;
-    if (!notifOpen) { panelMemory.current = null; panelMemory.shown = false; panelMemory.scroll = 0; panelMemory.expanded = {}; }
-  }, [notifOpen]);
+    if (!notifOpen && !islandOpen) { panelMemory.current = null; panelMemory.shown = false; panelMemory.bin = false; panelMemory.scroll = 0; panelMemory.expanded = {}; notifs.rest(); }
+  }, [notifOpen, islandOpen]);   // eslint-disable-line react-hooks/exhaustive-deps -- `rest` ne change pas
   const asideRef = useRef(null);
   const effCollapsed = collapsed && !hovered && !notifOpen;
   const effWidth = notifOpen ? NOTIF_W : (collapsed && hovered) ? EXPANDED_W : width;
@@ -175,7 +180,12 @@ export default function Sidebar({ width, collapsed, onToggle, sections, activeTa
   const toggleNotifs = () => {
     if (!notifOpen && notifs.view !== "unread") notifs.setView("unread");
     focusIntent.current = notifOpen ? "bell" : "panel";
+    setIslandOpen(false);
     setNotifOpen((o) => !o);
+  };
+  const toggleIsland = (open) => {
+    if (open && notifs.view !== "unread") notifs.setView("unread");
+    setIslandOpen(open);
   };
   // Clavier : à l'ouverture le focus entre dans la liste (onglet choisi), à la fermeture il revient sur la cloche. Pas au
   // retour de la liste sur une nouvelle page (le focus n'est pas volé).
@@ -202,6 +212,24 @@ export default function Sidebar({ width, collapsed, onToggle, sections, activeTa
     const url = new URL(target, window.location.origin);
     if (url.pathname === window.location.pathname && url.searchParams.get("view") && onSamePageView?.(url.searchParams.get("view"))) return;
     navigate(target);   // la liste reste ouverte sur la notification
+  };
+  // Depuis l'île (dev 07/12/2026 : « aucune notion de transition ») : elle se replie d'abord, la page change quand elle
+  // est rangée. Le menu, et l'île avec lui, remontent à chaque page : un repli encore en cours serait coupé net.
+  // C'est la fin du repli qui ouvre la page (`onSettled`), pas un délai compté à part ; le délai n'est qu'un filet.
+  const leaving = useRef(null);
+  useEffect(() => () => clearTimeout(leaving.current?.timer), []);
+  const leave = () => {
+    const l = leaving.current;
+    if (!l) return;
+    leaving.current = null;
+    clearTimeout(l.timer);
+    openNotification(l.n, l.target);
+  };
+  const openFromIsland = (n, target) => {
+    if (!target) return;
+    clearTimeout(leaving.current?.timer);
+    leaving.current = { n, target, timer: setTimeout(leave, reduced ? 0 : FOLD_MS + 400) };
+    setIslandOpen(false);
   };
   // Mode sombre : l'état de la page (setDarkMode) et la préférence partagée (localStorage + classe dark-mode,
   // que les pages relisent).
@@ -344,13 +372,21 @@ export default function Sidebar({ width, collapsed, onToggle, sections, activeTa
         <NotificationsRow collapsed={renderCollapsed} unread={notifs.unreadCount} open={notifOpen} onToggle={toggleNotifs} />
       </div>
 
+      {/* Menu ⇄ liste des notifications : on entre dans la liste par la droite, on revient au menu par la gauche
+          (notificationMotion.js). Rien ne joue au montage : d'une page à l'autre, ce qui était là reste là. */}
+      <div className="sb-level-stage">
+      <AnimatePresence mode="popLayout" initial={false}>
       {notifOpen ? (
-        <NotificationsPanel items={notifs.items} unreadCount={notifs.unreadCount} total={notifs.total} view={notifs.view}
+        <motion.div key="notifs" className="sb-level" variants={levelMotion(1, reduced)} initial="hidden" animate="shown" exit="gone">
+        <NotificationsPanel items={notifs.items} recent={notifs.recent} unreadCount={notifs.unreadCount} total={notifs.total} view={notifs.view} sort={notifs.sort} onSort={notifs.setSort}
           onView={notifs.setView} onMore={notifs.showMore} loading={notifs.loading} failed={notifs.failed} onRetry={notifs.retry} onOpen={openNotification}
           onMarkRead={notifs.markRead} onReadAll={notifs.markAllRead} onDismiss={notifs.dismiss} toast={notifs.toast}
+          trash={notifs.trash} trashKnown={notifs.trashKnown} onRestore={notifs.restore} onOpenTrash={notifs.openTrash}
           onClose={() => { focusIntent.current = "bell"; setNotifOpen(false); }} />
+        </motion.div>
       ) : (
-      <nav style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '4px 0' }} className="ceo-side-scroll">
+      <motion.nav key="menu" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '4px 0' }} className="sb-level ceo-side-scroll"
+        variants={levelMotion(-1, reduced)} initial="hidden" animate="shown" exit="gone">
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
           <SortableContext items={ordered.map((s) => 'sec:' + s.key)} strategy={verticalListSortingStrategy}>
             {ordered.map((sec) => (
@@ -372,8 +408,10 @@ export default function Sidebar({ width, collapsed, onToggle, sections, activeTa
             setActiveTab={(id) => { const page = others.items.find((i) => i.id === id); if (page && page.path !== pathname) navigate(page.path); }}
             C={C} darkMode={darkMode} draggable={false} />
         )}
-      </nav>
+      </motion.nav>
       )}
+      </AnimatePresence>
+      </div>
 
       <div style={{ flexShrink: 0 }}>
         {/* Paramètres (dev 03/12/2026) : tout en bas, pour l'instant aux seuls comptes que le serveur ouvre à la page Gestion
@@ -390,10 +428,17 @@ export default function Sidebar({ width, collapsed, onToggle, sections, activeTa
       </div>
       </motion.aside>,
       document.body)}
-      {/* Île des notifications (07/12/2026) : la plus récente des non lues reste devant les yeux, en haut de la page. */}
-      <NotificationIsland items={notifs.items} unreadCount={notifs.unreadCount} left={notifOpen ? NOTIF_W : width} darkMode={darkMode}
-        onOpen={openNotification} onMarkRead={(ids) => notifs.markRead(ids)}
-        onShowAll={() => { if (!notifOpen) toggleNotifs(); }} />
+      {/* Île des notifications (07/12/2026) : la cloche du haut de page. Elle se déploie sur la même liste que le menu. */}
+      <NotificationIsland items={notifs.items} unreadCount={notifs.unreadCount} loading={!notifs.loaded} hidden={notifOpen} left={width} darkMode={darkMode}
+        panel={islandOpen && !notifOpen} onPanel={toggleIsland}
+        onOpen={openFromIsland} onSettled={(kind) => { if (kind === "pill") leave(); }} onMarkRead={(ids) => notifs.markRead(ids)}>
+        <NotificationsPanel island items={notifs.items} recent={notifs.recent} unreadCount={notifs.unreadCount} total={notifs.total} view={notifs.view} sort={notifs.sort} onSort={notifs.setSort}
+          onView={notifs.setView} onMore={notifs.showMore} loading={notifs.loading} failed={notifs.failed} onRetry={notifs.retry}
+          onOpen={openFromIsland}
+          onMarkRead={notifs.markRead} onReadAll={notifs.markAllRead} onDismiss={notifs.dismiss} toast={notifs.toast}
+          trash={notifs.trash} trashKnown={notifs.trashKnown} onRestore={notifs.restore} onOpenTrash={notifs.openTrash}
+          onClose={() => setIslandOpen(false)} />
+      </NotificationIsland>
     </>
   );
 }

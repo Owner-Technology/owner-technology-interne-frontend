@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyGestures, covers, newestDate, timeOf } from "./notificationGestures.js";
+import { applyGestures, byReading, covers, newestDate, timeOf } from "./notificationGestures.js";
 
 const n = (id, created_at, read = false) => ({ id, created_at, read });
 const LIST = [n("c", "2026-11-22T10:05:00"), n("b", "2026-11-22T10:00:00"), n("a", "2026-11-21T09:00:00", true)];
@@ -69,4 +69,42 @@ test("borne de « Tout marquer comme lu » : la plus récente des dates connues,
   assert.equal(newestDate([n("x", "2026-11-22T11:30:00+01:00"), n("y", "2026-11-22T10:20:00Z")]), "2026-11-22T11:30:00+01:00");
   assert.equal(newestDate([]), null);
   assert.equal(newestDate([n("x", null)]), null);
+});
+
+// Corbeille (07/12/2026) : une notification restaurée revient non lue, à sa date, et se compte.
+test("restaurer : la notification revient non lue, à sa place, et les compteurs suivent", () => {
+  const list = [{ id: "a", created_at: "2026-12-07T10:00:00", read: false }, { id: "c", created_at: "2026-12-05T10:00:00", read: true }];
+  const g = { kind: "restore", ids: ["b"], items: [{ id: "b", created_at: "2026-12-06T10:00:00", read: true, read_at: "2026-12-06T11:00:00" }] };
+  const out = applyGestures([g], list, 1, 2);
+  assert.deepEqual(out.list.map((n) => n.id), ["a", "b", "c"]);
+  assert.equal(out.list[1].read, false);
+  assert.equal(out.list[1].read_at, null);
+  assert.equal(out.unreadCount, 2);
+  assert.equal(out.total, 3);
+});
+test("restaurer : déjà dans la réponse du serveur, rien n'est doublé", () => {
+  const list = [{ id: "b", created_at: "2026-12-06T10:00:00", read: false }];
+  const out = applyGestures([{ kind: "restore", ids: ["b"], items: [{ id: "b", created_at: "2026-12-06T10:00:00" }] }], list, 1, 1);
+  assert.equal(out.list.length, 1);
+  assert.equal(out.unreadCount, 1);
+  assert.equal(out.total, 1);
+});
+test("restaurer : plus ancienne que la fin d'une liste qui a une suite, elle attend « Voir plus » mais se compte", () => {
+  const list = [{ id: "a", created_at: "2026-12-07T10:00:00", read: false }];
+  const out = applyGestures([{ kind: "restore", ids: ["z"], items: [{ id: "z", created_at: "2026-12-01T10:00:00" }] }], list, 5, 9);
+  assert.deepEqual(out.list.map((n) => n.id), ["a"]);
+  assert.equal(out.unreadCount, 6);
+  assert.equal(out.total, 10);
+});
+
+test("« Toutes » rangée par lecture : non lues d'abord, puis la dernière marquée lue en tête", () => {
+  const n = (id, read_at, read = !!read_at) => ({ id, created_at: `2026-12-07T1${id}:00:00Z`, read, read_at });
+  const list = [n(5, null), n(4, "2026-12-07T15:01:00Z"), n(3, null), n(2, "2026-12-07T15:03:00Z"), n(1, null, true), n(0, "2026-12-07T15:02:00Z")];
+  assert.deepEqual(byReading(list).map((x) => x.id), [5, 3, 2, 0, 4, 1]);   // non lues 5, 3 ; puis 2 (15:03), 0 (15:02), 4 (15:01), 1 (sans date)
+  // Marquer 3 comme lue maintenant : elle passe en tête des lues.
+  const after = applyGestures([{ kind: "read", ids: [3], at: "2026-12-07T15:09:00Z" }], list, 2, 6);
+  assert.deepEqual(byReading(after.list).map((x) => x.id), [5, 3, 2, 0, 4, 1]);   // 5 seule non lue, puis 3 (lue à l'instant), 2, 0, 4, 1 (sans date)
+  assert.equal(after.list.find((x) => x.id === 3).read_at, "2026-12-07T15:09:00Z");
+  // Une déjà lue garde sa date de lecture.
+  assert.equal(applyGestures([{ kind: "read", ids: [4], at: "2026-12-07T16:00:00Z" }], list, 2, 6).list.find((x) => x.id === 4).read_at, "2026-12-07T15:01:00Z");
 });

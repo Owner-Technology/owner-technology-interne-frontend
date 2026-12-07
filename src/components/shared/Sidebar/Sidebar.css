@@ -22,9 +22,6 @@
 
 /* ── Liste des notifications, dans le menu ──────────────────────────────── */
 .sb-notif-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--sb-border); }
-.sb-notif-panel.is-entering { animation: sbIn .24s cubic-bezier(.22, 1, .36, 1); }
-@keyframes sbIn { from { opacity: 0; transform: translateX(-6px); } }
-@keyframes sbFade { from { opacity: 0; } }
 .sb-notif-head { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px 6px; padding: 12px 12px 10px; }
 .sb-notif-head h2 { margin: 0; font-size: 15px; font-weight: 700; color: var(--sb-text); letter-spacing: -.01em; }
 .sb-notif-back { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent; color: var(--sb-muted); cursor: pointer; }
@@ -32,11 +29,15 @@
 .sb-notif-tabs { grid-column: 1 / -1; display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--sb-subtle); }
 .sb-notif-tabs button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 5px 10px; border: 0; border-radius: 8px; background: transparent;
   font: inherit; font-size: 12.5px; font-weight: 600; color: var(--sb-secondary); cursor: pointer; }
-.sb-notif-tabs button.is-on { background: var(--sb-text); color: var(--sb-bg); }
-.sb-notif-tabs button span { min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--sb-red); color: #fff; font-size: 10.5px; line-height: 16px; }
+.sb-notif-tabs button { position: relative; }
+.sb-notif-tabs button.is-on { color: var(--sb-bg); }
+.sb-notif-thumb { position: absolute; inset: 0; border-radius: inherit; background: var(--sb-text); }
+.sb-notif-tab-label { position: relative; display: inline-flex; align-items: center; gap: 6px; }
+.sb-notif-tab-count { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--sb-red); color: #fff; font-size: 10.5px; line-height: 16px; }
+.sb-notif-stage { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .sb-notif-list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 8px; }
 .sb-notif-item { position: relative; display: flex; gap: 10px; padding: 12px 32px 12px 10px; border-radius: 14px; transition: background-color .18s ease, box-shadow .18s ease; }
-.sb-notif-item + .sb-notif-item { margin-top: 2px; }
+.sb-notif-item { margin-bottom: 2px; }
 .sb-notif-ic { display: grid; place-items: center; flex-shrink: 0; width: 32px; height: 32px; border-radius: 50%; background: var(--sb-subtle); color: var(--sb-secondary); }
 .sb-notif-item.is-unread .sb-notif-ic { color: var(--sb-text); }
 .sb-notif-body { min-width: 0; flex: 1; }
@@ -49,8 +50,11 @@
   font: inherit; font-size: 12px; font-weight: 600; color: var(--sb-text); cursor: pointer; transition: background-color .12s, transform .12s; }
 .sb-notif-action:hover { background: var(--sb-hover); filter: brightness(.97); }
 .sb-notif-action:active { transform: scale(.97); }
-.sb-notif-dot { position: absolute; top: 17px; right: 13px; width: 9px; height: 9px; padding: 0; border: 0; border-radius: 50%; background: #22a35a; cursor: pointer; }
-.sb-notif-dot:hover { box-shadow: 0 0 0 4px rgba(34,163,90,.15); }
+.sb-notif-lead { position: relative; display: grid; place-items: center; flex-shrink: 0; width: 32px; height: 32px; }
+.sb-notif-who { display: grid; }
+.sb-notif-state { position: absolute; top: 12px; right: 8px; display: grid; place-items: center; width: 18px; height: 18px; }
+.sb-notif-readmark { display: grid; place-items: center; width: 16px; height: 16px; color: var(--sb-muted); }
+.sb-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Gestion des notifications (dev 16/11/2026) : texte entier, « Voir plus », sélection et retrait en masse. */
 .sb-notif-head { grid-template-columns: auto 1fr auto; }
 .sb-notif-select { padding: 4px 10px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: 12.5px; font-weight: 500; color: var(--sb-secondary); cursor: pointer; }
@@ -71,7 +75,7 @@
 .sb-notif-panel.is-selecting .sb-notif-item { cursor: pointer; border-radius: 10px; }
 .sb-notif-panel.is-selecting .sb-notif-item:hover { background: var(--sb-hover); }
 .sb-notif-item.is-picked { background: var(--sb-subtle); }
-.sb-notif-check { display: grid; place-items: center; flex-shrink: 0; width: 18px; height: 18px; margin: 7px; border: 1.5px solid #cfcac2; border-radius: 5px; background: var(--sb-bg); color: #fff; transition: background .15s, border-color .15s; }
+.sb-notif-check { display: grid; place-items: center; flex-shrink: 0; width: 18px; height: 18px; border: 1.5px solid #cfcac2; border-radius: 5px; background: var(--sb-bg); color: #fff; transition: background .15s, border-color .15s; }
 .sb-notif-check.is-on { background: var(--sb-text); border-color: var(--sb-text); color: var(--sb-bg); }
 .sb-notif-check:focus-visible { outline: 2px solid var(--sb-accent); outline-offset: 2px; }
 .sb-notif-load { display: block; width: 100%; margin: 8px 0 4px; padding: 8px; border: 1px dashed var(--sb-border); border-radius: 10px; background: transparent; font: inherit; font-size: 12.5px; font-weight: 500; color: var(--sb-secondary); cursor: pointer; }
@@ -84,6 +88,7 @@
 .sb-notif-foot .sb-notif-remove.is-confirm { background: var(--sb-red); color: #fff; }
 .sb-notif-foot .sb-notif-remove.is-confirm:hover { background: var(--sb-red); filter: brightness(.95); }
 .sb-notif-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 40px 12px; color: var(--sb-muted); font-size: 13px; }
+.sb-notif-empty-room.has-recent .sb-notif-empty { padding: 22px 12px 14px; }
 .sb-notif-empty p { margin: 0; }
 .sb-notif-foot { flex-shrink: 0; padding: 8px 12px; border-top: 1px solid var(--sb-border); }
 .sb-notif-foot button { display: inline-flex; align-items: center; gap: 7px; padding: 6px 8px; border: 0; border-radius: 6px; background: transparent; font: inherit; font-size: 12.5px;
@@ -116,21 +121,21 @@
 @keyframes sbTextIn { from { opacity: .35; } }
 .sb-notif-del { transition: opacity .15s, background .15s, color .15s, transform .18s cubic-bezier(.34, 1.56, .64, 1); }
 .sb-notif-del:active { transform: scale(.88); }
-.sb-notif-dot { transition: box-shadow .15s; }
 /* Repères de jour et notification en cours (21/11/2026). */
 .sb-notif-day { position: sticky; top: 0; z-index: 1; padding: 10px 8px 6px; background: var(--sb-bg); font-size: 11.5px; font-weight: 600; color: var(--sb-muted); letter-spacing: .01em; }
 /* Notification en cours (dev 07/12/2026 : « l'encadré à gauche, c'est moche ») : plus de barre ni de cadre gris, une surface
    claire posée sur le menu, comme l'onglet actif. Survol : la même surface, à peine esquissée. */
 .sb-notif-item.is-current { background: var(--sb-subtle); }
 @media (hover: hover) and (pointer: fine) { .sb-notif-panel:not(.is-selecting) .sb-notif-item:not(.is-current):hover { background: var(--sb-hover); } }
-/* « Lue » (marquer comme lue) : un geste discret à côté de l'action, pas un second bouton plein ; même mot que l'île.
-   « Ouverte » : déjà ouverte, pas encore lue (même mot que l'île). */
+/* « Marquer comme lue » : un geste discret à côté de l'action, pas un second bouton plein ; même mot que l'île.
+   « Ouverte » : déjà ouverte, pas encore lue ; un état, écrit à côté de l'heure. */
 .sb-notif-read { display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; border: 0; border-radius: 999px; background: transparent; font: inherit; font-size: 12.5px; font-weight: 500;
   color: var(--sb-secondary); cursor: pointer; transition: background-color .15s ease, color .15s ease, transform .15s ease; }
 .sb-notif-read:hover { background: var(--sb-hover); color: var(--sb-text); }
 .sb-notif-read:active { transform: scale(.97); }
 .sb-notif-read:focus-visible, .sb-notif-action:focus-visible, .sb-notif-more:focus-visible { outline: 2px solid var(--sb-accent); outline-offset: 2px; }
-.sb-notif-opened { margin-left: 2px; font-size: 12px; color: var(--sb-secondary); }
+.sb-notif-opened { flex-shrink: 0; font-size: 11.5px; color: var(--sb-secondary); white-space: nowrap; }
+.sb-notif-opened::before { content: "·"; margin-right: 6px; color: var(--sb-muted); }
 /* Sécurité perçue (22/11/2026) : « Annuler » après un geste, refus du serveur dit, chargement visible, arrivée en direct. */
 .sb-notif-panel { position: relative; }
 .sb-notif-toast-slot { position: absolute; left: 10px; right: 10px; bottom: 58px; z-index: 5; pointer-events: none; }
@@ -148,17 +153,27 @@
 .sb-notif-skel-lines i { display: block; height: 9px; border-radius: 5px; background: linear-gradient(90deg, var(--sb-subtle) 0%, var(--sb-hover) 50%, var(--sb-subtle) 100%); background-size: 200% 100%; animation: sbSkel 1.2s ease-in-out infinite; }
 .sb-notif-skel-lines i:last-child { width: 62%; }
 @keyframes sbSkel { from { background-position: 100% 0; } to { background-position: -100% 0; } }
-.sb-notif-item.is-fresh { animation: sbFresh 2.4s cubic-bezier(.22, 1, .36, 1); }
-@keyframes sbFresh { 0%, 30% { background: rgba(34,163,90,.10); } 100% { background: transparent; } }
-@media (prefers-reduced-motion: reduce) { .sb-notif-skel-lines i, .sb-notif-item.is-fresh { animation: none; } }
+/* Arrivée en direct : un voile vert qui s'éteint, posé par-dessus la carte (son fond reste libre pour les autres états). */
+.sb-notif-item.is-fresh::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: rgba(34,163,90,.08); pointer-events: none; opacity: 0;
+  animation: sbFresh 2s cubic-bezier(.22, 1, .36, 1); }
+@keyframes sbFresh { 0%, 25% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sb-notif-skel-lines i, .sb-notif-item.is-fresh::before { animation: none; } }
 .sb-notif-retry { margin-top: 4px; padding: 6px 14px; border: 0; border-radius: 999px; background: var(--sb-text); color: var(--sb-bg); font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; transition: transform .15s; }
 .sb-notif-retry:active { transform: scale(.97); }
 /* La corbeille reste visible sur écran tactile (pas de survol) ; le point « Marquer comme lue » a un focus visible. */
 @media (hover: none) { .sb-notif-del { opacity: 1; } }
-.sb-notif-dot:focus-visible { outline: 2px solid var(--sb-accent); outline-offset: 2px; }
 .sb-notif-tabs button:focus-visible, .sb-notif-btn:focus-visible { outline: 2px solid var(--sb-accent); outline-offset: 2px; }
 .sb-notif-empty .sb-notif-done { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: rgba(34,163,90,.12); color: #22a35a; }
-@media (prefers-reduced-motion: reduce) { .sb-notif-panel.is-entering { animation: sbFade .15s ease; } .sb-notif-body p.is-open { animation: none; } .sb-notif-del:active { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .sb-notif-body p.is-open { animation: none; } .sb-notif-del:active { transform: none; } }
+/* Menu ⇄ liste (07/12/2026) : les deux niveaux se croisent dans la même scène. */
+.sb-level-stage { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.sb-level { flex: 1; min-height: 0; }
+div.sb-level { display: flex; flex-direction: column; }
+/* Lu et récentes (07/12/2026) : une notification lue se reconnaît (coche, texte en retrait) ; « Lues récemment » garde
+   les dernières sous les non lues. L'auteur : sa photo à la place de l'icône. */
+.sb-notif-day.is-recent { margin-top: 6px; }
+.sb-notif-ic.ntf-person { --ntf-chip: var(--sb-bg); --ntf-chip-ink: var(--sb-secondary); --ntf-ring: var(--sb-bg); color: var(--sb-text); }
+.sb-notif-item.is-read .sb-notif-ic.ntf-person > img { opacity: .82; }
 
 /* ── Pastilles des onglets et contenu sous l'en-tête ─────────────────────── */
 .sb-header-extra { padding: 0 8px 6px; }
@@ -214,22 +229,22 @@
 .ceo-side.is-owner .sb-notif-btn { gap: 9px; padding: 7px 9px; border-radius: 11px; font-size: 13.5px; color: #8b867e; }
 .ceo-side.is-owner .sb-notif-row.is-collapsed .sb-notif-btn { padding: 7px 0; }
 .ceo-side.is-owner .sb-notif-btn.has-unread { color: #55514b; font-weight: 500; }
-.ceo-side.is-owner .sb-notif-count, .ceo-side.is-owner .sb-item-badge, .ceo-side.is-owner .sb-notif-tabs button span { font-weight: 500; }
-.ceo-side.is-owner .sb-notif-head h2 { font-weight: 500; letter-spacing: -.02em; }
-.ceo-side.is-owner .sb-notif-back, .ceo-side.is-owner .sb-tool { border-radius: 9px !important; font-weight: 500; }
-.ceo-side.is-owner .sb-notif-tabs { border-radius: 13px; }
-.ceo-side.is-owner .sb-notif-tabs button { border-radius: 10px; font-weight: 500; transition: background .2s ease, color .2s ease, box-shadow .2s ease; }
-.ceo-side.is-owner .sb-notif-tabs button.is-on { background: #fff; color: #1c1b19; box-shadow: var(--sb-tile); }
-.ceo-side.is-owner .sb-notif-ic { background: #fff; box-shadow: inset 0 0 0 1px #ece9e4; }
-.ceo-side.is-owner .sb-notif-top strong, .ceo-side.is-owner .sb-notif-item.is-unread .sb-notif-top strong { font-weight: 500; }
-.ceo-side.is-owner .sb-notif-action { background: #fff; box-shadow: inset 0 0 0 1px #e8e4de; font-weight: 500; }
-.ceo-side.is-owner .sb-notif-action:hover { background: #faf9f7; filter: none; }
-.ceo-side.is-owner .sb-notif-item.is-current { background: #fff; box-shadow: var(--sb-tile); }
-.ceo-side.is-owner .sb-notif-item.is-current .sb-notif-ic, .ceo-side.is-owner .sb-notif-item.is-current .sb-notif-action { background: #f7f6f3; }
-@media (hover: hover) and (pointer: fine) { .ceo-side.is-owner .sb-notif-panel:not(.is-selecting) .sb-notif-item:not(.is-current):hover { background: rgba(255,255,255,.55); } }
-.ceo-side.is-owner .sb-notif-dot { background: #0b7a4b; }
-.ceo-side.is-owner .sb-notif-dot:hover { box-shadow: 0 0 0 4px rgba(11,122,75,.14); }
-.ceo-side.is-owner .sb-notif-foot button { border-radius: 9px; font-weight: 500; }
+:is(.ceo-side.is-owner, .nisl.is-owner) .sb-notif-count, .ceo-side.is-owner .sb-item-badge, :is(.ceo-side.is-owner, .nisl.is-owner) .sb-notif-tabs button span { font-weight: 500; }
+:is(.ceo-side.is-owner, .nisl.is-owner) .sb-notif-head h2 { font-weight: 500; letter-spacing: -.02em; }
+:is(.ceo-side.is-owner, .nisl.is-owner) .sb-notif-back, .ceo-side.is-owner .sb-tool { border-radius: 9px !important; font-weight: 500; }
+:is(.ceo-side.is-owner, .nisl.is-owner) .sb-notif-tabs { border-radius: 13px; }
+:is(.ceo-side.is-owner, .nisl.is-owner) .sb-notif-tabs button { border-radius: 10px; font-weight: 500; transition: color .2s ease; }
+:is(.ceo-side.is-owner, .nisl.is-owner) .sb-notif-tabs button.is-on { color: #1c1b19; }
+:is(.ceo-side.is-owner, .nisl.is-owner) .sb-notif-thumb { background: #fff; box-shadow: var(--sb-tile); }
+:is(.ceo-side.is-owner, .nisl.is-owner) .sb-notif-ic.ntf-person { --ntf-chip: #fff; --ntf-ring: #f7f6f3; box-shadow: none; }
+:is(.ceo-side.is-owner, .nisl.is-owner) .sb-notif-ic { background: #fff; box-shadow: inset 0 0 0 1px #ece9e4; }
+:is(.ceo-side.is-owner, .nisl.is-owner) .sb-notif-top strong, :is(.ceo-side.is-owner, .nisl.is-owner) .sb-notif-item.is-unread .sb-notif-top strong { font-weight: 500; }
+:is(.ceo-side.is-owner, .nisl.is-owner) .sb-notif-action { background: #fff; box-shadow: inset 0 0 0 1px #e8e4de; font-weight: 500; }
+:is(.ceo-side.is-owner, .nisl.is-owner) .sb-notif-action:hover { background: #faf9f7; filter: none; }
+:is(.ceo-side.is-owner, .nisl.is-owner) .sb-notif-item.is-current { background: #fff; box-shadow: var(--sb-tile); }
+:is(.ceo-side.is-owner, .nisl.is-owner) .sb-notif-item.is-current .sb-notif-ic, :is(.ceo-side.is-owner, .nisl.is-owner) .sb-notif-item.is-current .sb-notif-action { background: #f7f6f3; }
+@media (hover: hover) and (pointer: fine) { :is(.ceo-side.is-owner, .nisl.is-owner) .sb-notif-panel:not(.is-selecting) .sb-notif-item:not(.is-current):hover { background: rgba(255,255,255,.55); } }
+:is(.ceo-side.is-owner, .nisl.is-owner) .sb-notif-foot button { border-radius: 9px; font-weight: 500; }
 
 .ceo-side.is-owner .sb-profile-me { border-radius: 11px; }
 .ceo-side.is-owner .sb-avatar { background: #fff; box-shadow: inset 0 0 0 1px #e8e4de; color: #1c1b19; font-weight: 500; }
@@ -253,3 +268,28 @@
 
 /* Paramètres, tout en bas du menu (03/12/2026) : séparé du menu par un filet, au-dessus du profil. */
 .sb-settings { padding: 6px 8px; border-top: 1px solid var(--sb-border); }
+
+/* Corbeille (dev 07/12/2026) : troisième onglet, discret (ni rouge ni compteur d'alerte) ; la carte retirée y vole. */
+/* Trois onglets de même largeur : le compteur de la corbeille peut apparaître sans que les voisins bougent. */
+.sb-notif-tabs button { flex: 1 1 0; min-width: 0; padding: 5px 6px; white-space: nowrap; }
+.sb-notif-bin { display: inline-grid; place-items: center; }
+.sb-notif-tab-count.is-quiet { background: var(--sb-subtle); color: inherit; }
+.sb-notif-tabs button.is-on .sb-notif-tab-count.is-quiet { background: rgba(127,127,127,.18); }
+.sb-notif-item.is-binned { padding-right: 10px; }
+.sb-notif-item.is-binned .sb-notif-top time { white-space: nowrap; }
+.sb-notif-foot-note { margin: 0; padding: 6px 8px; font-size: 12.5px; color: var(--sb-secondary); }
+/* La copie qui vole (notificationFly.js) : posée sur la page, au-dessus de tout, avec la peau d'une carte. Ses ancêtres
+   ne sont là que pour les couleurs. */
+.sb-notif-ghost { display: contents !important; }
+.sb-notif-ghost::before, .sb-notif-ghost::after { content: none !important; }
+.sb-notif-item.is-flying { z-index: 2147483000; box-sizing: border-box; pointer-events: none; background: var(--sb-bg); border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 14px 30px -14px rgba(0,0,0,.32); transform-origin: 50% 50%; will-change: transform, opacity; }
+.sb-notif-item.is-flying .sb-notif-del { display: none; }
+/* Ordre de « Toutes » (dev 07/12/2026) : par lecture ou par date, à droite du pied. Même pouce que les onglets, en petit. */
+.sb-notif-foot-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sb-notif-sort { display: inline-flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--sb-subtle); }
+.sb-notif-foot .sb-notif-sort button { position: relative; padding: 4px 9px; border-radius: 7px; font-size: 12px; color: var(--sb-secondary); transition: color .18s ease; }
+.sb-notif-foot .sb-notif-sort button:hover { background: transparent; color: var(--sb-text); }
+.sb-notif-foot .sb-notif-sort button.is-on { color: var(--sb-text); }
+.sb-notif-sort button span { position: relative; }
+.sb-notif-sort-thumb { position: absolute; inset: 0; border-radius: 7px; background: var(--sb-bg); box-shadow: 0 1px 2px rgba(40,32,24,.12); }
