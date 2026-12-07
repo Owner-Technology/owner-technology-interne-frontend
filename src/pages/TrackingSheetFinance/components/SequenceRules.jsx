@@ -21,11 +21,11 @@
 //
 // Sources : /finance-sequences/rules (liste, meta, preview, test-email, test-sms, {id}, {id}/status, {id}/run).
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion as Motion } from 'framer-motion';
 import {
-  ArrowLeft, CalendarClock, Check, Eye, FlaskConical, ImageUp, ListChecks, Mail, MessageSquareText, Pause, PenLine, Play, Plus, Send, ShieldCheck,
-  Trash2, TriangleAlert, Users, X, Zap,
+  ArrowLeft, CalendarClock, Check, ChevronLeft, ChevronRight, ClipboardPaste, CreditCard, FileSignature, FlaskConical, ImageUp, ListChecks, Mail, MessageCircle, MessageSquareText, Pause, PenLine, Play, Plus, ReceiptEuro, Search, Send,
+  Save, ShieldCheck, SlidersHorizontal, Trash2, TriangleAlert, Users, X, Zap,
 } from 'lucide-react';
 
 import apiClient from '../../../services/apiClient.js';
@@ -33,9 +33,11 @@ import { READ_ONLY_PROPS } from '../../../utils/readOnlyRoles.js';
 import { count, plural } from '../statistics/model.js';
 import { Card, Collapse, Empty, Num, OpenCue, Page, Pill, RefreshButton, Reveal, Segmented, Stat, Stats, TableBox, Tag, Th } from './PageKit.jsx';
 import {
-  CHANNEL, ENROLLMENT, STATUS, audienceReady, blankCondition, blankRule, blankStep, conditionFor, dayLabel, editable, euros, fieldGroups, hourLabel,
-  insertAt, journey, monthsLabel, payloadOf, renderTemplate, sampleValues, scheduleLabel, signatureDraft, signatureMissing, smsShape, stepTiming,
-  unknownVariables, withKind,
+  CHANNEL, CHANNEL_TONE, DEFAULT_TEMPLATE, ENROLLMENT, PRESETS, STATUS, audienceReady, blankCondition, blankRule, blankStep, conditionFor, dayLabel, editable,
+  euros, fieldGroups, hourLabel, insertAt, isPortfolio, journey, matchesSearch, monthsLabel, payloadOf, pickerRows, portfolioOf,
+  portfolioOptions, presetsOn, renderTemplate, sampleValues, scheduleLabel, signatureDraft, signatureMissing, smsShape, stepTiming,
+  templateGroups, templateOf, toggleExcluded, unknownVariables, togglePreset, withKind, withPortfolio,
+  badLink, clientValues, missingFor, parsePasted, perClientOf, setClientValues, stepValuesFor, whatsappParts, withPerClient,
 } from '../sequenceRules.js';
 import './FollowupTabs.css';
 import './SequenceRules.css';
@@ -86,7 +88,7 @@ export default function SequenceRules({ readOnly = false, onOpenClient, switcher
   const create = (event) => { top(event); setOpen({ id: null }); };
   const head = {
     title: 'Séquences',
-    sub: 'Les relances que vous réglez vous-même : qui relancer, quoi leur écrire, quand.',
+    sub: null,
     actions: (
       <>
         {switcher}
@@ -111,17 +113,16 @@ export default function SequenceRules({ readOnly = false, onOpenClient, switcher
       </Stats>
 
       <Reveal amount={0.03}>
-        <Card title="Vos séquences" Icon={ListChecks} hint="Un clic ouvre la séquence : ses réglages, ses messages et les clients qui la suivent.">
+        <Card title="Vos séquences" Icon={ListChecks}>
           {items.length === 0 ? (
             <Empty boxed>
-              Aucune séquence pour l’instant. Une séquence relance toute seule les clients que vous décrivez, par exemple
-              « impayé depuis au moins 2 mois », et s’arrête dès qu’ils ont réglé.
+              Aucune séquence.
               <div className="sqr-empty-cta">
                 <button type="button" className="fst-btn is-dark" onClick={create} {...(readOnly ? READ_ONLY_PROPS : {})}><Plus size={14} /> Créer la première séquence</button>
               </div>
             </Empty>
           ) : (
-            <TableBox minWidth={1180}>
+            <TableBox minWidth={1280}>
               <thead>
                 <tr>
                   <Th Icon={ListChecks}>Séquence</Th>
@@ -130,6 +131,7 @@ export default function SequenceRules({ readOnly = false, onOpenClient, switcher
                   <Th Icon={Users} num>En cours</Th>
                   <Th Icon={Send} num>Relancés</Th>
                   <Th Icon={Check} num>Ont régularisé</Th>
+                  <Th Icon={MessageCircle} num title="WhatsApp lus, puis réponses">WhatsApp</Th>
                   <Th Icon={Mail} num title="E-mails remis, puis ouverts">E-mails</Th>
                   <Th Icon={MessageSquareText} num title="SMS remis">SMS</Th>
                   <Th Icon={Send}>Dernier passage</Th>
@@ -147,6 +149,7 @@ export default function SequenceRules({ readOnly = false, onOpenClient, switcher
                     <td className="fst-num">{count(r.running)}</td>
                     <td className="fst-num">{count(r.entered)}</td>
                     <td className={`fst-num ${r.settled ? 'fup-tone-green' : 'fup-tone-zero'}`}>{count(r.settled)}</td>
+                    <td className="fst-num">{r.whatsapp ? <>{plural(r.whatsapp.read, 'lu', 'lus')}<div className="fst-cell-sub">{plural(r.whatsapp.replied, 'réponse')}</div></> : <span className="fup-tone-zero">–</span>}</td>
                     <td className="fst-num">{r.email ? <>{pct(r.email.delivery_rate)}<div className="fst-cell-sub">ouverts {pct(r.email.open_rate)}</div></> : <span className="fup-tone-zero">–</span>}</td>
                     <td className="fst-num">{r.sms ? pct(r.sms.delivery_rate) : <span className="fup-tone-zero">–</span>}</td>
                     <td className="fst-cell-muted">{r.last_run ? <>{when(r.last_run.started_at)}<div className="fst-cell-sub">{plural(r.last_run.sent, 'message')}{r.last_run.failed ? ` · ${plural(r.last_run.failed, 'échec')}` : ''}</div></> : 'Jamais passée'}</td>
@@ -166,7 +169,7 @@ function Journey({ steps }) {
   if (!list.length) return <span className="fup-tone-zero">Aucun message</span>;
   return (
     <span className="sqr-journey">
-      {list.map((s, i) => <Tag key={i} tone={s.channel === 'email' ? 'blue' : 'green'}>{s.label}{s.day ? ` J+${s.day}` : ''}</Tag>)}
+      {list.map((s, i) => <Tag key={i} tone={CHANNEL_TONE[s.channel]}>{s.label}{s.day ? ` J+${s.day}` : ''}</Tag>)}
     </span>
   );
 }
@@ -184,10 +187,11 @@ function RuleEditor({ meta, ruleId, readOnly, onBack, onCreated, onOpenClient })
   const [flash, setFlash] = useState(null);
   const [leaving, setLeaving] = useState(false);
   const [preview, setPreview] = useState({ state: 'idle' });
-  const [showList, setShowList] = useState(false);
+  const [guards, setGuards] = useState(false);     // clients exclus des relances automatiques
   const [reloadKey, setReloadKey] = useState(0);
   const [signs, setSigns] = useState({ mine: null, items: [] });
   const [signing, setSigning] = useState(false);   // le formulaire « ma signature » est ouvert
+  const [pendingValues, setPendingValues] = useState({}); // séquence active : valeurs par client pas encore enregistrées
 
   useEffect(() => {
     let cancelled = false;
@@ -210,7 +214,7 @@ function RuleEditor({ meta, ruleId, readOnly, onBack, onCreated, onOpenClient })
   const change = useCallback((patch) => { setDraft((d) => ({ ...d, ...(typeof patch === 'function' ? patch(d) : patch) })); setDirty(true); setFlash(null); }, []);
 
   // Lecture seule du serveur : qui serait relancé maintenant. Relancée 450 ms après le dernier changement.
-  const audienceKey = draft ? JSON.stringify([draft.scope, draft.definition, draft.skip, draft.steps.map((s) => s.channel)]) : '';
+  const audienceKey = draft ? JSON.stringify([draft.scope, draft.definition, draft.skip, draft.excluded_clients, draft.steps.map((s) => s.channel)]) : '';
   const ready = draft ? audienceReady(meta, draft) : false;
   useEffect(() => {
     if (!draft) return undefined;
@@ -235,6 +239,37 @@ function RuleEditor({ meta, ruleId, readOnly, onBack, onCreated, onOpenClient })
     if (!locked && !draft.signature_user_id) change({ signature_user_id: sig.user_id });
   };
   const data = preview.data;
+
+  // Lien, facture, motif client par client ({client_id: {variable: valeur}}). Séquence active : ils s'enregistrent à
+  // part (client-values), sans la mettre en pause ; sinon, avec la séquence.
+  const fillValues = (i, byClient) => {
+    const apply = (d) => ({ steps: d.steps.map((st, j) => {
+      if (j !== i) return st;
+      let params = st.client_params;
+      for (const [id, vals] of Object.entries(byClient)) for (const [key, value] of Object.entries(vals)) params = setClientValues(params, [id], key, value);
+      return { ...st, client_params: params };
+    }) });
+    if (!locked) { change(apply); return; }
+    setDraft((d) => ({ ...d, ...apply(d) }));
+    setPendingValues((p) => {
+      const step = { ...(p[i] || {}) };
+      for (const [id, vals] of Object.entries(byClient)) step[id] = { ...(step[id] || {}), ...vals };
+      return { ...p, [i]: step };
+    });
+  };
+  const saveValues = async () => {
+    setBusy('values'); setError(null); setFlash(null);
+    try {
+      const saved = await apiClient.put(`${API}/${ruleId}/client-values`, { steps: pendingValues });
+      setDetail((d) => ({ ...d, ...saved }));
+      setPendingValues({});
+      setFlash('Valeurs enregistrées.');
+    } catch (e) {
+      setError(say(e, 'Enregistrement impossible.'));
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const save = async () => {
     const saved = ruleId ? await apiClient.put(`${API}/${ruleId}`, payloadOf(draft)) : await apiClient.post(API, payloadOf(draft));
@@ -285,6 +320,11 @@ function RuleEditor({ meta, ruleId, readOnly, onBack, onCreated, onOpenClient })
   if (!draft) return <Page title="Séquence" actions={backButton}><Empty boxed>Chargement de la séquence…</Empty></Page>;
 
   const conditions = draft.definition.conditions;
+  const own = conditions.filter((c) => !isPortfolio(c));
+  const stacked = presetsOn(draft.definition);
+  const portfolio = portfolioOf(draft.definition);
+  const hasEmail = draft.steps.some((x) => x.channel === 'email');
+  const hasWhatsApp = draft.steps.some((x) => x.channel === 'whatsapp');
   const setCondition = (i, patch) => change((d) => ({ definition: { ...d.definition, conditions: d.definition.conditions.map((c, j) => (j === i ? { ...c, ...patch } : c)) } }));
   const setStep = (i, patch) => change((d) => ({ steps: d.steps.map((s, j) => (j === i ? { ...s, ...patch } : s)) }));
   const kind = draft.schedule.kind;
@@ -300,7 +340,7 @@ function RuleEditor({ meta, ruleId, readOnly, onBack, onCreated, onOpenClient })
       sub={ruleId
         ? <><Pill plain tone={STATUS[status]?.tone}>{STATUS[status]?.label}</Pill>{' '}{status === 'active' ? `${rhythm}, à ${hourLabel(draft.send_hour)}. Mettez-la en pause pour la modifier.`
           : status === 'done' ? 'Elle a été jouée jusqu’au bout. L’activer de nouveau la rejoue.' : 'Rien ne part tant qu’elle n’est pas activée.'}</>
-        : 'Trois questions : qui relancer, quoi leur écrire, quand. Rien ne part avant l’activation.'}
+        : null}
       actions={backButton}
     >
       {ruleId && detail && (
@@ -308,73 +348,92 @@ function RuleEditor({ meta, ruleId, readOnly, onBack, onCreated, onOpenClient })
           <Stat label="En cours" Icon={Users} value={detail.running || 0} note="reçoivent encore des messages" />
           <Stat label="Relancés" Icon={Send} value={detail.entered || 0} note="entrés dans la séquence" />
           <Stat label="Ont régularisé" Icon={Check} value={detail.settled || 0} note="sortis dès le paiement" tone={detail.settled ? 'green' : undefined} />
-          <Stat label="Pris en charge" Icon={ShieldCheck} value={detail.handled || 0} note="laissés à une personne" />
+          <Stat label="Exclus" Icon={ShieldCheck} value={detail.handled || 0} note="jamais relancés automatiquement" />
         </Stats>
       )}
 
       <Reveal amount={0.03}>
-        <Card title="1. Qui relancer" Icon={Users} hint="Les clients en retard qui répondent à ces conditions. Un client qui ne doit plus rien n’est jamais relancé.">
-          <div className="sqr-grid">
-            <div className="sqr-form">
-              <label className="sqr-field">
-                <span className="fst-micro">Nom de la séquence</span>
-                <input className="fup-input sqr-wide" value={draft.name} maxLength={80} placeholder="Ex. Impayés de deux mois" onChange={(e) => change({ name: e.target.value })} {...lockProps} />
-              </label>
-
-              <div className="sqr-field">
-                <span className="fst-micro">Conditions</span>
-                {conditions.map((c, i) => (
-                  <ConditionRow key={i} meta={meta} condition={c} lockProps={lockProps} locked={locked}
-                    onChange={(patch) => setCondition(i, patch)}
-                    onRemove={conditions.length > 1 ? () => change((d) => ({ definition: { ...d.definition, conditions: d.definition.conditions.filter((_, j) => j !== i) } })) : null} />
-                ))}
-                <div className="sqr-row">
-                  <button type="button" className="fst-btn is-small" onClick={() => change((d) => ({ definition: { ...d.definition, conditions: [...d.definition.conditions, blankCondition(meta)] } }))} {...lockProps}>
-                    <Plus size={13} /> Ajouter une condition
-                  </button>
-                  {conditions.length > 1 && (
-                    <Segmented small label="Lien entre les conditions" value={draft.definition.match}
-                      onChange={(match) => !locked && change((d) => ({ definition: { ...d.definition, match } }))}
-                      options={[{ key: 'all', label: 'Toutes à la fois' }, { key: 'any', label: 'Au moins une' }]} />
-                  )}
-                </div>
-              </div>
-
-              <div className="sqr-field">
-                <span className="fst-micro">Dette prise en compte</span>
-                <Segmented small label="Dette prise en compte" value={draft.scope} onChange={(scope) => !locked && change({ scope })}
-                  options={meta.scopes.map((s) => ({ key: s.key, label: s.label }))} />
-              </div>
-
-              <div className="sqr-field">
-                <span className="fst-micro">Dossiers laissés à une personne</span>
-                <p className="sqr-help">Ces clients ne reçoivent aucune relance automatique. S’ils étaient déjà dans la séquence, ils en sortent.</p>
-                <div className="sqr-checks">
-                  {meta.skips.map((s) => (
-                    <label key={s.key} className="sqr-check" data-locked={s.locked || undefined}>
-                      <input type="checkbox" checked={s.locked || draft.skip.includes(s.key)} disabled={s.locked || locked}
-                        onChange={(e) => change((d) => ({ skip: e.target.checked ? [...d.skip, s.key] : d.skip.filter((k) => k !== s.key) }))}
-                        {...(readOnly ? READ_ONLY_PROPS : {})} />
-                      <span>{s.label}</span>{s.locked && <small>toujours</small>}
-                    </label>
-                  ))}
-                </div>
-              </div>
+        <Card title="1. Qui relancer" Icon={Users}>
+          <div className="sqr-who">
+            <label className="sqr-field">
+              <span className="fst-micro">Nom</span>
+              <input className="fup-input sqr-wide" value={draft.name} maxLength={80} placeholder="Ex. Créances antérieures · WhatsApp" onChange={(e) => change({ name: e.target.value })} {...lockProps} />
+            </label>
+            <div className="sqr-field">
+              <span className="fst-micro">Filtres</span>
+              <span className="sqr-options">
+                {PRESETS.map((p) => {
+                  const on = stacked.includes(p.key);
+                  return (
+                    <button key={p.key} type="button" className="sqr-option sqr-stackable" aria-pressed={on} onClick={() => change((d) => togglePreset(d, p.key))} {...lockProps}>
+                      {on ? <Check size={12} strokeWidth={2.4} /> : <Plus size={12} />}{p.label}
+                    </button>
+                  );
+                })}
+              </span>
             </div>
-
-            <Audience preview={preview} ready={ready} showList={showList} onToggle={() => setShowList((v) => !v)} />
+            <div className="sqr-field">
+              <span className="fst-micro">Portefeuille</span>
+              <Segmented small label="Portefeuille" value={portfolio} onChange={(who) => !locked && change((d) => ({ definition: withPortfolio(d.definition, who) }))}
+                options={portfolioOptions(meta)} />
+            </div>
+            <div className="sqr-field">
+              <span className="fst-micro">Dette</span>
+              <Segmented small label="Dette prise en compte" value={draft.scope} onChange={(scope) => !locked && change({ scope })}
+                options={meta.scopes.map((x) => ({ key: x.key, label: x.label }))} />
+            </div>
           </div>
 
-          <Collapse open={showList && !!data}>
-            {data && <AudienceList data={data} onOpenClient={onOpenClient} />}
+          <div className="sqr-sub sqr-stack">
+            <div className="sqr-stack-head">
+              <span className="fst-micro">Filtres appliqués · {own.length}</span>
+              {own.length > 1 && (
+                <Segmented small label="Lien entre les filtres" value={draft.definition.match}
+                  onChange={(match) => !locked && change((d) => ({ definition: { ...d.definition, match } }))}
+                  options={[{ key: 'all', label: 'Tous' }, { key: 'any', label: 'Au moins un' }]} />
+              )}
+            </div>
+            {own.length === 0 && <span className="sqr-stack-empty">Aucun filtre</span>}
+            {conditions.map((c, i) => (isPortfolio(c) ? null : (
+              <Fragment key={i}>
+                {own.indexOf(c) > 0 && <span className="sqr-stack-link">{draft.definition.match === 'any' ? 'ou' : 'et'}</span>}
+                <ConditionRow meta={meta} condition={c} lockProps={lockProps} locked={locked}
+                  onChange={(patch) => setCondition(i, patch)}
+                  onRemove={() => change((d) => ({ definition: { ...d.definition, conditions: d.definition.conditions.filter((_, j) => j !== i) } }))} />
+              </Fragment>
+            )))}
+            <div className="sqr-row">
+              <button type="button" className="fst-btn is-small" onClick={() => change((d) => ({ definition: { ...d.definition, conditions: [...d.definition.conditions, blankCondition(meta)] } }))} {...lockProps}>
+                <Plus size={13} /> Ajouter un filtre
+              </button>
+              <button type="button" className="fst-btn is-small fup-quiet sqr-guards" aria-expanded={guards} onClick={() => setGuards((v) => !v)}>
+                <ShieldCheck size={13} /> Clients exclus · {meta.skips.filter((x) => x.locked || draft.skip.includes(x.key)).length} cas
+              </button>
+            </div>
+          </div>
+
+          <Collapse open={guards}>
+            <div className="sqr-sub sqr-checks">
+              {meta.skips.map((x) => (
+                <label key={x.key} className="sqr-check" data-locked={x.locked || undefined}>
+                  <input type="checkbox" checked={x.locked || draft.skip.includes(x.key)} disabled={x.locked || locked}
+                    onChange={(e) => change((d) => ({ skip: e.target.checked ? [...d.skip, x.key] : d.skip.filter((k) => k !== x.key) }))}
+                    {...(readOnly ? READ_ONLY_PROPS : {})} />
+                  <span>{x.label}</span>{x.locked && <small>toujours</small>}
+                </label>
+              ))}
+            </div>
           </Collapse>
+
+          <ClientPicker preview={preview} ready={ready} locked={locked} readOnly={readOnly} excluded={draft.excluded_clients} onOpenClient={onOpenClient}
+            onExclude={(excluded_clients) => change({ excluded_clients })} />
         </Card>
       </Reveal>
 
       <Reveal amount={0.03}>
-        <Card title="2. Quoi leur écrire" Icon={MessageSquareText}
-          hint={`Les e-mails partent de ${meta.sender} ; les réponses arrivent à ${meta.reply_to}. Les SMS sont signés ${meta.sms_sender}.`}>
-          <div className="sqr-signbar">
+        <Card title="2. Quoi leur écrire" Icon={MessageSquareText}>
+          {hasWhatsApp && <WhatsAppBudget budget={data?.whatsapp} />}
+          {hasEmail && <div className="sqr-signbar">
             <label className="sqr-inline">
               <span>Les e-mails sont signés par</span>
               <select className="fst-select" value={draft.signature_user_id || ''} onChange={(e) => change({ signature_user_id: e.target.value || null })} {...lockProps}>
@@ -385,7 +444,7 @@ function RuleEditor({ meta, ruleId, readOnly, onBack, onCreated, onOpenClient })
             <button type="button" className="fst-btn is-small" onClick={() => setSigning((v) => !v)} aria-expanded={signing} {...(readOnly ? READ_ONLY_PROPS : {})}>
               <PenLine size={13} /> {signs.mine?.saved ? 'Modifier ma signature' : 'Créer ma signature'}
             </button>
-          </div>
+          </div>}
           <Collapse open={signing && !!signs.mine}>
             {signs.mine && <SignatureEditor mine={signs.mine} onSaved={signatureSaved} onClose={() => setSigning(false)} />}
           </Collapse>
@@ -393,6 +452,8 @@ function RuleEditor({ meta, ruleId, readOnly, onBack, onCreated, onOpenClient })
           <div className="sqr-steps">
             {draft.steps.map((step, i) => (
               <StepEditor key={i} index={i} step={step} meta={meta} values={values} signature={signature} fromClient={!!data?.sample?.from_client} locked={locked} lockProps={lockProps} readOnly={readOnly}
+                clients={data?.clients || []} onFill={(byClient) => fillValues(i, byClient)}
+                pending={locked && !readOnly ? Object.keys(pendingValues[i] || {}).length : 0} saving={busy === 'values'} onSaveValues={saveValues}
                 context={{ rule_id: ruleId, scope: draft.scope, definition: draft.definition, skip: draft.skip, signature_user_id: draft.signature_user_id }}
                 onChange={(patch) => setStep(i, patch)}
                 onRemove={draft.steps.length > 1 ? () => change((d) => ({ steps: d.steps.filter((_, j) => j !== i) })) : null} />
@@ -400,18 +461,19 @@ function RuleEditor({ meta, ruleId, readOnly, onBack, onCreated, onOpenClient })
           </div>
           {draft.steps.length < meta.max_steps && (
             <div className="sqr-row sqr-add">
-              <button type="button" className="fst-btn is-small" onClick={() => change((d) => ({ steps: [...d.steps, blankStep('sms')] }))} {...lockProps}><Plus size={13} /> Ajouter un SMS</button>
-              <button type="button" className="fst-btn is-small" onClick={() => change((d) => ({ steps: [...d.steps, blankStep('email')] }))} {...lockProps}><Plus size={13} /> Ajouter un e-mail</button>
+              <button type="button" className="fst-btn is-small" onClick={() => change((d) => ({ steps: [...d.steps, blankStep('whatsapp')] }))} {...lockProps}><Plus size={13} /> WhatsApp</button>
+              <button type="button" className="fst-btn is-small" onClick={() => change((d) => ({ steps: [...d.steps, blankStep('sms')] }))} {...lockProps}><Plus size={13} /> SMS</button>
+              <button type="button" className="fst-btn is-small" onClick={() => change((d) => ({ steps: [...d.steps, blankStep('email')] }))} {...lockProps}><Plus size={13} /> E-mail</button>
             </div>
           )}
         </Card>
       </Reveal>
 
       <Reveal amount={0.03}>
-        <Card title="3. Quand" Icon={CalendarClock} hint="Une seule fois, ou à un rythme régulier. Les chiffres de chaque client sont relus juste avant l’envoi.">
+        <Card title="3. Quand" Icon={CalendarClock}>
           <div className="sqr-when">
             <div className="sqr-field">
-              <span className="fst-micro">Les clients concernés entrent dans la séquence</span>
+              <span className="fst-micro">Entrée des clients</span>
               <Segmented small label="Rythme d’entrée dans la séquence" value={kind} onChange={(next) => !locked && change((d) => withKind(d, next))}
                 options={meta.schedules.map((x) => ({ key: x.key, label: x.label }))} />
             </div>
@@ -420,7 +482,6 @@ function RuleEditor({ meta, ruleId, readOnly, onBack, onCreated, onOpenClient })
                 <span>Le</span>
                 <input className="fup-input sqr-date" type="date" min={todayParis()} value={draft.schedule.date || ''} aria-label="Jour de l’envoi"
                   onChange={(e) => change((d) => ({ schedule: { ...d.schedule, date: e.target.value } }))} {...lockProps} />
-                <span className="sqr-quiet">Sans date, elle part dès l’activation.</span>
               </label>
             )}
             {kind === 'weekly' && (
@@ -443,7 +504,6 @@ function RuleEditor({ meta, ruleId, readOnly, onBack, onCreated, onOpenClient })
                 <input className="fup-input sqr-num" type="number" min={1} max={28} value={draft.schedule.day ?? ''} aria-label="Jour du mois"
                   onChange={(e) => change((d) => ({ schedule: { ...d.schedule, day: e.target.value } }))} {...lockProps} />
                 <span>de chaque mois</span>
-                <span className="sqr-quiet">Un week-end ou un jour férié : le jour ouvré suivant.</span>
               </label>
             )}
             <label className="sqr-inline">
@@ -451,7 +511,6 @@ function RuleEditor({ meta, ruleId, readOnly, onBack, onCreated, onOpenClient })
               <select className="fst-select" value={draft.send_hour} onChange={(e) => change({ send_hour: Number(e.target.value) })} {...lockProps}>
                 {meta.hours.map((h) => <option key={h} value={h}>{hourLabel(h)}</option>)}
               </select>
-              <span className="sqr-quiet">Du lundi au vendredi, hors jours fériés.</span>
             </label>
             {kind !== 'once' && (
               <label className="sqr-inline">
@@ -516,7 +575,7 @@ function RuleEditor({ meta, ruleId, readOnly, onBack, onCreated, onOpenClient })
 
       {ruleId && detail && (detail.clients?.length > 0 || detail.runs?.length > 0) && (
         <Reveal amount={0.03} className="fst-grid">
-          <Card title="Clients de la séquence" Icon={Users} hint="En cours d’abord. Un clic sur le nom ouvre la fiche.">
+          <Card title="Clients de la séquence" Icon={Users}>
             {detail.clients.length === 0 ? <Empty>Aucun client n’est encore entré dans cette séquence.</Empty> : (
               <TableBox minWidth={620}>
                 <thead><tr><Th>Client</Th><Th>Où il en est</Th><Th num>Dû à l’entrée</Th><Th>Dernier message</Th></tr></thead>
@@ -539,7 +598,7 @@ function RuleEditor({ meta, ruleId, readOnly, onBack, onCreated, onOpenClient })
               </TableBox>
             )}
           </Card>
-          <Card title="Passages" Icon={CalendarClock} hint="Chaque fois que la séquence a tourné.">
+          <Card title="Passages" Icon={CalendarClock}>
             {detail.runs.length === 0 ? <Empty>La séquence n’est pas encore passée.</Empty> : (
               <ul className="sqr-runs">
                 {detail.runs.map((r, i) => (
@@ -604,81 +663,103 @@ function ConditionRow({ meta, condition, onChange, onRemove, lockProps, locked }
   );
 }
 
-// Le compteur : lecture seule de ce que la séquence ferait si elle passait maintenant.
-function Audience({ preview, ready, showList, onToggle }) {
+// La liste à cocher (dev 03/12/2026 : « sélectionner des clients, désélectionner des clients […] les prévisualiser ») :
+// lecture seule du serveur, recalculée à chaque changement. Un client décoché est gardé dans la séquence
+// (excluded_clients) et n'y entre jamais ; il reste dans la liste, décoché, pour être recoché.
+function ClientPicker({ preview, ready, locked, readOnly, excluded, onExclude, onOpenClient }) {
+  const [query, setQuery] = useState('');
+  const [held, setHeld] = useState(false);
   const d = preview.data;
+  const rows = useMemo(() => pickerRows(d), [d]);
+  const shown = rows.filter((r) => matchesSearch(r, query));
+  const lock = readOnly ? READ_ONLY_PROPS : locked ? { disabled: true } : {};
+  if (!ready) return <div className="sqr-picker"><Empty boxed>Choisissez une situation.</Empty></div>;
+  if (preview.state === 'error') return <div className="sqr-picker"><div className="fst-error" role="alert">{preview.error}</div></div>;
+  if (!d) return <div className="sqr-picker"><Empty boxed>Calcul…</Empty></div>;
+  const allIds = rows.map((r) => r.client_id);
+  const warns = [
+    d.no_whatsapp > 0 && plural(d.no_whatsapp, 'sans WhatsApp', 'sans WhatsApp'),
+    d.no_phone > 0 && plural(d.no_phone, 'sans mobile', 'sans mobile'),
+    d.no_email > 0 && plural(d.no_email, 'sans e-mail', 'sans e-mail'),
+  ].filter(Boolean);
   return (
-    <aside className="sqr-audience" aria-live="polite" data-state={preview.state}>
-      <span className="fst-micro"><Eye size={12} /> Lecture seule · rien ne part</span>
-      {!ready ? (
-        <p className="sqr-audience-wait">Complétez les conditions : le nombre de clients concernés s’affiche ici.</p>
-      ) : preview.state === 'error' ? (
-        <p className="sqr-audience-wait">{preview.error}</p>
-      ) : !d ? (
-        <p className="sqr-audience-wait">Calcul en cours…</p>
-      ) : (
-        <>
-          <div className="sqr-big"><Num value={d.targeted} /><span>{d.targeted > 1 ? 'clients seraient relancés' : 'client serait relancé'} aujourd’hui</span></div>
-          <p className="sqr-audience-line">{d.targeted ? `Ils doivent ${euros(d.total_due)} au total.` : 'Personne ne répond à ces conditions pour l’instant.'}</p>
-          {d.running > 0 && <p className="sqr-audience-line">{plural(d.running, 'client est déjà en cours', 'clients sont déjà en cours')} dans cette séquence.</p>}
-          {d.held_total > 0 && (
-            <div className="sqr-held">
-              <p className="sqr-audience-line"><ShieldCheck size={13} /> {plural(d.held_total, 'dossier laissé', 'dossiers laissés')} à une personne :</p>
-              <div className="sqr-held-tags">{d.held.map((h) => <Tag key={h.reason} tone="yellow">{h.count} · {h.label}</Tag>)}</div>
-            </div>
-          )}
-          {d.no_phone > 0 && <div className="fup-warn"><TriangleAlert size={14} /><span>{plural(d.no_phone, 'client n’a', 'clients n’ont')} pas de mobile : le SMS sera sauté pour {d.no_phone > 1 ? 'eux' : 'lui'}. Ajoutez le numéro sur sa fiche.</span></div>}
-          {d.no_email > 0 && <div className="fup-warn"><TriangleAlert size={14} /><span>{plural(d.no_email, 'client n’a', 'clients n’ont')} pas d’adresse e-mail : l’e-mail sera sauté.</span></div>}
-          {(d.targeted > 0 || d.held_total > 0) && (
-            <button type="button" className="fst-btn is-small" onClick={onToggle} aria-expanded={showList}><Users size={13} /> {showList ? 'Masquer la liste' : 'Voir qui est concerné'}</button>
-          )}
-        </>
-      )}
-    </aside>
-  );
-}
-
-function AudienceList({ data, onOpenClient }) {
-  const [tab, setTab] = useState('targets');
-  const rows = tab === 'targets' ? data.clients : data.held_clients;
-  const tabs = [{ key: 'targets', label: 'Seraient relancés', n: data.targeted }, { key: 'held', label: 'Laissés à une personne', n: data.held_total }];
-  return (
-    <div className="sqr-list">
-      <div className="fst-tools">
-        <div className="fst-tabs" role="group" aria-label="Liste affichée">
-          {tabs.map((t) => (
-            <button key={t.key} type="button" className="fst-tab" aria-pressed={tab === t.key} onClick={() => setTab(t.key)}>
-              {tab === t.key && <Motion.span layoutId="sqr-list-tab" className="fst-tab-bg" transition={{ type: 'spring', stiffness: 520, damping: 40 }} />}
-              <span>{t.label}</span><span className="fst-tab-count fst-num">{count(t.n)}</span>
-            </button>
-          ))}
+    <div className="sqr-picker" data-state={preview.state} aria-live="polite">
+      <div className="sqr-picker-head">
+        <div className="sqr-big"><Num value={d.targeted} /><span>{d.targeted > 1 ? 'clients cochés' : 'client coché'}</span><strong className="fst-num">{euros(d.total_due)}</strong></div>
+        <div className="sqr-row">
+          {warns.map((w) => <Tag key={w} tone="red">{w}</Tag>)}
+          {d.running > 0 && <Tag tone="blue">{plural(d.running, 'déjà en cours', 'déjà en cours')}</Tag>}
         </div>
       </div>
-      <TableBox minWidth={720} after={rows.length === 0 ? <Empty>Personne dans cette liste.</Empty> : null}>
+      <div className="sqr-picker-tools">
+        <label className="sqr-search"><Search size={14} /><input value={query} placeholder="Rechercher un client" onChange={(e) => setQuery(e.target.value)} aria-label="Rechercher un client" /></label>
+        <button type="button" className="fst-btn is-small" onClick={() => onExclude([])} disabled={!excluded?.length} {...lock}>Tout cocher</button>
+        <button type="button" className="fst-btn is-small" onClick={() => onExclude(allIds)} disabled={!d.targeted} {...lock}>Tout décocher</button>
+      </div>
+      <TableBox minWidth={760} after={shown.length === 0 ? <Empty>Aucun client.</Empty> : null}>
         <thead>
-          <tr><Th>Client</Th><Th num>Reste dû</Th><Th>Impayé depuis</Th><Th>{tab === 'targets' ? 'Coordonnées' : 'Pourquoi'}</Th></tr>
+          <tr><Th style={{ width: 44 }}> </Th><Th>Client</Th><Th num>Reste dû</Th><Th>Impayé depuis</Th><Th>Référente</Th><Th>Joignable</Th></tr>
         </thead>
         <tbody>
-          {rows.map((c) => (
-            <tr key={c.client_id}>
+          {shown.map((c) => (
+            <tr key={c.client_id} className="sqr-pick" data-off={!c.checked || undefined}>
+              <td><input type="checkbox" className="sqr-box" checked={c.checked} aria-label={`Relancer ${c.societe || 'ce client'}`}
+                onChange={(e) => onExclude(toggleExcluded(excluded, c.client_id, e.target.checked))} {...lock} /></td>
               <td>
                 <button type="button" className="fst-case-name" onClick={() => onOpenClient?.(c.client_id)}>{c.societe || 'Client'}</button>
                 <div className="fst-cell-sub">{c.numero_client}</div>
               </td>
               <td className="fst-num">{euros(c.amount)}</td>
               <td className="fst-cell-muted">{monthsLabel(c.months)}</td>
-              <td>{tab === 'targets'
-                ? <span className="fup-channels"><Tag tone={c.has_phone ? 'green' : 'red'}>{c.has_phone ? 'Mobile' : 'Sans mobile'}</Tag><Tag tone={c.has_email ? 'blue' : 'red'}>{c.has_email ? 'E-mail' : 'Sans e-mail'}</Tag></span>
-                : <Tag tone="yellow">{c.reason_label}</Tag>}</td>
+              <td className="fst-cell-muted">{c.referent_name || '–'}</td>
+              <td><span className="fup-channels">
+                <Tag tone={c.has_whatsapp ? 'green' : 'red'}>WhatsApp</Tag>
+                <Tag tone={c.has_phone ? 'peach' : 'red'}>Mobile</Tag>
+                <Tag tone={c.has_email ? 'blue' : 'red'}>E-mail</Tag>
+              </span></td>
             </tr>
           ))}
         </tbody>
       </TableBox>
+      {d.held_total > 0 && (
+        <div className="sqr-held">
+          <button type="button" className="fst-btn is-small fup-quiet" aria-expanded={held} onClick={() => setHeld((v) => !v)}>
+            <ShieldCheck size={13} /> {plural(d.held_total, 'client exclu', 'clients exclus')}
+          </button>
+          <Collapse open={held}>
+            <TableBox minWidth={620}>
+              <thead><tr><Th>Client</Th><Th num>Reste dû</Th><Th>Pourquoi</Th></tr></thead>
+              <tbody>
+                {d.held_clients.map((c) => (
+                  <tr key={c.client_id}>
+                    <td><button type="button" className="fst-case-name" onClick={() => onOpenClient?.(c.client_id)}>{c.societe || 'Client'}</button><div className="fst-cell-sub">{c.numero_client}</div></td>
+                    <td className="fst-num">{euros(c.amount)}</td>
+                    <td><Tag tone="yellow">{c.reason_label}</Tag></td>
+                  </tr>
+                ))}
+              </tbody>
+            </TableBox>
+          </Collapse>
+        </div>
+      )}
     </div>
   );
 }
 
-function StepEditor({ index, step, meta, values, signature, fromClient, locked, lockProps, readOnly, context, onChange, onRemove }) {
+// Ce que WhatsApp permet maintenant : la carte de paiement chez Meta, et la limite de clients sur 24 h.
+function WhatsAppBudget({ budget }) {
+  if (!budget) return null;
+  return (
+    <div className="sqr-wa-budget" data-blocked={!budget.can_send || undefined}>
+      <MessageCircle size={15} />
+      <span className="fst-num">{count(budget.used)} / {count(budget.limit)}</span>
+      <span>clients sur 24 h</span>
+      {!budget.can_send && <Tag tone="red">{budget.reason || 'Envoi bloqué chez Meta'}</Tag>}
+    </div>
+  );
+}
+
+function StepEditor({ index, step, meta, values, signature, fromClient, locked, lockProps, readOnly, context, onChange, onRemove, clients, onFill, pending, saving, onSaveValues }) {
   const area = useRef(null);
   const subject = useRef(null);
   const focused = useRef('body');
@@ -721,8 +802,8 @@ function StepEditor({ index, step, meta, values, signature, fromClient, locked, 
     <section className="sqr-step">
       <header className="sqr-step-head">
         <span className="sqr-step-n">{index + 1}</span>
-        <Segmented small label="Canal du message" value={step.channel} onChange={(channel) => !locked && onChange({ channel })}
-          options={[{ key: 'sms', label: CHANNEL.sms }, { key: 'email', label: CHANNEL.email }]} />
+        <Segmented small label="Canal du message" value={step.channel} onChange={(channel) => !locked && onChange({ channel, template: step.template || DEFAULT_TEMPLATE })}
+          options={['whatsapp', 'sms', 'email'].map((key) => ({ key, label: CHANNEL[key] }))} />
         {index === 0 ? <span className="sqr-timing">{stepTiming(step, 0)}</span> : (
           <label className="sqr-inline sqr-timing">
             <span>Part</span>
@@ -733,6 +814,10 @@ function StepEditor({ index, step, meta, values, signature, fromClient, locked, 
         {onRemove && <button type="button" className="fst-btn is-small fup-quiet sqr-remove" onClick={onRemove} {...lockProps}><Trash2 size={13} /> Retirer</button>}
       </header>
 
+      {step.channel === 'whatsapp' ? (
+        <WhatsAppStep step={step} meta={meta} values={values} fromClient={fromClient} locked={locked} lockProps={lockProps} readOnly={readOnly} onChange={onChange}
+          clients={clients} onFill={onFill} pending={pending} saving={saving} onSaveValues={onSaveValues} />
+      ) : (
       <div className="sqr-step-body">
         <div className="sqr-form">
           {!sms && (
@@ -786,7 +871,215 @@ function StepEditor({ index, step, meta, values, signature, fromClient, locked, 
           </div>
         </div>
       </div>
+      )}
     </section>
+  );
+}
+
+// Une étape WhatsApp : un des modèles validés par Meta (le texte ne se change pas), puis les valeurs que le CRM ne
+// connaît pas (lien, facture, motif, moyen). Dev 03/12/2026 : « les liens peuvent être différents d'un client à
+// l'autre […] cette liste, ils vont avoir ce lien-là, ou alors […] le lien pour chaque client », « faut les
+// accompagner à ce remplissage », « toujours prévisualiser le message à droite ». Chaque valeur : « Pour tous » ou
+// « Par client » ; à droite, le message exact du client choisi dans la liste. Un client à qui il manque une valeur
+// ne reçoit rien tant qu'elle n'est pas remplie (le serveur le garde de côté).
+function WhatsAppStep({ step, meta, values, fromClient, locked, lockProps, readOnly, onChange, clients, onFill, pending, saving, onSaveValues }) {
+  const template = templateOf(meta, step.template);
+  const perClient = perClientOf(template, step);
+  const [focus, setFocus] = useState(null);
+  const valueLock = readOnly ? READ_ONLY_PROPS : {};
+  const setParam = (key, value) => onChange({ params: { ...(step.params || {}), [key]: value } });
+  const ready = clients.filter((c) => missingFor(template, step, c.client_id).length === 0).length;
+  // Le client montré à droite : celui qu'on remplit, sinon le premier à qui il manque quelque chose, sinon le premier.
+  const current = clients.find((c) => c.client_id === focus) || clients.find((c) => missingFor(template, step, c.client_id).length) || clients[0] || null;
+  const at = current ? clients.indexOf(current) : -1;
+  const move = (delta) => clients.length && setFocus(clients[(Math.max(at, 0) + delta + clients.length) % clients.length].client_id);
+  const lacking = current ? missingFor(template, step, current.client_id) : missingFor(template, step, null);
+  const parts = whatsappParts(template, current ? clientValues(current, values) : values, stepValuesFor(template, step, current?.client_id ?? null));
+  return (
+    <div className="sqr-step-body is-wa">
+      <div className="sqr-form">
+        <div className="sqr-tpls" role="radiogroup" aria-label="Modèle WhatsApp">
+          {templateGroups(meta).map((g) => {
+            const Icon = TEMPLATE_ICONS[g.name] || MessageCircle;
+            return (
+              <div key={g.name} className="sqr-tpl-group">
+                <span className="sqr-tpl-head"><span className="sqr-tpl-icon"><Icon size={15} strokeWidth={1.8} /></span>{g.name}</span>
+                {g.templates.map((t) => {
+                  const on = t.name === step.template;
+                  const [main, ...rest] = t.label.split(', ');
+                  return (
+                    <button key={t.name} type="button" role="radio" className="sqr-tpl" aria-checked={on} aria-pressed={on}
+                      onClick={() => onChange({ template: t.name, per_client: undefined })} {...lockProps}>
+                      <span className="sqr-tpl-label">{main}{rest.length > 0 && <small>{rest.join(', ')}</small>}</span>
+                      {on && <Check size={14} strokeWidth={2.2} />}
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
+
+        {template?.fixed?.length > 0 && (
+          <div className="sqr-wa-vars">
+            {template.fixed.map((f) => {
+              const own = perClient.includes(f.key);
+              const done = clients.filter((c) => { const v = step.client_params?.[String(c.client_id)]?.[f.key] || ''; return v.trim() && !badLink(f.key, v); }).length;
+              return (
+                <div key={f.key} className="sqr-wa-var">
+                  <span className="sqr-wa-var-name">{f.label}</span>
+                  <Segmented small label={`${f.label} : pour tous ou par client`} value={own ? 'client' : 'all'}
+                    onChange={(next) => !locked && onChange({ per_client: withPerClient(template, step, f.key, next === 'client') })}
+                    options={[{ key: 'all', label: 'Pour tous' }, { key: 'client', label: 'Par client' }]} />
+                  {own ? (
+                    <Tag tone={clients.length && done === clients.length ? 'green' : 'red'}>{count(done)} / {count(clients.length)}</Tag>
+                  ) : f.options ? (
+                    <select className="fst-select" value={step.params?.[f.key] || ''} onChange={(e) => setParam(f.key, e.target.value)} aria-label={f.label} {...lockProps}>
+                      <option value="">Choisir</option>
+                      {f.options.map((o) => <option key={o} value={o}>{o}</option>)}
+                    </select>
+                  ) : (
+                    <input className="fup-input" value={step.params?.[f.key] || ''} placeholder={f.placeholder} maxLength={200} aria-label={f.label}
+                      data-bad={badLink(f.key, step.params?.[f.key]) || undefined} inputMode={f.key === 'lien' ? 'url' : undefined}
+                      onChange={(e) => setParam(f.key, e.target.value)} {...lockProps} />
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {perClient.length > 0 && (
+          <ClientValues template={template} step={step} perClient={perClient} clients={clients} focus={current?.client_id} ready={ready}
+            valueLock={valueLock} onFocus={setFocus} onFill={onFill} pending={pending} saving={saving} onSaveValues={onSaveValues} />
+        )}
+      </div>
+
+      <div className="sqr-preview sqr-wa-side">
+        <div className="sqr-wa-nav">
+          {clients.length > 1 && <button type="button" className="fst-btn is-small fup-quiet" onClick={() => move(-1)} aria-label="Client précédent"><ChevronLeft size={14} /></button>}
+          <span className="sqr-wa-who">
+            <strong>{current?.societe || (fromClient ? values.societe : null) || 'Exemple'}</strong>
+            {current && <small>{current.numero_client}{clients.length > 1 ? ` · ${at + 1} / ${clients.length}` : ''}</small>}
+          </span>
+          {clients.length > 1 && <button type="button" className="fst-btn is-small fup-quiet" onClick={() => move(1)} aria-label="Client suivant"><ChevronRight size={14} /></button>}
+        </div>
+        <div className="sqr-wa">
+          <div className="sqr-wa-bubble">
+            <p>{parts.map((p, k) => (p.missing ? <mark key={k} className="sqr-wa-miss">{p.text}</mark> : <React.Fragment key={k}>{p.text}</React.Fragment>))}</p>
+            <span className="sqr-wa-time">10:00</span>
+          </div>
+        </div>
+        {clients.length > 0 && (lacking.length
+          ? <Tag tone="red">Attend : {lacking.map((f) => f.label.toLowerCase()).join(', ')}</Tag>
+          : <Tag tone="green">Prêt</Tag>)}
+      </div>
+    </div>
+  );
+}
+
+// Le remplissage client par client : la liste des clients cochés, une colonne par valeur à saisir. Trois façons,
+// au choix : taper dans la ligne, cocher des clients et leur donner la même valeur, ou coller une liste (tableur).
+const TEMPLATE_ICONS = { 'Impayés': ReceiptEuro, 'Paiement échoué': CreditCard, 'Mandat non signé': FileSignature };
+
+function ClientValues({ template, step, perClient, clients, focus, ready, valueLock, onFocus, onFill, pending, saving, onSaveValues }) {
+  const [query, setQuery] = useState('');
+  const [onlyMissing, setOnlyMissing] = useState(false);
+  const [picked, setPicked] = useState(() => new Set());
+  const [bulk, setBulk] = useState({ key: perClient[0], value: '' });
+  const [paste, setPaste] = useState({ open: false, text: '', result: null });
+  const fields = (template?.fixed || []).filter((f) => perClient.includes(f.key));
+  const bulkKey = perClient.includes(bulk.key) ? bulk.key : perClient[0];
+  const bulkField = fields.find((f) => f.key === bulkKey);
+  const own = (c, key) => step.client_params?.[String(c.client_id)]?.[key] || '';
+  const missingCount = clients.length - ready;
+  const shown = clients.filter((c) => matchesSearch(c, query) && (!onlyMissing || missingFor(template, step, c.client_id).length));
+  const allPicked = shown.length > 0 && shown.every((c) => picked.has(c.client_id));
+  const pick = (ids, on) => setPicked((cur) => { const next = new Set(cur); ids.forEach((id) => (on ? next.add(id) : next.delete(id))); return next; });
+  const applyBulk = () => {
+    onFill(Object.fromEntries([...picked].map((id) => [String(id), { [bulkKey]: bulk.value.trim() }])));
+    setPicked(new Set()); setBulk({ key: bulkKey, value: '' });
+  };
+  const applyPaste = () => {
+    const result = parsePasted(paste.text, clients, perClient);
+    if (result.found) onFill(result.values);
+    setPaste({ open: !!result.unknown.length, text: result.unknown.join('\n'), result });
+  };
+  if (!clients.length) return null;
+  return (
+    <div className="sqr-fill">
+      <div className="sqr-fill-head">
+        <span className="sqr-big sqr-fill-count"><span className="fst-num">{count(ready)}</span><span>/ {count(clients.length)} prêts</span></span>
+        <Segmented small label="Clients montrés" value={onlyMissing ? 'missing' : 'all'} onChange={(k) => setOnlyMissing(k === 'missing')}
+          options={[{ key: 'all', label: 'Tous' }, { key: 'missing', label: `À remplir · ${count(missingCount)}` }]} />
+        {pending > 0 && (
+          <button type="button" className="fst-btn is-small is-dark" onClick={onSaveValues} disabled={saving} data-busy={saving || undefined}>
+            <Save size={13} /> {saving ? 'Enregistrement…' : `Enregistrer · ${plural(pending, 'client')}`}
+          </button>
+        )}
+      </div>
+      <div className="sqr-picker-tools">
+        <label className="sqr-search"><Search size={14} /><input value={query} placeholder="Rechercher un client" onChange={(e) => setQuery(e.target.value)} aria-label="Rechercher un client" /></label>
+        <button type="button" className="fst-btn is-small" aria-expanded={paste.open} onClick={() => setPaste((p) => ({ ...p, open: !p.open, result: null }))} {...valueLock}>
+          <ClipboardPaste size={13} /> Coller une liste
+        </button>
+      </div>
+      <Collapse open={paste.open}>
+        <div className="sqr-paste">
+          <textarea className="sqr-area" rows={4} value={paste.text} aria-label="Liste à coller"
+            placeholder={`n° client\t${fields.map((f) => f.label).join('\t')}\n1042\t${fields.map((f) => f.placeholder).join('\t')}`}
+            onChange={(e) => setPaste((p) => ({ ...p, text: e.target.value }))} {...valueLock} />
+          <div className="sqr-row">
+            <button type="button" className="fst-btn is-small" onClick={applyPaste} disabled={!paste.text.trim()} {...valueLock}><Check size={13} /> Remplir</button>
+            {paste.result && <span className="sqr-test-result" data-tone={paste.result.unknown.length ? 'error' : 'done'} role="status">
+              {plural(paste.result.found, 'client rempli', 'clients remplis')}{paste.result.unknown.length ? ` · ${plural(paste.result.unknown.length, 'ligne introuvable', 'lignes introuvables')}` : ''}
+            </span>}
+          </div>
+        </div>
+      </Collapse>
+      {picked.size > 0 && (
+        <div className="sqr-bulk">
+          <strong>{plural(picked.size, 'client sélectionné', 'clients sélectionnés')}</strong>
+          {fields.length > 1 && (
+            <select className="fst-select" value={bulkKey} onChange={(e) => setBulk({ key: e.target.value, value: '' })} aria-label="Valeur à donner">
+              {fields.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
+            </select>
+          )}
+          <input className="fup-input" value={bulk.value} placeholder={bulkField?.placeholder} aria-label={bulkField?.label} maxLength={200}
+            data-bad={badLink(bulkKey, bulk.value) || undefined} onChange={(e) => setBulk({ key: bulkKey, value: e.target.value })} />
+          <button type="button" className="fst-btn is-small is-dark" onClick={applyBulk} disabled={!bulk.value.trim() || badLink(bulkKey, bulk.value)} {...valueLock}>
+            <Check size={13} /> {fields.length > 1 ? 'Donner' : `Donner ce ${bulkField?.label.toLowerCase() || 'lien'}`}
+          </button>
+          <button type="button" className="fst-btn is-small fup-quiet" onClick={() => setPicked(new Set())}><X size={13} /> Annuler</button>
+        </div>
+      )}
+      <TableBox minWidth={240 + fields.length * 170} after={shown.length === 0 ? <Empty>{onlyMissing ? 'Tout est rempli.' : 'Aucun client.'}</Empty> : null}>
+        <thead>
+          <tr>
+            <Th style={{ width: 40 }}><input type="checkbox" className="sqr-box" checked={allPicked} aria-label="Sélectionner les clients montrés"
+              onChange={(e) => pick(shown.map((c) => c.client_id), e.target.checked)} {...valueLock} /></Th>
+            <Th>Client</Th>
+            {fields.map((f) => <Th key={f.key}>{f.label}</Th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {shown.map((c) => (
+            <tr key={c.client_id} className="sqr-fill-row" data-on={c.client_id === focus || undefined} onClick={() => onFocus(c.client_id)}>
+              <td><input type="checkbox" className="sqr-box" checked={picked.has(c.client_id)} aria-label={`Sélectionner ${c.societe || 'ce client'}`}
+                onClick={(e) => e.stopPropagation()} onChange={(e) => pick([c.client_id], e.target.checked)} {...valueLock} /></td>
+              <td><strong className="sqr-fill-name">{c.societe || 'Client'}</strong><div className="fst-cell-sub">{c.numero_client} · {euros(c.amount)}</div></td>
+              {fields.map((f) => (
+                <td key={f.key}>
+                  <input className="fup-input sqr-fill-input" value={own(c, f.key)} placeholder={f.placeholder} maxLength={200} aria-label={`${f.label} · ${c.societe || c.numero_client}`}
+                    data-bad={badLink(f.key, own(c, f.key)) || undefined} data-empty={!own(c, f.key).trim() || undefined} inputMode={f.key === 'lien' ? 'url' : undefined}
+                    onFocus={() => onFocus(c.client_id)} onChange={(e) => onFill({ [String(c.client_id)]: { [f.key]: e.target.value } })} {...valueLock} />
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </TableBox>
+    </div>
   );
 }
 
