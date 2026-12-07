@@ -1,0 +1,61 @@
+/* Île des notifications (07/12/2026) : verre liquide posé au-dessus de la page, centré sur la zone de contenu (à droite
+   du menu). Le verre : fond translucide, flou et saturation de ce qui passe dessous, liseré clair en haut, ombre douce,
+   reflet qui suit la courbe. Le rouge reste réservé au compteur. */
+.nisl-dock { position: fixed; top: 10px; left: var(--nisl-left, 0px); right: 0; z-index: 1000; display: flex; justify-content: center;
+  pointer-events: none; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; }
+.nisl {
+  --nisl-ink: #1c1b19; --nisl-muted: #6f6a63; --nisl-red: #c5221f; --nisl-btn: rgba(255,255,255,.42); --nisl-btn-hover: rgba(255,255,255,.75);
+  position: relative; pointer-events: auto; overflow: hidden; color: var(--nisl-ink); isolation: isolate;
+  background: linear-gradient(180deg, rgba(255,255,255,.52) 0%, rgba(250,249,247,.24) 100%);
+  -webkit-backdrop-filter: blur(16px) saturate(190%) contrast(1.05); backdrop-filter: blur(16px) saturate(190%) contrast(1.05);
+  border: 1px solid rgba(255,255,255,.55);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.95),
+    inset 0 -1px 0 rgba(255,255,255,.25),
+    inset 0 0 0 .5px rgba(28,27,25,.06),
+    0 1px 2px rgba(40,32,24,.06),
+    0 12px 32px -8px rgba(40,32,24,.20);
+}
+.nisl-sheen { position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+  background:
+    radial-gradient(120% 70% at 18% -10%, rgba(255,255,255,.75), rgba(255,255,255,0) 55%),
+    radial-gradient(90% 60% at 100% 120%, rgba(255,255,255,.35), rgba(255,255,255,0) 60%); }
+.nisl.is-dark {
+  --nisl-ink: #f2f1ef; --nisl-muted: #a9a49c; --nisl-red: #f87171; --nisl-btn: rgba(255,255,255,.08); --nisl-btn-hover: rgba(255,255,255,.16);
+  background: linear-gradient(180deg, rgba(42,40,38,.62) 0%, rgba(22,21,20,.48) 100%);
+  border-color: rgba(255,255,255,.12);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.16), inset 0 -1px 0 rgba(255,255,255,.04), 0 1px 2px rgba(0,0,0,.3), 0 14px 36px -8px rgba(0,0,0,.55);
+}
+.nisl.is-dark .nisl-sheen { background: radial-gradient(120% 70% at 18% -10%, rgba(255,255,255,.14), rgba(255,255,255,0) 55%); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .nisl { background: rgba(252,251,249,.96); } .nisl.is-dark { background: rgba(30,29,27,.96); }
+}
+
+/* Repliée : une pastille, la cloche et le compteur. */
+.nisl-pill { display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 13px; border: 0; background: transparent; color: var(--nisl-muted);
+  font: inherit; font-size: 12.5px; cursor: pointer; border-radius: inherit; }
+.nisl.has-unread .nisl-pill { color: var(--nisl-ink); }
+.nisl-count { min-width: 18px; height: 18px; padding: 0 6px; border-radius: 999px; background: var(--nisl-red); color: #fff; font-size: 11px; font-weight: 600;
+  display: inline-flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; }
+
+/* Ouverte : la notification devant soi. */
+.nisl-lead { display: flex; align-items: center; gap: 12px; width: min(560px, calc(100vw - var(--nisl-left, 0px) - 32px)); padding: 9px 9px 9px 12px; }
+.nisl-icon { flex: none; width: 32px; height: 32px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--nisl-btn); color: var(--nisl-ink); box-shadow: inset 0 1px 0 rgba(255,255,255,.6); }
+.nisl.has-unread .nisl-icon { box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 0 0 2px color-mix(in srgb, var(--nisl-red) 22%, transparent); }
+.nisl-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.nisl-text strong { font-size: 13px; font-weight: 600; letter-spacing: -.005em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nisl-text span { font-size: 12.5px; color: var(--nisl-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nisl-text time { font-size: 11.5px; color: var(--nisl-muted); opacity: .85; }
+.nisl-text:hover strong { text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px; }
+.nisl-actions { flex: none; display: flex; align-items: center; gap: 4px; }
+.nisl-btn { height: 30px; min-width: 30px; padding: 0 8px; border: 0; border-radius: 999px; background: var(--nisl-btn); color: var(--nisl-ink);
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; font: inherit; font-size: 12px; font-weight: 500; cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.55); transition: background .18s ease, transform .18s ease; }
+.nisl-btn:hover { background: var(--nisl-btn-hover); }
+.nisl-btn:active { transform: scale(.94); }
+.nisl-more span { font-variant-numeric: tabular-nums; }
+.nisl-pill:focus-visible, .nisl-btn:focus-visible, .nisl-text:focus-visible { outline: 2px solid var(--nisl-ink); outline-offset: 2px; }
+
+@media (max-width: 760px) { .nisl-dock { --nisl-left: 0px; left: 0; top: 8px; } .nisl-text span { display: none; } }
+@media (prefers-reduced-motion: reduce) { .nisl-btn { transition: none; } .nisl-btn:active { transform: none; } }

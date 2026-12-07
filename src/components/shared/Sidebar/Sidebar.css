@@ -13,13 +13,12 @@
 .sb-notif-btn:focus-visible { outline: 2px solid var(--sb-accent); outline-offset: 1px; }
 .sb-notif-bell { display: inline-flex; width: 20px; justify-content: center; color: var(--sb-muted); }
 .sb-notif-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sb-notif-btn.has-unread { color: var(--sb-red); font-weight: 600; background: var(--sb-red-bg); }
-.sb-notif-btn.has-unread .sb-notif-bell { color: var(--sb-red); }
-.sb-notif-count { min-width: 20px; height: 18px; padding: 0 6px; border-radius: 999px; background: var(--sb-red); color: #fff; font-size: 11px; font-weight: 700;
+/* Discrète depuis le 07/12/2026 : l'île des notifications (NotificationIsland) porte l'alerte en haut de la page ; ici
+   la ligne reste la porte de la liste, sans fond rouge ni cloche qui sonne, le compteur en gris. */
+.sb-notif-btn.has-unread { color: var(--sb-text); font-weight: 500; }
+.sb-notif-count { min-width: 20px; height: 18px; padding: 0 6px; border-radius: 999px; background: var(--sb-hover); color: var(--sb-muted); font-size: 11px; font-weight: 600;
   display: inline-flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; }
 .sb-notif-row.is-collapsed .sb-notif-count { position: absolute; top: 0; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; box-shadow: 0 0 0 2px var(--sb-bg); }
-.sb-notif-bell.is-ringing svg { transform-origin: 50% 2px; animation: sbRing 4s ease-in-out infinite; }
-@keyframes sbRing { 0%, 84%, 100% { transform: rotate(0); } 87% { transform: rotate(14deg); } 90% { transform: rotate(-12deg); } 93% { transform: rotate(8deg); } 96% { transform: rotate(-4deg); } }
 
 /* ── Liste des notifications, dans le menu ──────────────────────────────── */
 .sb-notif-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--sb-border); animation: sbIn .18s ease-out; }
@@ -146,7 +145,7 @@
 .sb-notif-dot:focus-visible { outline: 2px solid var(--sb-accent); outline-offset: 2px; }
 .sb-notif-tabs button:focus-visible, .sb-notif-btn:focus-visible { outline: 2px solid var(--sb-accent); outline-offset: 2px; }
 .sb-notif-empty .sb-notif-done { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: rgba(34,163,90,.12); color: #22a35a; }
-@media (prefers-reduced-motion: reduce) { .sb-notif-bell.is-ringing svg, .sb-notif-panel, .sb-notif-body p.is-open { animation: none; } .sb-notif-del:active { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .sb-notif-panel, .sb-notif-body p.is-open { animation: none; } .sb-notif-del:active { transform: none; } }
 
 /* ── Pastilles des onglets et contenu sous l'en-tête ─────────────────────── */
 .sb-header-extra { padding: 0 8px 6px; }
@@ -201,7 +200,7 @@
 
 .ceo-side.is-owner .sb-notif-btn { gap: 9px; padding: 7px 9px; border-radius: 11px; font-size: 13.5px; color: #8b867e; }
 .ceo-side.is-owner .sb-notif-row.is-collapsed .sb-notif-btn { padding: 7px 0; }
-.ceo-side.is-owner .sb-notif-btn.has-unread { color: var(--sb-red); font-weight: 500; }
+.ceo-side.is-owner .sb-notif-btn.has-unread { color: #55514b; font-weight: 500; }
 .ceo-side.is-owner .sb-notif-count, .ceo-side.is-owner .sb-item-badge, .ceo-side.is-owner .sb-notif-tabs button span { font-weight: 500; }
 .ceo-side.is-owner .sb-notif-head h2 { font-weight: 500; letter-spacing: -.02em; }
 .ceo-side.is-owner .sb-notif-back, .ceo-side.is-owner .sb-tool { border-radius: 9px !important; font-weight: 500; }

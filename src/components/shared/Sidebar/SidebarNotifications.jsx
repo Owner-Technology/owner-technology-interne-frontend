@@ -15,9 +15,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 // eslint-disable-next-line no-unused-vars -- motion utilisé via JSX (faux positif)
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowLeft, AtSign, Bell, Check, CheckCheck, FileText, Mail, MessageSquare, ShieldAlert, Trash2, TrendingDown, User } from "lucide-react";
-import apiClient from "../../../services/apiClient";
-import { CLIENT_NOTIFICATION_TYPES, notificationDate, notificationTarget } from "../../../utils/notificationPresentation.js";
+import { ArrowLeft, Bell, Check, CheckCheck, ShieldAlert, Trash2 } from "lucide-react";
+import { notificationDate } from "../../../utils/notificationPresentation.js";
+import { actionOf, glyphOf } from "./notificationActions.js";
 import { panelMemory } from "./panelMemory.js";
 import { UNDO_MS } from "./useGlobalNotifications.js";
 import { pinIntoView } from "../../../utils/pinIntoView.js";
@@ -31,21 +31,6 @@ const ago = (value) => {
   const h = Math.round(min / 60);
   if (h < 24) return `il y a ${h} h`;
   return `il y a ${Math.round(h / 24)} j`;
-};
-const glyphOf = (n) => (n.type === "owner_rating_regression" ? TrendingDown : n.type === "sheet_invitation" ? Mail
-  : (n.type === "board_mention" || n.type === "finance_note_mention") ? AtSign : n.type === "optilex_contract_alert" ? ShieldAlert : Bell);
-// Le bouton dit où mène la notification (le board est celui du rôle de la personne connectée) : une mention mène
-// au commentaire exact, une météo à son échange (dev 16/11/2026 : « c'est le commentaire qui va intéresser »).
-const actionOf = (n) => {
-  const target = notificationTarget(n, apiClient.getUser()?.role);
-  if (!target) return null;
-  if (n.type === "board_mention" || n.type === "finance_note_mention") return { target, label: "Voir le commentaire", Icon: MessageSquare };
-  if (n.type === "owner_rating_regression") return { target, label: "Voir la météo", Icon: TrendingDown };
-  if (CLIENT_NOTIFICATION_TYPES.includes(n.type)) return { target, label: "Voir le client", Icon: User };
-  if (n.type === "pool_lead") return { target, label: "Voir le pool", Icon: FileText };
-  if (n.type === "absence_declared") return { target, label: "Voir les absences", Icon: FileText };
-  if (n.type === "perf_alert") return { target, label: "Voir les KPI", Icon: TrendingDown };
-  return { target, label: "Ouvrir", Icon: FileText };
 };
 // Titre ou texte coupé (mesuré, pas deviné à la longueur) : « Lire la suite » affiche tout.
 function useClipped(open, deps) {
@@ -95,7 +80,7 @@ export function NotificationsRow({ collapsed, unread, open, onToggle }) {
     <div className={`sb-notif-row${collapsed ? " is-collapsed" : ""}`}>
       <button type="button" className={`sb-notif-btn${unread ? " has-unread" : ""}${open ? " is-open" : ""}`} onClick={onToggle}
         aria-expanded={open} aria-label={label} title={collapsed ? label : undefined}>
-        <span className={`sb-notif-bell${unread ? " is-ringing" : ""}`}><Bell size={16} strokeWidth={2} aria-hidden="true" /></span>
+        <span className="sb-notif-bell"><Bell size={16} strokeWidth={2} aria-hidden="true" /></span>
         {!collapsed && <span className="sb-notif-label">Notifications</span>}
         {unread > 0 && <Count className="sb-notif-count" value={unread > 99 ? "99+" : unread} />}
       </button>

@@ -42,6 +42,7 @@ import apiClient from "../../../services/apiClient";
 import useGlobalNotifications from "./useGlobalNotifications.js";
 import { NotificationsPanel, NotificationsRow } from "./SidebarNotifications.jsx";
 import { panelMemory } from "./panelMemory.js";
+import NotificationIsland from "./NotificationIsland.jsx";
 import { myPages } from "../../../navigation/myPages.js";
 import { otherPagesSection } from "../../../navigation/dashboardMenu.jsx";
 import SidebarProfile from "./SidebarProfile.jsx";
@@ -387,6 +388,10 @@ export default function Sidebar({ width, collapsed, onToggle, sections, activeTa
       </div>
       </motion.aside>,
       document.body)}
+      {/* Île des notifications (07/12/2026) : la plus récente des non lues reste devant les yeux, en haut de la page. */}
+      <NotificationIsland items={notifs.items} unreadCount={notifs.unreadCount} left={notifOpen ? NOTIF_W : width} darkMode={darkMode}
+        onOpen={openNotification} onMarkRead={(ids) => notifs.markRead(ids)}
+        onShowAll={() => { if (!notifOpen) toggleNotifs(); }} />
     </>
   );
 }
