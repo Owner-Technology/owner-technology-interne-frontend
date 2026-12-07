@@ -42,6 +42,8 @@ function fetchCohort(key, again = false) {
     const url = `/api/v1/lead-statistics/cockpit/webinar${key ? `?cohort=${key}` : ''}`;
     const p = apiClient.get(url).catch((e) => { COHORTS.delete(k); throw e; });
     COHORTS.set(k, p);
+    // La dernière cohorte (lue sans clé) se garde aussi sous sa clé : y revenir depuis le sélecteur est immédiat.
+    if (!key) p.then((d) => { if (d?.key && !COHORTS.has(d.key)) COHORTS.set(d.key, p); }).catch(() => {});
   }
   return COHORTS.get(k);
 }
