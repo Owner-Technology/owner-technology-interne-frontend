@@ -49,23 +49,38 @@ function fetchCohort(key, again = false) {
   }
   return COHORTS.get(k);
 }
-// La cohorte affichée reste à l'écran, estompée, pendant que la suivante se lit (une lecture prend une vingtaine de secondes).
+// La cohorte affichée reste à l'écran, estompée, pendant que la suivante se lit. Le serveur sert ses chiffres gardés tout de
+// suite ; quand il en prépare de plus frais (`refreshing`), la page les relit quelques secondes plus tard (`updating`).
+const COHORT_RELOAD_MS = 15000;
 function useCohort(key) {
-  const [state, setState] = useState({ key: undefined, data: null, error: '' });
+  const [state, setState] = useState({ key: undefined, data: null, error: '', updating: false });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let alive = true;
-    // `quiet` : la relecture des cinq minutes, dont l'échec garde l'écran tel quel.
+    let timer = null;
+    let tries = 0;
+    // `quiet` : une relecture, dont l'échec garde l'écran tel quel.
     const read = (again, quiet) => fetchCohort(key, again)
-      .then((data) => { if (alive) setState({ key, data, error: '' }); })
-      .catch((e) => { if (alive && !quiet) setState((s) => ({ key, data: s.data, error: e?.data?.detail || 'La cohorte ne s\'est pas lue.' })); });
+      .then((data) => {
+        if (!alive) return;
+        const later = !!data?.refreshing && tries < 4;
+        setState({ key, data, error: '', updating: later });
+        clearTimeout(timer);
+        if (later) { tries += 1; timer = setTimeout(() => read(true, true), COHORT_RELOAD_MS); }
+      })
+      .catch((e) => {
+        if (!alive) return;
+        if (quiet) setState((s) => ({ ...s, updating: false }));
+        else setState((s) => ({ key, data: s.data, error: e?.data?.detail || 'La cohorte ne s\'est pas lue.', updating: false }));
+      });
     read(attempt > 0, false);
-    const t = setInterval(() => { if (!document.hidden) read(true, true); }, COHORT_LIVE_MS);
-    return () => { alive = false; clearInterval(t); };
+    const t = setInterval(() => { if (!document.hidden) { tries = 0; read(true, true); } }, COHORT_LIVE_MS);
+    return () => { alive = false; clearTimeout(timer); clearInterval(t); };
   }, [key, attempt]);
   // Estompé tant que la cohorte affichée n'est pas celle choisie (en lecture, ou lecture échouée).
   const stale = !!state.data && key != null && state.data.key !== key;
-  return { data: state.data, error: state.key === key ? state.error : '', stale, retry: () => setAttempt((n) => n + 1) };
+  return { data: state.data, error: state.key === key ? state.error : '', stale, updating: state.key === key && state.updating,
+    retry: () => setAttempt((n) => n + 1) };
 }
 
 function useSize() {
@@ -772,8 +787,8 @@ export function CohortPick({ cohorts, value, onChange }) {
 }
 
 export default function WebinarTab({ cohort = null, onCohorts }) {
-  const { data: c, error, stale, retry } = useCohort(cohort);
-  useEffect(() => { if (c?.cohorts) onCohorts?.(c.cohorts, c.key); }, [c, onCohorts]);
+  const { data: c, error, stale, updating, retry } = useCohort(cohort);
+  useEffect(() => { if (c?.cohorts) onCohorts?.(c.cohorts, c.key, updating); }, [c, updating, onCohorts]);
   return (
     <>
       {error && (

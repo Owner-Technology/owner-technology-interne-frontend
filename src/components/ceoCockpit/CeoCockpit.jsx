@@ -755,14 +755,24 @@ export default function CeoCockpit() {
   // Onglet Webinaire : la cohorte choisie (null = la dernière) et la liste lue par l'onglet, pour l'en-tête.
   const [cohort, setCohort] = useState(null);
   const [cohorts, setCohorts] = useState({ list: [], shown: null });
-  const onCohorts = useCallback((list, shown) => setCohorts({ list, shown }), []);
+  const onCohorts = useCallback((list, shown, fresher) => setCohorts({ list, shown, updating: !!fresher }), []);
   const close = useCallback(() => setOpen(null), []);
   const isCurrent = month === today.slice(0, 7);
 
   return (
     <AdsRights.Provider value={!!d?.can_edit}>
     <Page title="Gestion des ads"
-      actions={tab === 'webinar' ? <CohortPick cohorts={cohorts.list} value={cohort ?? cohorts.shown} onChange={setCohort} /> : (
+      actions={tab === 'webinar' ? (
+        <div className="cp-cohort-pick">
+          <AnimatePresence>
+            {cohorts.updating && (
+              <Motion.span key="sync" className="cp-bud-live cp-month-sync" initial={{ opacity: 0, x: -4 }} animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0 }} transition={{ duration: 0.2, ease: EASE }}><i />Mise à jour</Motion.span>
+            )}
+          </AnimatePresence>
+          <CohortPick cohorts={cohorts.list} value={cohort ?? cohorts.shown} onChange={setCohort} />
+        </div>
+      ) : (
         <div className="cp-month-pick">
           <button type="button" className="cp-round" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Mois précédent"><ChevronLeft size={16} /></button>
           <span className="cp-month-now">{monthLabel(month)}{isCurrent ? ' · en cours' : ''}</span>

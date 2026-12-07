@@ -126,6 +126,8 @@
 .cp-seller small { text-align: right; color: var(--muted); font-size: 12.5px; }
 
 .cp-month-pick { display: inline-flex; align-items: center; gap: 8px; background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 4px; }
+/* Onglet Webinaire : le repère « Mise à jour » à gauche du choix de la cohorte, sans pilule autour. */
+.cp-cohort-pick { display: inline-flex; align-items: center; gap: 10px; }
 .cp-month-now { font-size: 13.5px; font-weight: 500; padding: 0 6px; text-transform: capitalize; }
 .cp-round { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: #f6f4f0; transition: transform .18s var(--ease); }
 .cp-round:hover { background: #efece7; }
