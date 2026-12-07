@@ -391,9 +391,9 @@ const VIEW_FILTERS = [
 // puces, les autres sont rangées par famille dans un menu. Toute vue de VIEW_FILTERS doit figurer ici une fois.
 const PRIMARY_VIEWS = ['all', 'a_jour', 'retard_mois', 'creances'];
 const VIEW_GROUPS = [
-  { key: 'controle',   label: 'À contrôler',  views: ['annual_renewals', 'trop_percu', 'non_auto', 'a_verifier'] },
-  { key: 'onboarding', label: 'Onboarding',   views: ['onboarding', 'no_show', 'attente_optilex'] },
-  { key: 'etats',      label: 'États client', views: ['resilies', 'recuperes', 'pause', 'liquidation'] },
+  { key: 'controle',   label: 'À contrôler',  Icon: Eye,               views: ['annual_renewals', 'trop_percu', 'non_auto', 'a_verifier'] },
+  { key: 'onboarding', label: 'Onboarding',   Icon: CalendarCheckIcon, views: ['onboarding', 'no_show', 'attente_optilex'] },
+  { key: 'etats',      label: 'États client', Icon: Users,             views: ['resilies', 'recuperes', 'pause', 'liquidation'] },
 ];
 
 // Les deux phases de la vue « Onboarding ».
@@ -2427,7 +2427,11 @@ function RelanceMonthPicker({ selected, onChange }) {
 }
 
 // Puce d'une vue-filtre : la pastille sombre glisse jusqu'à la puce (ou au menu) qui porte la vue active.
-function ViewChip({ active, label, count, children, ...rest }) {
+// `menu` : bouton qui ouvre d'autres filtres, reconnaissable à sa forme (coins arrondis, fond teinté) et à sa flèche.
+function ViewChip({ active, menu = false, label, count, children, ...rest }) {
+  const radius = menu ? 10 : 999;
+  const restBg = menu && !active ? N.softHover : 'transparent';
+  const open = rest['aria-expanded'] === true;
   return (
     <button
       type="button"
@@ -2435,20 +2439,20 @@ function ViewChip({ active, label, count, children, ...rest }) {
       style={{
         position: 'relative',
         display: 'inline-flex', alignItems: 'center', gap: 6,
-        height: 28, padding: '0 12px',
-        border: `1px solid ${active ? 'transparent' : N.border}`,
-        borderRadius: 999,
-        background: 'transparent',
+        height: menu ? 30 : 28, padding: menu ? '0 4px 0 10px' : '0 12px',
+        border: `1px solid ${active ? 'transparent' : open ? N.text : menu ? '#dcd7cf' : N.border}`,
+        borderRadius: radius,
+        background: restBg,
         cursor: 'pointer',
         fontFamily: 'inherit',
         fontSize: 12.5,
         fontWeight: active ? 600 : 500,
-        color: active ? '#ffffff' : N.textMuted,
+        color: active ? '#ffffff' : menu ? N.text : N.textMuted,
         transition: 'color 0.18s ease, border-color 0.18s ease',
         whiteSpace: 'nowrap',
       }}
       onMouseEnter={(e) => { if (!active) e.currentTarget.style.background = N.sideHover; }}
-      onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+      onMouseLeave={(e) => { e.currentTarget.style.background = restBg; }}
     >
       {active && (
         <motion.span
@@ -2457,7 +2461,7 @@ function ViewChip({ active, label, count, children, ...rest }) {
           style={{
             position: 'absolute', inset: -1,
             background: N.text,
-            borderRadius: 999,
+            borderRadius: radius,
           }}
         />
       )}
@@ -2483,6 +2487,7 @@ function ViewGroupMenu({ group, active, onChange, counts }) {
   const anchorRef = useRef(null);
   const close = useCallback(() => setOpen(false), []);
   const current = group.views.includes(active) ? VIEW_FILTERS.find((v) => v.key === active) : null;
+  const GroupIcon = group.Icon;
 
   useEffect(() => {
     if (!open) return undefined;
@@ -2498,17 +2503,30 @@ function ViewGroupMenu({ group, active, onChange, counts }) {
   return (
     <span ref={anchorRef} style={{ display: 'inline-flex' }}>
       <ViewChip
+        menu
         active={!!current}
-        label={!current ? group.label : current.label === group.label ? group.label : `${group.label} · ${current.label}`}
+        label={(
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <GroupIcon size={13} style={{ flexShrink: 0, color: current ? '#ffffff' : N.textMuted }} />
+            {!current || current.label === group.label ? group.label : `${group.label} · ${current.label}`}
+          </span>
+        )}
         count={current ? counts?.[current.key] : undefined}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
-        <ChevronDown size={13} style={{
-          position: 'relative', zIndex: 1, marginRight: -3,
-          transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.18s ease',
-        }} />
+        <span aria-hidden="true" style={{
+          position: 'relative', zIndex: 1,
+          display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+          width: 20, height: 20, borderRadius: 6,
+          background: current ? 'rgba(255,255,255,0.18)' : '#ffffff',
+          boxShadow: current ? 'none' : '0 1px 2px rgba(50,40,30,.14)',
+        }}>
+          <ChevronDown size={13} strokeWidth={2.4} style={{
+            transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.18s ease',
+          }} />
+        </span>
       </ViewChip>
       <PortalDropdown open={open} anchorRef={anchorRef} onClose={close} minWidth={250}
         panelStyle={{ borderRadius: 14, padding: 5 }}>
