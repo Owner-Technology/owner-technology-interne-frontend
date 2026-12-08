@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  applicationLabel, cleanAnswers, dayLabel, eventText, githubLabel, hoursLabel, isGithubUrl, needsSpentHours, parseHours, serverErrors,
+  applicationLabel, cleanAnswers, dayLabel, eventText, githubLabel, hoursLabel, needsSpentHours, parseHours, serverErrors,
   statusLabel, ticketRef, validateTicket, visibleTickets,
 } from './ticketsModel.js';
 
-const APPS = [{ key: 'saas_owner', label: 'SaaS Owner' }, { key: 'autre', label: 'Autre' }];
+const APPS = [{ key: 'saas_owner', label: 'SaaS Owner' }, { key: 'autre', label: 'Autre' }];   // clés d'exemple : la liste vient du serveur
 const META = {
   statuses: [{ key: 'nouveau', label: 'Nouveau' }, { key: 'en_cours', label: 'En cours' }, { key: 'livre', label: 'Livré' }],
   applications: APPS,
@@ -82,10 +82,10 @@ test('deadline, hours and delivery rule', () => {
   assert.ok(!needsSpentHours({ spent_hours: null }, 'en_test'));
 });
 
-test('only GitHub addresses are accepted as links, shown short', () => {
-  assert.ok(isGithubUrl('https://github.com/Owner-Technology/owner-technology-interne-backend/pull/491'));
-  assert.ok(!isGithubUrl('http://github.com/a/b/pull/1'));
-  assert.ok(!isGithubUrl('https://evil.example/github.com/a/b/pull/1'));
+test('GitHub links and pull requests are shown short', () => {
+  const pr = { repo: 'Owner-Technology/owner-technology-interne-frontend', number: 440 };
+  assert.equal(eventText(META, { kind: 'github', data: { ...pr, action: 'linked' } }), 'a ouvert la PR frontend #440');
+  assert.equal(eventText(META, { kind: 'github', data: { ...pr, action: 'merged' } }), 'a fusionné la PR frontend #440');
   assert.equal(githubLabel('https://github.com/Owner-Technology/owner-technology-interne-backend/pull/491'), 'backend #491');
   assert.equal(githubLabel('https://github.com/Owner-Technology/owner-technology-interne-frontend/commit/5e2dab0abcdef'), 'frontend · 5e2dab0');
 });
