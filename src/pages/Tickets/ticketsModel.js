@@ -180,8 +180,6 @@ export const durationLabel = (hours) => (Number(hours) < 1 ? `${Math.round(Numbe
 // Passer en « Livré » demande le temps passé quand il n'est pas encore posé.
 export const needsSpentHours = (ticket, nextStatus) => nextStatus === 'livre' && (ticket?.spent_hours == null || ticket.spent_hours === '');
 
-// Lien GitHub accepté : une adresse https de github.com (PR, commit, issue).
-export const isGithubUrl = (value) => /^https:\/\/github\.com\/[^\s/]+\/[^\s/]+\/(pull|commit|issues|compare|tree)\/\S+$/i.test(String(value || '').trim());
 export const githubLabel = (url) => {
   const m = String(url || '').match(/github\.com\/[^/]+\/([^/]+)\/(pull|commit|issues)\/([^/?#]+)/i);
   if (!m) return url;
@@ -219,6 +217,9 @@ export function eventText(meta, event, people = []) {
     case 'due': return `a prévu la livraison le ${dayLabel(data.to)}`;
     case 'push': return `a poussé ${shortRepo(data.repo)}${data.sha ? ` · ${String(data.sha).slice(0, 7)}` : ''}`;
     case 'github': {
+      // PR attachée seule par le serveur (elle cite « T-12 ») ou fusionnée.
+      if (data.action === 'linked') return `a ouvert la PR ${shortRepo(data.repo)} #${data.number}`;
+      if (data.action === 'merged') return `a fusionné la PR ${shortRepo(data.repo)} #${data.number}`;
       const added = (data.added || []).length;
       const removed = (data.removed || []).length;
       if (added && !removed) return added > 1 ? `a lié ${added} liens GitHub` : 'a lié un lien GitHub';

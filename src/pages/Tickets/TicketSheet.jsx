@@ -1,17 +1,18 @@
 // Fiche d'un ticket, à droite de la liste (dev 08/12/2026), sur le modèle de la fiche des missions (`ab-sheet`) :
 // en tête la référence, le titre et les étiquettes ; pour les devs, la prise en charge (« Prendre » avec le délai prévu),
-// le statut (Livré demande le temps passé), l'application et les liens GitHub ; puis les réponses du formulaire et la
-// frise (messages, changements, push GitHub), du plus ancien au plus récent. Les droits viennent du serveur (meta.is_dev) ;
+// le statut (Livré demande le temps passé), l'application et les PR GitHub (attachées seules par le serveur quand elles
+// citent « T-12 ») ; puis les réponses du formulaire et la frise (messages, changements, push et PR GitHub), du plus ancien
+// au plus récent. Les droits viennent du serveur (meta.is_dev) ;
 // le serveur refuse de toute façon ce qui ne l'est pas. `TicketView` sert aussi la page publique de suivi d'un invité.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion as Motion } from 'framer-motion';
-import { ClipboardList, GitCommitHorizontal, GitPullRequest, Hand, Link2, MessageCircle, Paperclip, Plus, Timer, Trash2, UserRound, X } from 'lucide-react';
+import { ClipboardList, GitCommitHorizontal, GitMerge, GitPullRequest, Hand, Link2, MessageCircle, Paperclip, Plus, Timer, UserRound, X } from 'lucide-react';
 import apiClient from '../../services/apiClient';
 import { Empty, Tag, Who } from '../TrackingSheetFinance/components/PageKit.jsx';
 import { Composer } from '../../components/automationBoard/Followup.jsx';
 import { fullDate, timeAgo } from '../../utils/timeAgo.js';
 import {
-  KIND_LABEL, applicationLabel, eventText, githubLabel, hoursLabel, isGithubUrl, needsSpentHours, parseHours, serverErrors,
+  KIND_LABEL, applicationLabel, eventText, githubLabel, hoursLabel, needsSpentHours, parseHours, serverErrors,
   addHours, parseDuration, priorityColor, priorityLabel, statusLabel, statusTone, ticketDates, ticketRef, todayParis,
 } from './ticketsModel.js';
 import { TICKET_FILE_ACCEPT, TICKET_FILE_HINT, pickTicketFiles, ticketFiles } from './ticketFiles.js';
@@ -194,15 +195,17 @@ function Timeline({ events, meta, people }) {
             </li>
           );
         }
-        if (e.kind === 'push') {
+        if (e.kind === 'push' || (e.kind === 'github' && e.data?.action)) {
           const d = e.data || {};
+          const Icon = e.kind === 'push' ? GitCommitHorizontal : d.action === 'merged' ? GitMerge : GitPullRequest;
+          const line = String(d.message || d.title || '').split('\n')[0];
           return (
             <li key={e.id} className="tk-event is-push">
-              <GitCommitHorizontal size={15} className="tk-push-icon" aria-hidden="true" />
+              <Icon size={15} className="tk-push-icon" aria-hidden="true" />
               <span className="tk-push">
                 <span><b>{d.author || e.author?.name || 'GitHub'}</b> {eventText(meta, e, people)}</span>
-                {d.message && (d.url ? <a className="tk-push-msg" href={d.url} target="_blank" rel="noopener noreferrer">{String(d.message).split('\n')[0]}</a>
-                  : <span className="tk-push-msg">{String(d.message).split('\n')[0]}</span>)}
+                {line && (d.url ? <a className="tk-push-msg" href={d.url} target="_blank" rel="noopener noreferrer">{line}</a>
+                  : <span className="tk-push-msg">{line}</span>)}
               </span>
               <time className="tk-when" dateTime={e.created_at} title={fullDate(e.created_at)}>{timeAgo(e.created_at)}</time>
             </li>
@@ -340,47 +343,28 @@ function DevPanel({ ticket: t, meta, startDelivering, onChanged }) {
       )}
       {errors.spent_hours && <p className="tk-field-error" role="alert">{errors.spent_hours}</p>}
 
-      <GithubLinks links={t.github_links || []} busy={busy === 'github'} onSave={(links) => patch('github', { github_links: links })} />
-      {(errors._ || errors.status || errors.priority || errors.application || errors.assignee_id || errors.github_links) && (
-        <p className="tk-error" role="alert">{errors._ || errors.status || errors.priority || errors.application || errors.assignee_id || errors.github_links}</p>
+      {(t.github_links || []).length > 0 && (
+        <div className="tk-github">
+          <span className="tk-mini-label"><Link2 size={14} />GitHub</span>
+          <LinkList links={t.github_links} />
+        </div>
+      )}
+      {(errors._ || errors.status || errors.priority || errors.application || errors.assignee_id) && (
+        <p className="tk-error" role="alert">{errors._ || errors.status || errors.priority || errors.application || errors.assignee_id}</p>
       )}
     </Sec>
   );
 }
 
-function LinkList({ links, onRemove, busy }) {
+function LinkList({ links }) {
   return (
     <ul className="tk-links">
       {links.map((url) => (
         <li key={url}>
           <a href={url} target="_blank" rel="noopener noreferrer" className="tk-link"><GitPullRequest size={14} />{githubLabel(url)}</a>
-          {onRemove && <button type="button" className="tk-icon-btn" onClick={() => onRemove(url)} disabled={busy} aria-label="Retirer le lien"><Trash2 size={14} /></button>}
         </li>
       ))}
     </ul>
   );
 }
 
-function GithubLinks({ links, busy, onSave }) {
-  const [draft, setDraft] = useState('');
-  const [bad, setBad] = useState('');
-  const add = (e) => {
-    e.preventDefault();
-    const url = draft.trim();
-    if (!isGithubUrl(url)) { setBad('Collez l’adresse d’une PR ou d’un commit GitHub.'); return; }
-    setBad('');
-    if (!links.includes(url)) onSave([...links, url]);
-    setDraft('');
-  };
-  return (
-    <div className="tk-github">
-      <span className="tk-mini-label"><Link2 size={14} />GitHub</span>
-      {links.length > 0 && <LinkList links={links} busy={busy} onRemove={(url) => onSave(links.filter((l) => l !== url))} />}
-      <form className="tk-link-add" onSubmit={add}>
-        <input className="tk-input" value={draft} onChange={(e) => { setDraft(e.target.value); setBad(''); }} placeholder="https://github.com/…/pull/123" aria-label="Lien GitHub" disabled={busy} />
-        <button type="submit" className="fst-btn is-small" disabled={busy || !draft.trim()}><Plus size={14} />Lier</button>
-      </form>
-      {bad && <p className="tk-field-error" role="alert">{bad}</p>}
-    </div>
-  );
-}
