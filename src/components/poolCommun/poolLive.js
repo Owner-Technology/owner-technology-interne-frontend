@@ -52,6 +52,26 @@ export function mergeLive(data, live) {
   };
 }
 
+// Réponse de « J'ai appelé » appliquée à la ligne : compteurs du numéro et, au 9e appel, l'heure de fin du sursis
+// (08/12/2026 : le lead reste 15 min chez son dernier appelant, personne d'autre ne le voit plus).
+export function applyCall(data, id, r) {
+  if (!data || !r) return data;
+  const patch = (rows = []) => rows.map((l) => {
+    if (l.id !== id) return l;
+    const next = { ...l };
+    for (const f of LIVE_FIELDS) next[f] = r[f];
+    if (r.held) next.hold_until = r.hold_until;
+    return next;
+  });
+  return { ...data, traitement: patch(data.traitement), reactivite: patch(data.reactivite) };
+}
+
+// Secondes restantes avant la sortie définitive d'un lead en sursis (0 = sorti ou sans sursis).
+export function holdLeft(holdUntil, nowMs) {
+  if (!holdUntil) return 0;
+  return Math.max(0, Math.ceil((new Date(holdUntil).getTime() - nowMs) / 1000));
+}
+
 // Rafraîchissement de l'historique : les gestes nouveaux s'ajoutent en tête, les pages déjà chargées restent.
 export function mergeHistory(rows, fresh) {
   if (!rows) return fresh || [];

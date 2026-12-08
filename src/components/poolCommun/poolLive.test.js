@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { elapsedLabel, firstName, mergeLive, nextLabel, waitLabel } from "./poolLive.js";
+import { applyCall, elapsedLabel, firstName, holdLeft, mergeLive, nextLabel, waitLabel } from "./poolLive.js";
 
 const T = Date.parse("2026-12-02T10:00:00Z");
 
@@ -29,6 +29,24 @@ test("la lecture légère met à jour les compteurs et retire les leads sortis",
   assert.equal(out.traitement[0].pool_last_caller_name, "Ana B");
   assert.equal(out.totals.traitement, 39);
   assert.equal(mergeLive(data, { calls: [], exited: [] }), data);
+});
+
+test("le 9e appel garde la ligne chez son appelant avec l'heure de fin du sursis", () => {
+  const data = { traitement: [{ id: 1, pool_calls: 8 }, { id: 2, pool_calls: 1 }], reactivite: [], totals: { traitement: 2 } };
+  const held = { held: true, hold_until: "2026-12-02T10:15:00Z", pool_calls: 9, pool_last_caller_name: "Ana B",
+    pool_last_call_at: "2026-12-02T10:00:00Z", my_calls: 4, my_last_call_at: "2026-12-02T10:00:00Z" };
+  const out = applyCall(data, 1, held);
+  assert.deepEqual([out.traitement[0].pool_calls, out.traitement[0].my_calls, out.traitement[0].hold_until], [9, 4, "2026-12-02T10:15:00Z"]);
+  assert.equal(out.traitement[1], data.traitement[1]);
+  assert.equal(applyCall(data, 2, { pool_calls: 2 }).traitement[1].hold_until, undefined, "un appel ordinaire n'ouvre aucun sursis");
+  // La lecture légère ne touche pas au sursis.
+  assert.equal(mergeLive(out, { calls: [{ id: 1, pool_calls: 9 }], exited: [] }).traitement[0].hold_until, "2026-12-02T10:15:00Z");
+});
+
+test("le sursis se compte en secondes restantes, jamais sous zéro", () => {
+  assert.equal(holdLeft("2026-12-02T10:14:32Z", T), 872);
+  assert.equal(holdLeft("2026-12-02T09:59:00Z", T), 0);
+  assert.equal(holdLeft(null, T), 0);
 });
 
 test("la suite d'un geste se lit avec son délai", () => {

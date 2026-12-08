@@ -15,7 +15,7 @@ import { createPortal } from "react-dom";
 import apiClient from "../services/apiClient";
 import { leadAvatar } from "../utils/leadAvatar";
 import { poolBusinessDetails, sortByMyLastCall } from "../utils/commonPoolPresentation";
-import { elapsedLabel, firstName, mergeLive, waitLabel } from "./poolCommun/poolLive";
+import { applyCall, elapsedLabel, firstName, holdLeft, mergeLive, waitLabel } from "./poolCommun/poolLive";
 import PoolHistory from "./poolCommun/PoolHistory";
 import Pager from "./shared/Pager";
 
@@ -50,6 +50,25 @@ function CallStamp({ lead, C }) {
     </span>
   );
 }
+// Sursis du dernier appelant (08/12/2026) : à la place de « J'ai appelé », le temps qui reste avant que le lead quitte
+// le pool. Même boîte que le bouton, rien ne bouge ; à zéro, la ligne part.
+function HoldCountdown({ lead, onEnd }) {
+  const [now, setNow] = useState(Date.now());
+  const left = holdLeft(lead.hold_until, now);
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  useEffect(() => { if (left === 0) onEnd(lead.id); }, [left === 0]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <span title="Plus de 8 appels : vous seul voyez encore ce lead, jusqu'à la fin du compte à rebours"
+      style={{ padding: "5px 9px", borderRadius: 7, border: "1px solid #f5cdc8", background: "#fdeeec", color: "#b42318",
+        fontSize: 11, fontWeight: 500, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+      Sort dans {waitLabel(Date.parse(lead.hold_until), now)}
+    </span>
+  );
+}
+
 // Valeurs slugifiées selon le canal (« 3_-_5 », « entre_100_000_€… ») -> lisible.
 const clean = (v) => (v ? String(v).replace(/_/g, " ").replace(/\s+/g, " ").trim() : null);
 const fmtDate = (v) => { const m = String(v || "").match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : null; };
@@ -586,7 +605,8 @@ export default function CommonVoicemailPool({ leads = [], loading = false, claim
 
   const reaAll = data?.reactivite || [];
   const trtAll = useMemo(() => {
-    const rows = data?.traitement || [];
+    // Un sursis fini ne revient pas avec la relecture complète (horloge du poste en avance sur le serveur).
+    const rows = (data?.traitement || []).filter((lead) => !lead.hold_until || holdLeft(lead.hold_until, Date.now()) > 0);
     if (mine === "mine") return sortByMyLastCall(rows.filter((lead) => (lead.my_calls || 0) > 0), callOrder);
     if (mine === "not_mine") return rows.filter((lead) => (lead.my_calls || 0) === 0);
     return rows;
@@ -666,6 +686,13 @@ export default function CommonVoicemailPool({ leads = [], loading = false, claim
     setCallingIds((p) => ({ ...p, [id]: true }));
     try {
       const r = await apiClient.post(`/api/v1/tracking/pools/${id}/called`);
+      if (r.held) {
+        // Plus de 8 appels (08/12/2026) : le lead reste 15 min ici seulement, le temps de poser un RDV ou un rappel.
+        setData((d) => applyCall(d, id, r));
+        setClaimedMsg(`Plus de ${r.calls_max} appels : ce lead quitte le pool dans ${r.hold_minutes} min. D'ici là, vous seul le voyez.`);
+        setTimeout(() => setClaimedMsg(null), 7000);
+        return;
+      }
       if (r.exited) {
         // Plus de 8 appels (02/12/2026) : le lead quitte le pool, il reviendra en Seconde chance chez les setters.
         setData((d) => mergeLive(d, { calls: [], exited: [id] }));
@@ -676,11 +703,7 @@ export default function CommonVoicemailPool({ leads = [], loading = false, claim
       }
       setCalledFlash((p) => ({ ...p, [id]: true }));
       setTimeout(() => setCalledFlash((p) => ({ ...p, [id]: false })), 1800);
-      setData((d) => !d ? d : {
-        ...d,
-        traitement: d.traitement.map((l) => l.id === id ? { ...l, pool_calls: r.pool_calls, pool_last_call_at: r.pool_last_call_at, pool_last_caller_name: r.pool_last_caller_name, my_calls: r.my_calls, my_last_call_at: r.my_last_call_at } : l),
-        reactivite: d.reactivite.map((l) => l.id === id ? { ...l, pool_calls: r.pool_calls, pool_last_call_at: r.pool_last_call_at, pool_last_caller_name: r.pool_last_caller_name, my_calls: r.my_calls, my_last_call_at: r.my_last_call_at } : l),
-      });
+      setData((d) => applyCall(d, id, r));
     } catch (e) {
       if (e?.status === 404) {
         // Déjà sorti ou pris par un collègue : la ligne disparaît, rien à recliquer.
@@ -700,6 +723,9 @@ export default function CommonVoicemailPool({ leads = [], loading = false, claim
       setCallingIds((p) => ({ ...p, [id]: false }));
     }
   };
+
+  // Fin du sursis sans geste : la ligne part, comme pour les autres depuis le 9e appel.
+  const endHold = (id) => setData((d) => mergeLive(d, { calls: [], exited: [id] }));
 
   // Un message vient d'être publié : le badge de l'enveloppe suit sans refetch.
   const onCommentPosted = (leadId, newCount) => {
@@ -921,10 +947,14 @@ export default function CommonVoicemailPool({ leads = [], loading = false, claim
                         {canClaim && (
                           <td style={tdActions}>
                             <div style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
-                              <button onClick={() => markCalled(lead.id)} disabled={!!callingIds[lead.id]}
-                                style={{ padding: "5px 9px", borderRadius: 7, border: `1px solid ${C.border}`, background: calledFlash[lead.id] ? "#3e7d5a" : "transparent", color: calledFlash[lead.id] ? "#fff" : C.text, fontSize: 11, fontWeight: 500, cursor: callingIds[lead.id] ? "wait" : "pointer", fontFamily: "inherit", transition: "background 0.2s, color 0.2s", whiteSpace: "nowrap" }}>
-                                {calledFlash[lead.id] ? "Noté ✓" : "J'ai appelé"}
-                              </button>
+                              {holdLeft(lead.hold_until, Date.now()) > 0 ? (
+                                <HoldCountdown lead={lead} onEnd={endHold} />
+                              ) : (
+                                <button onClick={() => markCalled(lead.id)} disabled={!!callingIds[lead.id]}
+                                  style={{ padding: "5px 9px", borderRadius: 7, border: `1px solid ${C.border}`, background: calledFlash[lead.id] ? "#3e7d5a" : "transparent", color: calledFlash[lead.id] ? "#fff" : C.text, fontSize: 11, fontWeight: 500, cursor: callingIds[lead.id] ? "wait" : "pointer", fontFamily: "inherit", transition: "background 0.2s, color 0.2s", whiteSpace: "nowrap" }}>
+                                  {calledFlash[lead.id] ? "Noté ✓" : "J'ai appelé"}
+                                </button>
+                              )}
                               <button onClick={() => claimCallback(lead.id)} disabled={busyId === lead.id || callbackLocked}
                                 title={callbackLocked ? "Une « Demande à être rappelé » toutes les 5 minutes" : "Le prospect a demandé à être rappelé : récupérer ce lead dans votre onglet « À rappeler » pour 3 jours, sans poser de RDV"}
                                 style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "5px 10px", borderRadius: 7, border: "1px solid #fcd9a8", background: busyId === lead.id || callbackLocked ? "#f3e8d8" : "#fdf4e7", color: "#b45309", opacity: callbackLocked ? 0.6 : 1, fontSize: 11, fontWeight: 500, cursor: busyId === lead.id ? "wait" : callbackLocked ? "not-allowed" : "pointer", fontFamily: "inherit", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
