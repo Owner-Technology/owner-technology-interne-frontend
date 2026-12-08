@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  applicationLabel, cleanAnswers, dayLabel, eventText, githubLabel, hoursLabel, needsSpentHours, parseHours, serverErrors,
-  statusLabel, ticketRef, validateTicket, visibleTickets,
+  applicationLabel, cleanAnswers, dayLabel, durationText, eventText, githubLabel, hoursLabel, serverErrors,
+  statusLabel, ticketHours, ticketRef, timeText, validateGuest, validateTicket, visibleTickets,
 } from './ticketsModel.js';
 
 const APPS = [{ key: 'saas_owner', label: 'SaaS Owner' }, { key: 'autre', label: 'Autre' }];   // clés d'exemple : la liste vient du serveur
@@ -27,12 +27,10 @@ test('a ticket needs its application, a title, its required answers and a known 
   assert.deepEqual(validateTicket(form, { title: 'Export vide', application: 'saas_owner', answers: { pole: 'finance', objectif: 'x' } }, APPS), {});
 });
 
-test('a guest also gives first name, last name and a valid e-mail', () => {
-  const form = { questions: [] };
-  const base = { title: 't', application: 'autre' };
-  assert.deepEqual(validateTicket(form, { ...base, guest: { first_name: '', last_name: ' ', email: 'pas-un-mail' } }, APPS),
-    { first_name: 'Le prénom est obligatoire.', last_name: 'Le nom est obligatoire.', email: 'Adresse e-mail invalide.' });
-  assert.deepEqual(validateTicket(form, { ...base, guest: { first_name: 'A', last_name: 'B', email: 'a@b.fr' } }, APPS), {});
+test('a guest is invited with first name, last name, a valid e-mail, a company and 30, 90 or 180 days', () => {
+  assert.deepEqual(validateGuest({ first_name: '', last_name: ' ', email: 'pas-un-mail', company: '', days: 60 }),
+    { first_name: 'Le prénom est obligatoire.', last_name: 'Le nom est obligatoire.', email: 'Adresse e-mail invalide.', company: 'La société est obligatoire.', days: 'Choisissez la durée.' });
+  assert.deepEqual(validateGuest({ first_name: 'A', last_name: 'B', email: 'a@b.fr', company: 'C', days: 90 }), {});
 });
 
 test('answers are trimmed and empty ones are not sent', () => {
@@ -40,7 +38,7 @@ test('answers are trimmed and empty ones are not sent', () => {
 });
 
 test('server errors land under their field, or as a general message', () => {
-  assert.deepEqual(serverErrors({ data: { detail: { message: 'Indiquez le temps passé', field: 'spent_hours' } } }), { spent_hours: 'Indiquez le temps passé' });
+  assert.deepEqual(serverErrors({ data: { detail: { message: 'Un invité actif a déjà cette adresse.', field: 'email' } } }), { email: 'Un invité actif a déjà cette adresse.' });
   assert.deepEqual(serverErrors({ data: { detail: { message: 'Formulaire incomplet', fields: { objectif: 'Réponse obligatoire.' } } } }),
     { objectif: 'Réponse obligatoire.', _: 'Formulaire incomplet' });
   assert.deepEqual(serverErrors({ data: { detail: [{ loc: ['body', 'title'], msg: 'Field required' }] } }), { title: 'Field required' });
@@ -70,16 +68,28 @@ test('the list filters by status, open or late tickets, type, application and se
   assert.deepEqual(visibleTickets(list, { query: 't-3' }).map((t) => t.number), [3]);
 });
 
-test('deadline, hours and delivery rule', () => {
+test('deadline and hours', () => {
   assert.equal(dayLabel('2026-12-10'), '10/12/2026');
   assert.equal(hoursLabel(1.5), '1,5 h');
   assert.equal(hoursLabel(null), '');
-  assert.equal(parseHours('1,5'), 1.5);
-  assert.equal(parseHours('0'), null);
-  assert.equal(parseHours('abc'), null);
-  assert.ok(needsSpentHours({ spent_hours: null }, 'livre'));
-  assert.ok(!needsSpentHours({ spent_hours: 2 }, 'livre'));
-  assert.ok(!needsSpentHours({ spent_hours: null }, 'en_test'));
+});
+
+test('time spent is computed: running since the start, treated in once closed, nothing before the start', () => {
+  assert.equal(durationText(0.2), '12 min');
+  assert.equal(durationText(0), '1 min');
+  assert.equal(durationText(3.9), '3 h');
+  assert.equal(durationText(52), '2 j 4 h');
+  assert.equal(durationText(48), '2 j');
+  assert.equal(durationText(null), '');
+  const now = Date.parse('2026-12-08T12:00:00Z');
+  const running = { status: 'en_cours', running: true, started_at: '2026-12-08T09:00:00Z', spent_hours: 2.5 };
+  assert.equal(ticketHours(running, now), 3);
+  assert.equal(timeText(running, now), 'En cours depuis 3 h');
+  assert.equal(timeText({ ...running, status: 'en_test' }, now + 30 * 60000), 'En cours depuis 3 h');
+  assert.equal(timeText({ status: 'livre', running: false, started_at: '2026-12-01T08:00:00Z', spent_hours: 52.4 }, now), 'Traité en 2 j 4 h');
+  assert.equal(timeText({ status: 'refuse', running: false, spent_hours: 0.5 }, now), 'Traité en 30 min');
+  assert.equal(timeText({ status: 'nouveau', running: false, spent_hours: null }, now), '');
+  assert.equal(timeText({ status: 'cadrage', running: false, started_at: null, spent_hours: null }, now), '');
 });
 
 test('GitHub links and pull requests are shown short', () => {
@@ -93,11 +103,16 @@ test('GitHub links and pull requests are shown short', () => {
 test('timeline lines say what changed', () => {
   assert.equal(eventText(META, { kind: 'created' }), 'a ouvert le ticket');
   assert.equal(eventText(META, { kind: 'status', data: { to: 'livre' } }), 'a passé le ticket en « Livré »');
-  assert.equal(eventText(META, { kind: 'assign', author: { id: 'u1' }, data: { to: 'u1', to_name: 'Abdel', due_on: '2026-12-10' } }), 'a pris le ticket pour le 10/12/2026');
-  assert.equal(eventText(META, { kind: 'assign', author: { id: 'u2' }, data: { to: 'u1', to_name: 'Abdel' } }), 'a confié le ticket à Abdel');
-  assert.equal(eventText(META, { kind: 'assign', data: { to: null } }), 'a retiré la prise en charge');
+  // Forme envoyée par le serveur : assignee_id, assignee { name }, due_on.
+  const dev = { id: 'u1', name: 'Dev Un' };
+  assert.equal(eventText(META, { kind: 'assign', author: { id: 'u1' }, data: { assignee_id: 'u1', assignee: dev, due_on: '2026-12-10' } }), 'a pris le ticket pour le 10/12/2026');
+  assert.equal(eventText(META, { kind: 'assign', author: { id: 'u2' }, data: { assignee_id: 'u1', assignee: dev } }), 'a confié le ticket à Dev Un');
+  assert.equal(eventText(META, { kind: 'assign', author: { id: 'u2' }, data: { assignee_id: 'u1' } }, [dev]), 'a confié le ticket à Dev Un');
+  assert.equal(eventText(META, { kind: 'assign', data: { assignee_id: null, assignee: null } }), 'a retiré la prise en charge');
   assert.equal(eventText(META, { kind: 'application', data: { to: 'autre' } }), 'a rangé le ticket dans « Autre »');
-  assert.equal(eventText(META, { kind: 'spent', data: { to: 2.5 } }), 'a noté 2,5 h passées');
+  // Version invité : { taken, due_on }, sans nom.
+  assert.equal(eventText(META, { kind: 'assign', data: { taken: true, due_on: '2026-12-10' } }, [], { guest: true }), 'a pris le ticket en charge pour le 10/12/2026');
+  assert.equal(eventText(META, { kind: 'assign', data: { taken: false, due_on: null } }, [], { guest: true }), 'a remis le ticket en attente');
   assert.equal(eventText(META, { kind: 'push', data: { repo: 'Owner-Technology/owner-technology-interne-backend', sha: 'abcdef123456' } }), 'a poussé backend · abcdef1');
 });
 
@@ -127,29 +142,10 @@ test('priority, tiles, waiting, assignee and creation date filters', async () =>
   assert.equal(m.eventText(meta, { kind: 'priority', data: { to: 'haute' } }), 'a mis la priorité « Haute »');
 });
 
-test('time added from the sheet and the dates line', async () => {
+test('the dates line', async () => {
   const m = await import('./ticketsModel.js');
-  assert.equal(m.parseDuration('1,5'), 1.5);
-  assert.equal(m.parseDuration('2'), 2);
-  assert.equal(m.parseDuration('45 min'), 0.75);
-  assert.equal(m.parseDuration('1h30'), 1.5);
-  assert.equal(m.parseDuration('2h'), 2);
-  assert.equal(m.parseDuration('-15 min'), -0.25);
-  assert.equal(m.parseDuration('abc'), null);
-  assert.equal(m.parseDuration('0'), null);
-  assert.equal(m.addHours(2.5, 0.25), 2.75);
-  assert.equal(m.addHours(null, 1), 1);
-  assert.equal(m.addHours(0.25, -1), 0);
-  assert.equal(m.addHours(0.1, 0.2), 0.3);
   assert.equal(m.ticketDates({ taken_at: '2026-12-07T09:00:00Z', due_on: '2026-12-09', status: 'livre', closed_at: '2026-12-08T23:30:00Z' }),
     'Pris le 07/12 · prévu le 09/12 · livré le 09/12');
   assert.equal(m.ticketDates({ due_on: '2026-12-09', status: 'en_cours' }), 'Prévu le 09/12');
   assert.equal(m.ticketDates({ status: 'nouveau' }), '');
-});
-
-test('each time entry says what it added and the new total', async () => {
-  const m = await import('./ticketsModel.js');
-  assert.equal(m.eventText(null, { kind: 'spent', data: { from: 2, to: 2.75 } }), 'a ajouté 45 min (2,75 h au total)');
-  assert.equal(m.eventText(null, { kind: 'spent', data: { from: 1, to: 2.5 } }), 'a ajouté 1,5 h (2,5 h au total)');
-  assert.equal(m.eventText(null, { kind: 'spent', data: { from: null, to: 3 } }), 'a noté 3 h passées');
 });

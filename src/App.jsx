@@ -50,8 +50,7 @@ const CeoLeadsWebinarView = lazy(() => import("./pages/CeoLeadsWebinarView.jsx")
 const CeoAdsManagementView = lazy(() => import("./pages/CeoAdsManagementView.jsx"));
 const SettingsView = lazy(() => import("./pages/SettingsView.jsx"));
 const Tickets = lazy(() => import("./pages/Tickets/index.jsx"));
-const TicketInvitePage = lazy(() => import("./pages/Tickets/PublicTicketPages.jsx").then((m) => ({ default: m.TicketInvitePage })));
-const TicketFollowPage = lazy(() => import("./pages/Tickets/PublicTicketPages.jsx").then((m) => ({ default: m.TicketFollowPage })));
+const TicketGuestSpace = lazy(() => import("./pages/Tickets/PublicTicketPages.jsx").then((m) => ({ default: m.TicketGuestSpace })));
 const ClaudeConsentView = lazy(() => import("./pages/ClaudeConsentView.jsx"));
 const AcquisitionDirectorDashboard = lazy(() => import("./pages/AcquisitionDirectorDashboard.jsx"));
 const Marketing = lazy(() => import("./pages/Marketing/index.jsx"));
@@ -113,9 +112,8 @@ function App() {
         {/* Lien dedie (jeton dans l'URL) : reservation d'un onboarding chez Vincent */}
         <Route path="/rdv-onboarding" element={<BookingOnboarding />} />
         <Route path="/reset-password" element={<ResetPassword />} />
-        {/* Tickets des invités (08/12/2026) : sans connexion ni menu ; le serveur refuse un lien révoqué ou inconnu. */}
-        <Route path="/tickets/invite/:code" element={<TicketInvitePage />} />
-        <Route path="/tickets/suivi/:token" element={<TicketFollowPage />} />
+        {/* Espace invité des tickets (V6, 08/12/2026) : sans connexion ni menu ; le serveur refuse un jeton inconnu, expiré ou coupé. */}
+        <Route path="/tickets/invite/:token" element={<TicketGuestSpace />} />
         <Route path="/admin/leads" element={<AdminLeads />} />
         <Route path="/leads-management" element={<LeadsManagement />} />
         <Route path="/tracking-sheet" element={<TrackingSheet />} />

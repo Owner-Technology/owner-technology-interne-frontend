@@ -1,16 +1,15 @@
-// Appels des pages publiques des tickets (invitation, suivi d'un invité) : sans connexion, donc sans apiClient (qui
-// renverrait vers la page de connexion sur un 401). Même adresse d'API que le reste du CRM.
+// Appels de l'espace invité des tickets (V6, 08/12/2026) : sans connexion, donc sans apiClient (qui renverrait vers la page
+// de connexion sur un 401). Le jeton de l'invité est dans l'adresse ; aucun en-tête Referer n'est envoyé.
 import apiClient from '../../services/apiClient';
 
-async function call(path, { method = 'GET', body } = {}) {
-  const res = await fetch(`${apiClient.baseUrl}/api/v1/tickets/public${path}`, {
-    method,
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-  });
+const enc = (value) => encodeURIComponent(String(value ?? ''));
+const base = (token) => `${apiClient.baseUrl}/api/v1/tickets/public/space/${enc(token)}`;
+
+async function read(res, fallback) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const err = new Error(typeof data?.detail === 'string' ? data.detail : data?.detail?.message || 'Erreur');
+    const detail = data?.detail;
+    const err = new Error(typeof detail === 'string' ? detail : detail?.message || fallback);
     err.status = res.status;
     err.data = data;
     throw err;
@@ -18,26 +17,30 @@ async function call(path, { method = 'GET', body } = {}) {
   return data;
 }
 
-const code = (value) => encodeURIComponent(String(value || ''));
-export const publicTickets = {
-  invite: (invite) => call(`/invite/${code(invite)}`),
-  submit: (invite, payload) => call(`/invite/${code(invite)}`, { method: 'POST', body: payload }),
-  follow: (token) => call(`/follow/${code(token)}`),
-  reply: (token, body) => call(`/follow/${code(token)}/messages`, { method: 'POST', body: { body } }),
-  async upload(token, file) {
+async function call(token, path = '', { method = 'GET', body } = {}) {
+  const res = await fetch(`${base(token)}${path}`, {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+    referrerPolicy: 'no-referrer',
+    cache: 'no-store',
+  });
+  return read(res, 'Erreur');
+}
+
+export const guestSpace = {
+  load: (token) => call(token),
+  create: (token, payload) => call(token, '/tickets', { method: 'POST', body: payload }),
+  ticket: (token, n) => call(token, `/tickets/${enc(n)}`),
+  reply: (token, n, body) => call(token, `/tickets/${enc(n)}/messages`, { method: 'POST', body: { body } }),
+  async upload(token, n, file) {
     const form = new FormData();
     form.append('file', file);
-    const res = await fetch(`${apiClient.baseUrl}/api/v1/tickets/public/follow/${code(token)}/files`, { method: 'POST', body: form });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      const err = new Error(typeof data?.detail === 'string' ? data.detail : data?.detail?.message || 'Envoi du fichier impossible.');
-      err.status = res.status;
-      throw err;
-    }
-    return data;
+    const res = await fetch(`${base(token)}/tickets/${enc(n)}/files`, { method: 'POST', body: form, referrerPolicy: 'no-referrer' });
+    return read(res, 'Envoi du fichier impossible.');
   },
-  async blob(token, id) {
-    const res = await fetch(`${apiClient.baseUrl}/api/v1/tickets/public/follow/${code(token)}/files/${encodeURIComponent(String(id))}`);
+  async blob(token, n, id) {
+    const res = await fetch(`${base(token)}/tickets/${enc(n)}/files/${enc(id)}`, { referrerPolicy: 'no-referrer', cache: 'no-store' });
     if (!res.ok) throw new Error('Fichier indisponible.');
     return res.blob();
   },

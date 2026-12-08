@@ -1,20 +1,24 @@
 // Fiche d'un ticket, à droite de la liste (dev 08/12/2026), sur le modèle de la fiche des missions (`ab-sheet`) :
-// en tête la référence, le titre et les étiquettes ; pour les devs, la prise en charge (« Prendre » avec le délai prévu),
-// le statut (Livré demande le temps passé), l'application et les PR GitHub (attachées seules par le serveur quand elles
-// citent « T-12 ») ; puis les réponses du formulaire et la frise (messages, changements, push et PR GitHub), du plus ancien
-// au plus récent. Les droits viennent du serveur (meta.is_dev) ;
-// le serveur refuse de toute façon ce qui ne l'est pas. `TicketView` sert aussi la page publique de suivi d'un invité.
+// en tête la référence, le titre, les étiquettes et le temps passé, calculé par le serveur (« En cours depuis 3 h », qui
+// avance seul, puis « Traité en 2 j 4 h ») ; pour les devs, la prise en charge (« Prendre » avec le délai prévu), le statut,
+// l'application et les PR GitHub (attachées seules par le serveur quand elles citent « T-12 ») ; puis les réponses du
+// formulaire et la frise (messages, changements, push et PR GitHub), du plus ancien au plus récent. Les droits viennent du
+// serveur (meta.is_dev) ; le serveur refuse de toute façon ce qui ne l'est pas. `TicketView` sert aussi l'espace invité.
+// Mouvement (dev 08/12/2026 : « améliorer le motion design ») : la fiche glisse depuis la droite et repart du même côté ;
+// passer d'un ticket à l'autre fond le contenu (montée de 6 px) sans refermer la fiche ; un squelette à la forme de la
+// fiche tient la place pendant le chargement. Mouvement réduit : fondus seuls.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, MotionConfig, motion as Motion } from 'framer-motion';
-import { ClipboardList, GitCommitHorizontal, GitMerge, GitPullRequest, Hand, Link2, MessageCircle, Paperclip, Plus, Timer, UserRound, X } from 'lucide-react';
+import { AnimatePresence, MotionConfig, motion as Motion, useReducedMotion } from 'framer-motion';
+import { ClipboardList, GitCommitHorizontal, GitMerge, GitPullRequest, Hand, Link2, MessageCircle, Paperclip, Timer, UserRound, X } from 'lucide-react';
 import apiClient from '../../services/apiClient';
 import { Empty, Tag, Who } from '../TrackingSheetFinance/components/PageKit.jsx';
 import { Composer } from '../../components/automationBoard/Followup.jsx';
 import { fullDate, timeAgo } from '../../utils/timeAgo.js';
 import {
-  KIND_LABEL, applicationLabel, eventText, githubLabel, hoursLabel, needsSpentHours, parseHours, serverErrors,
-  addHours, parseDuration, priorityColor, priorityLabel, statusLabel, statusTone, ticketDates, ticketRef, todayParis,
+  KIND_LABEL, applicationLabel, eventText, githubLabel, serverErrors,
+  priorityColor, priorityLabel, statusLabel, statusTone, ticketDates, ticketRef, timeText, todayParis,
 } from './ticketsModel.js';
+import { AWAY, EASE, useNow } from './ticketMotion.js';
 import { TICKET_FILE_ACCEPT, TICKET_FILE_HINT, pickTicketFiles, ticketFiles } from './ticketFiles.js';
 import { FileGallery } from './TicketFiles.jsx';
 import { MicButton } from './Dictation.jsx';
@@ -23,8 +27,8 @@ import '../TrackingSheetFinance/components/DetailLayout.css';
 
 const API = '/api/v1/tickets';
 
-// `deliver` : la liste a demandé « Livré » sans temps passé ; la fiche s'ouvre sur la saisie des heures.
-export default function TicketSheet({ number, meta, deliver = false, onClose, onChanged }) {
+export default function TicketSheet({ number, meta, onClose, onChanged }) {
+  const reduce = useReducedMotion();
   return (
     <MotionConfig reducedMotion="user">
       <AnimatePresence>
@@ -37,11 +41,16 @@ export default function TicketSheet({ number, meta, deliver = false, onClose, on
         )}
         {number != null && (
           <Motion.aside key="tk-sheet" className="ab-sheet tk-sheet" aria-label="Fiche du ticket"
-            initial={{ x: 36, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 56, opacity: 0, transition: { duration: 0.18, ease: [0.4, 0, 1, 1] } }}
-            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}>
+            initial={{ x: 36, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 56, opacity: 0, transition: { duration: 0.22, ease: AWAY } }}
+            transition={{ duration: 0.32, ease: EASE }}>
             <div className="fd-scroll ab-sheet-scroll">
               <div className="fd-wrap fst-root fst-embed">
-                <SheetBody key={`${number}-${deliver}`} number={number} meta={meta} deliver={deliver} onClose={onClose} onChanged={onChanged} />
+                <AnimatePresence mode="popLayout" initial={false}>
+                  <Motion.div key={number} initial={reduce ? { opacity: 0 } : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, transition: { duration: 0.12 } }} transition={{ duration: 0.24, ease: EASE }}>
+                    <SheetBody number={number} meta={meta} onClose={onClose} onChanged={onChanged} />
+                  </Motion.div>
+                </AnimatePresence>
               </div>
             </div>
           </Motion.aside>
@@ -63,7 +72,19 @@ export function Sec({ title, Icon, children }) {
   );
 }
 
-function SheetBody({ number, meta, deliver, onClose, onChanged }) {
+// Squelette à la forme de la fiche : référence, titre, étiquettes, puis deux rubriques.
+export const SheetSkeleton = () => (
+  <div className="tk-sheet-pad tk-sheet-skel" aria-busy="true" aria-label="Chargement du ticket">
+    <span className="tk-skel is-line" style={{ width: '38%' }} />
+    <span className="tk-skel is-title" style={{ width: '82%' }} />
+    <span className="tk-skel-row"><span className="tk-skel is-tag" /><span className="tk-skel is-tag" /><span className="tk-skel is-tag" /></span>
+    <span className="tk-skel is-line" style={{ width: '56%' }} />
+    <span className="tk-skel is-block" />
+    <span className="tk-skel is-block is-tall" />
+  </div>
+);
+
+function SheetBody({ number, meta, onClose, onChanged }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const seq = useRef(0);
@@ -103,11 +124,11 @@ function SheetBody({ number, meta, deliver, onClose, onChanged }) {
   const getBlob = useCallback((id) => ticketFiles.blob(number, id), [number]);
 
   if (error) return <div className="tk-sheet-pad"><Empty boxed>{error}</Empty></div>;
-  if (!data) return <div className="tk-sheet-pad"><div className="tk-skel" /><div className="tk-skel is-short" /></div>;
+  if (!data) return <SheetSkeleton />;
 
   return (
     <TicketView ticket={data.ticket || {}} form={data.form} timeline={data.timeline} files={data.files} getBlob={getBlob} meta={meta} onSend={send}
-      panel={meta?.is_dev ? <DevPanel ticket={data.ticket || {}} meta={meta} startDelivering={deliver} onChanged={changed} /> : null} />
+      panel={meta?.is_dev ? <DevPanel ticket={data.ticket || {}} meta={meta} onChanged={changed} /> : null} />
   );
 }
 
@@ -117,6 +138,9 @@ export function TicketView({ ticket: t, form, timeline, files, getBlob, meta, on
   const answers = t.answers || {};
   const asked = questions.filter((q) => answers[q.id] != null && String(answers[q.id]).trim() !== '');
   const people = meta?.devs || [];
+  const now = useNow();
+  const time = timeText(t, now);
+  const dates = ticketDates(t);
   return (
     <div className="tk-sheet-pad">
       <header className="ab-sheet-head">
@@ -129,23 +153,23 @@ export function TicketView({ ticket: t, form, timeline, files, getBlob, meta, on
           {t.late && <Tag tone="red">En retard</Tag>}
           {t.author?.guest && !guestView && <Tag tone="peach">Invité</Tag>}
         </div>
-        {(ticketDates(t) || Number(t.spent_hours) > 0) && (
+        {(time || dates) && (
           <p className="tk-dates">
-            {ticketDates(t)}
-            {Number(t.spent_hours) > 0 && <><span className="tk-dates-sep">{ticketDates(t) ? ' · ' : ''}</span><b>{hoursLabel(t.spent_hours)}</b> passées</>}
+            {time && <span className={`tk-time${t.running ? ' is-running' : ''}`}><Timer size={14} aria-hidden="true" />{time}</span>}
+            {dates && <span className="tk-dates-text">{dates}</span>}
           </p>
         )}
       </header>
 
-      {panel || (
+      {panel || (!guestView && (
         <Sec title="Suivi" Icon={UserRound}>
           <div className="tk-facts">
-            {!guestView && <><span>Priorité</span><span className="tk-fact tk-prio"><PrioritySquare value={t.priority} />{priorityLabel(meta, t.priority)}</span></>}
-            <span>Pris par</span>{guestView ? <span className="tk-fact">{t.assignee ? 'Pôle tech' : '–'}</span> : <Who name={t.assignee?.name} />}
-            {!guestView && (t.github_links || []).length > 0 && <><span>GitHub</span><LinkList links={t.github_links} /></>}
+            <span>Priorité</span><span className="tk-fact tk-prio"><PrioritySquare value={t.priority} />{priorityLabel(meta, t.priority)}</span>
+            <span>Pris par</span><Who name={t.assignee?.name} />
+            {(t.github_links || []).length > 0 && <><span>GitHub</span><LinkList links={t.github_links} /></>}
           </div>
         </Sec>
-      )}
+      ))}
 
       <Sec title={t.kind === 'projet' ? 'Cadrage' : 'Signalement'} Icon={ClipboardList}>
         {asked.length ? (
@@ -167,7 +191,7 @@ export function TicketView({ ticket: t, form, timeline, files, getBlob, meta, on
       )}
 
       <Sec title="Échanges" Icon={MessageCircle}>
-        <Timeline events={timeline || []} meta={meta} people={people} />
+        <Timeline events={timeline || []} meta={meta} people={people} guest={guestView} />
         {onSend && (
           <div className="ab-root tk-composer">
             <Composer placeholder="Écrire un message…" label="Message" sendLabel="Envoyer" onSend={onSend} compact
@@ -180,7 +204,7 @@ export function TicketView({ ticket: t, form, timeline, files, getBlob, meta, on
   );
 }
 
-function Timeline({ events, meta, people }) {
+function Timeline({ events, meta, people, guest }) {
   const sorted = useMemo(() => [...events].sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || ''))), [events]);
   if (!sorted.length) return <Empty>Aucun échange.</Empty>;
   return (
@@ -214,7 +238,7 @@ function Timeline({ events, meta, people }) {
         return (
           <li key={e.id} className={`tk-event${e.kind === 'file' ? ' is-file' : ''}`}>
             {e.kind === 'file' ? <Paperclip size={14} className="tk-push-icon" aria-hidden="true" /> : <span className="tk-dot" aria-hidden="true" />}
-            <span><b>{e.author?.name || 'Quelqu’un'}</b> {eventText(meta, e, people)}</span>
+            <span><b>{e.author?.name || 'Quelqu’un'}</b> {eventText(meta, e, people, { guest })}</span>
             <time className="tk-when" dateTime={e.created_at} title={fullDate(e.created_at)}>{timeAgo(e.created_at)}</time>
           </li>
         );
@@ -223,25 +247,21 @@ function Timeline({ events, meta, people }) {
   );
 }
 
-// Le suivi pour un dev : prendre le ticket (délai prévu), statut (Livré demande le temps passé), application, preneur,
-// délai, temps passé, liens GitHub. Chaque geste s'enregistre tout de suite.
-const QUICK_ADD = [{ label: '+15 min', hours: 0.25 }, { label: '+30 min', hours: 0.5 }, { label: '+1 h', hours: 1 }];
+// Le suivi pour un dev : prendre le ticket (délai prévu), statut, priorité, application, preneur, délai, liens GitHub.
+// Chaque geste s'enregistre tout de suite ; le temps passé se calcule seul (serveur).
 
 // Identifiant d'un dev tel que le serveur l'envoie (nombre), « Personne » = null.
 const devId = (value) => (!value ? null : /^\d+$/.test(value) ? Number(value) : value);
 
-function DevPanel({ ticket: t, meta, startDelivering, onChanged }) {
+function DevPanel({ ticket: t, meta, onChanged }) {
   const [busy, setBusy] = useState('');
   const [errors, setErrors] = useState({});
   const [due, setDue] = useState(t.due_on || '');
-  const [spent, setSpent] = useState(t.spent_hours != null ? String(t.spent_hours).replace('.', ',') : '');
-  const [delivering, setDelivering] = useState(Boolean(startDelivering) && needsSpentHours(t, 'livre'));
   const me = apiClient.getUser()?.id;
   const mine = Boolean(me) && t.assignee?.id === me;
   const closed = t.status === 'livre' || t.status === 'refuse';
 
   useEffect(() => { setDue(t.due_on || ''); }, [t.due_on]);
-  useEffect(() => { setSpent(t.spent_hours != null ? String(t.spent_hours).replace('.', ',') : ''); }, [t.spent_hours]);
 
   const run = async (what, call) => {
     setBusy(what); setErrors({});
@@ -255,22 +275,6 @@ function DevPanel({ ticket: t, meta, startDelivering, onChanged }) {
     if (!due) { setErrors({ due_on: 'Indiquez le délai prévu.' }); return; }
     run('take', () => apiClient.post(`${API}/${t.number}/take`, { due_on: due }));
   };
-  const changeStatus = (next) => {
-    if (needsSpentHours(t, next)) { setDelivering(true); setErrors({}); return; }
-    setDelivering(false);
-    patch('status', { status: next });
-  };
-  const deliver = async () => {
-    const hours = parseHours(spent);
-    if (hours == null) { setErrors({ spent_hours: 'Indiquez le temps passé, en heures.' }); return; }
-    if (await patch('status', { status: 'livre', spent_hours: hours })) setDelivering(false);
-  };
-  // Ajout au temps passé : l'API garde le total, la frise montre chaque saisie.
-  const [extra, setExtra] = useState('');
-  const addSpent = async (hours) => {
-    if (await patch('spent', { spent_hours: addHours(t.spent_hours, hours) })) setExtra('');
-  };
-
   return (
     <Sec title="Suivi" Icon={UserRound}>
       {!mine && !closed && (
@@ -285,7 +289,7 @@ function DevPanel({ ticket: t, meta, startDelivering, onChanged }) {
 
       <div className="tk-triage">
         <label className="tk-mini">Statut
-          <select className="fst-select" value={delivering ? 'livre' : (t.status || '')} disabled={Boolean(busy)} onChange={(e) => changeStatus(e.target.value)}>
+          <select className="fst-select" value={t.status || ''} disabled={Boolean(busy)} onChange={(e) => patch('status', { status: e.target.value })}>
             {(meta.statuses || []).map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
           </select>
         </label>
@@ -313,35 +317,6 @@ function DevPanel({ ticket: t, meta, startDelivering, onChanged }) {
           </label>
         )}
       </div>
-
-      <AnimatePresence initial={false}>
-        {delivering && (
-          <Motion.div key="deliver" className="tk-deliver" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}>
-            <label className="tk-mini">Temps passé (heures)
-              <input className="tk-input tk-hours" inputMode="decimal" value={spent} autoFocus onChange={(e) => { setSpent(e.target.value); setErrors({}); }}
-                onKeyDown={(e) => { if (e.key === 'Enter') deliver(); }} placeholder="1,5" aria-invalid={Boolean(errors.spent_hours)} />
-            </label>
-            <button type="button" className="fst-btn is-dark is-small" onClick={deliver} disabled={Boolean(busy)}>Passer en Livré</button>
-            <button type="button" className="fst-btn is-small" onClick={() => { setDelivering(false); setErrors({}); }} disabled={Boolean(busy)}>Annuler</button>
-          </Motion.div>
-        )}
-      </AnimatePresence>
-      {!delivering && (
-        <div className="tk-spent">
-          <span className="tk-mini-label"><Timer size={14} />Temps passé</span>
-          <div className="tk-spent-row">
-            {QUICK_ADD.map((q) => (
-              <button key={q.label} type="button" className="fst-btn is-small" onClick={() => addSpent(q.hours)} disabled={Boolean(busy)}>{q.label}</button>
-            ))}
-            <form className="tk-spent-free" onSubmit={(e) => { e.preventDefault(); const hours = parseDuration(extra); if (hours == null) { setErrors({ spent_hours: 'Durée illisible : 1,5 ou 45 min.' }); return; } addSpent(hours); }}>
-              <input className="tk-input tk-hours" value={extra} onChange={(e) => { setExtra(e.target.value); setErrors({}); }} placeholder="1,5 ou 45 min"
-                aria-label="Temps à ajouter" aria-invalid={Boolean(errors.spent_hours)} disabled={Boolean(busy)} />
-              <button type="submit" className="fst-btn is-small" disabled={Boolean(busy) || !extra.trim()}><Plus size={14} />Ajouter</button>
-            </form>
-          </div>
-        </div>
-      )}
-      {errors.spent_hours && <p className="tk-field-error" role="alert">{errors.spent_hours}</p>}
 
       {(t.github_links || []).length > 0 && (
         <div className="tk-github">
