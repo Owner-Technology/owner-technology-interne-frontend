@@ -17,6 +17,7 @@ import { leadAvatar } from "../utils/leadAvatar";
 import { poolBusinessDetails, sortByMyLastCall } from "../utils/commonPoolPresentation";
 import { applyCall, elapsedLabel, firstName, holdLeft, mergeLive, waitLabel } from "./poolCommun/poolLive";
 import PoolHistory from "./poolCommun/PoolHistory";
+import { connectPoolLive } from "./poolCommun/poolSocket";
 import Pager from "./shared/Pager";
 
 const ORIGIN_TONE = { bg: "rgba(139,134,126,0.12)", text: "#8c867d" };
@@ -578,17 +579,43 @@ export default function CommonVoicemailPool({ leads = [], loading = false, claim
     const t = setInterval(() => fetchPools(), 60000);
     return () => clearInterval(t);
   }, []);
-  // Lecture légère toutes les 10 s : appels de l'heure (compteur, dernier appelant) et leads sortis du pool.
+  // Lecture légère : appels de l'heure (compteur, dernier appelant) et leads sortis du pool.
+  const readLive = async () => {
+    try {
+      const live = await apiClient.get("/api/v1/tracking/pools/live");
+      setData((d) => mergeLive(d, live));
+      setCallbackAt(Date.now() + (live.callback_wait_seconds || 0) * 1000);
+    } catch { /* la liste complète repasse chaque minute */ }
+  };
+  const readers = useRef({});
+  readers.current = { full: () => fetchPools(), light: readLive };
+  // Direct (08/12/2026) : le relais signale chaque changement du pool, la page relit aussitôt (signaux regroupés, léger
+  // décalage d'un poste à l'autre). Sans direct, relecture légère toutes les 10 s comme avant.
+  const [live, setLive] = useState(false);
   useEffect(() => {
-    const t = setInterval(async () => {
-      try {
-        const live = await apiClient.get("/api/v1/tracking/pools/live");
-        setData((d) => mergeLive(d, live));
-        setCallbackAt(Date.now() + (live.callback_wait_seconds || 0) * 1000);
-      } catch { /* la liste complète repasse chaque minute */ }
-    }, 10000);
-    return () => clearInterval(t);
+    let timer = null;
+    let full = false;
+    const stop = connectPoolLive({
+      getTicket: () => apiClient.post("/api/v1/tracking/pools/live-ticket", {}),
+      onLive: setLive,
+      onChange: (change) => {
+        full = full || change.full;
+        if (timer) return;
+        timer = setTimeout(() => {
+          const read = full ? readers.current.full : readers.current.light;
+          timer = null;
+          full = false;
+          read();
+        }, 200 + Math.random() * 400);
+      },
+    });
+    return () => { stop(); clearTimeout(timer); };
   }, []);
+  useEffect(() => {
+    if (live) return undefined;
+    const t = setInterval(() => readers.current.light(), 10000);
+    return () => clearInterval(t);
+  }, [live]);
   // nowTick ne sert qu'à redessiner chaque seconde pendant le délai ; l'heure lue est toujours l'heure réelle.
   const callbackLocked = nowTick > 0 && callbackAt > Date.now();
   useEffect(() => {
