@@ -7,9 +7,10 @@ import { addMonths, choiceLabel, choiceMonths, formatTime, monthLabel, monthName
 // Choix sur une vente (dev 03/12/2026 : « autant de manières de modifier ce qui s'est passé », pour retomber sur ce qui
 // a été réellement payé) : selon la règle, au forfait de son mois, versée un mois choisi, ou non comptée. Enregistré dans
 // le brouillon (« sale:<contrat> ») et appliqué par le serveur, qui recalcule la page.
-export function SaleChoice({ row, period, currentMonth, history, onClose, onSave }) {
+// team : choix sur la part d'équipe du head (« team:<contrat> ») : selon la règle, ou versée un mois choisi.
+export function SaleChoice({ row, period, currentMonth, history, onClose, onSave, team = false }) {
   const signed = signedMonthOf(row.entry) || period;
-  const current = row.entry.choice || null;
+  const current = (team ? row.entry.teamChoice : row.entry.choice) || null;
   const [choice, setChoice] = useState(current?.choice || "rule"),
     [month, setMonth] = useState(current?.month || (signed < currentMonth ? currentMonth : addMonths(signed, 1))),
     [reason, setReason] = useState(current?.reason || ""),
@@ -24,22 +25,24 @@ export function SaleChoice({ row, period, currentMonth, history, onClose, onSave
   const next = choice === "rule" ? null : { choice, ...(choice === "month" ? { month } : {}), ...(reason.trim() ? { reason: reason.trim() } : {}) };
   const unchanged = JSON.stringify(next) === JSON.stringify(current ? { choice: current.choice, ...(current.month ? { month: current.month } : {}),
     ...(current.reason ? { reason: current.reason } : {}) } : null);
-  const options = [
+  const options = team ? [["rule", "Selon la règle"], ["month", "Versée un mois choisi"]] : [
     ["rule", "Selon la règle"],
     ["forfait", `Au forfait ${ofMonth(monthName(signed, period))}`],
     ["month", "Versée un mois choisi"],
     ["excluded", "Ne pas compter"],
   ];
   return (
-    <Modal title={row.client} subtitle={[row.signedLabel && `Signée le ${row.signedLabel}`, row.value].filter(Boolean).join(" · ")} onClose={busy ? () => {} : onClose}>
+    <Modal title={team ? `Part d’équipe · ${row.client}` : row.client}
+      subtitle={[team && row.sellerName, row.signedLabel && `Signée le ${row.signedLabel}`, row.value].filter(Boolean).join(" · ")}
+      onClose={busy ? () => {} : onClose}>
       <div className="vr-form-body">
         <div className="vr-facts">
           <div><span>Aujourd’hui</span><b className="vr-choice-now"><StatusPill status={rowStatus(row)} />{current && <span className="vr-choice-mark">choix</span>}</b></div>
           <div><span>Origine du lead</span><b>{originLabel(row.origin, row.originChannel || row.channel, row.channel)}</b></div>
           {finance && <div><span>Finance</span><b>{finance}</b></div>}
         </div>
-        <div className="vr-field" role="radiogroup" aria-label="Compter cette vente">
-          Compter cette vente
+        <div className="vr-field" role="radiogroup" aria-label={team ? "Compter cette part" : "Compter cette vente"}>
+          {team ? "Compter cette part" : "Compter cette vente"}
           <div className="vr-segments vr-choice-options">
             {options.map(([key, name]) => (
               <button type="button" role="radio" aria-checked={choice === key} key={key} disabled={busy}

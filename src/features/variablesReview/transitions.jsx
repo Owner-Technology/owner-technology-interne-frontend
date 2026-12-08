@@ -80,14 +80,14 @@ export function AutoHeight({ className = "", children }) {
 // le contenu reste en place et à pleine opacité, simplement découvert ou recouvert par le bord ; à la
 // fermeture, les lignes restent affichées jusqu'à la fin du mouvement : jamais de trou.
 // instant : s'ouvre d'un coup (ouverture demandée d'ailleurs, suivie d'un défilement jusqu'à la section).
-export function Collapse({ open, instant = false, children }) {
+export function Collapse({ open, instant = false, enter = HEIGHT, leave = HEIGHT, children }) {
   const reduce = useReducedMotion();
   if (reduce) return open ? <div>{children}</div> : null;
   return (
     <AnimatePresence initial={false}>
       {open && (
-        <Motion.div key="content" className="vr-collapse" initial={instant ? false : { height: 0 }} animate={{ height: "auto", transition: HEIGHT }}
-          exit={{ height: 0, transition: HEIGHT }}>
+        <Motion.div key="content" className="vr-collapse" initial={instant ? false : { height: 0 }} animate={{ height: "auto", transition: enter }}
+          exit={{ height: 0, transition: leave }}>
           {children}
         </Motion.div>
       )}

@@ -64,3 +64,14 @@ test("un sales sans rien en caisse ni vente d'avant : la Rém. globale est la R�
   assert.deepEqual(ticket.lines.map((l) => l.key), ["month", "month-paid", "variable", "fixed", "bonuses", "globale", "pay"]);
   assert.equal(ticket.lines.find((l) => l.key === "variable").amount.toFixed(2), "516.00");
 });
+
+test("barre du versé : le plein fait la Rém. nette, le hachuré la Caisse du mois", async () => {
+  const { payBar } = await import("./payBarData.js");
+  const ticket = ticketLines(september());
+  const bar = payBar(ticket);
+  assert.equal(bar.net.toFixed(2), ticket.lines.find((l) => l.key === "pay").amount.toFixed(2));
+  assert.equal(bar.caisse.toFixed(2), ticket.caisse.amount.toFixed(2));
+  // Septembre : commissions toutes en caisse, part d'équipe payée 183, fixe 1 500, ventes d'avant 2 161,80.
+  assert.deepEqual(bar.paid.map((p) => [p.label, p.amount.toFixed(2)]), [["Part d’équipe payée", "183.00"], ["Fixe", "1500.00"], ["Ventes d’avant", "2161.80"]]);
+  assert.deepEqual(bar.held.map((p) => [p.label, p.amount.toFixed(2)]), [["Commissions en caisse", "5910.00"], ["Part d’équipe en caisse", "768.00"]]);
+});

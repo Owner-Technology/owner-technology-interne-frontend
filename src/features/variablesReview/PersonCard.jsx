@@ -1,6 +1,8 @@
 import { useState } from "react";
-import { Calculator, ChevronRight, FileDown, History, Layers, Pencil, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
+import { ChevronRight, FileDown, Gift, History, Layers, Pencil, Plus, SlidersHorizontal, Trash2, Wallet } from "lucide-react";
 import { money } from "./calculation.js";
+import { PayBar } from "./PayBar.jsx";
+import { HELD_LINES, SEGMENTS } from "./payBarData.js";
 import { InfoTip } from "./InfoTip.jsx";
 import { entryOffset, GLIDE_STEP } from "./motion.js";
 import { addMonths, CHANNELS, decimalLabel, monthName } from "./presentation.js";
@@ -19,16 +21,19 @@ const MISSED = {
   lost: { label: "Clients perdus", tone: "lost" },
 };
 
-// En-tête de la personne ouverte (comme la carte « Rentabilité » de la page Leads) : identité et actions, puis les
-// trois chiffres côte à côte, du plus important au moins important : ce qui est versé ce mois, la Rém. globale, la Caisse.
-// Mouvement : tout change dans la même image ; seul le chiffre versé roule, le reste glisse de quelques pixels.
+// En-tête de la personne ouverte (dev 08/12/2026, direction B « Bilan en deux colonnes ») : la personne et le mois en
+// haut ; le variable net en grand, aligné à gauche, centimes plus petits ; la date de versement et la Caisse en cumul
+// dessous ; les gestes pour personnaliser en pilules de texte, un seul plein (le relevé). À droite, la barre du versé
+// (PayBar.jsx). Le palier du mois se règle dans le bilan, sous le calcul.
+// Mouvement : seul le chiffre versé roule, le reste glisse de quelques pixels ; les fenêtres naissent de leur pilule.
 export function PersonHero({
-  source, row, model, error, figures, monthText, readingDay, entry, teamShare, settings,
-  onCoefficients, onTiers, onHistory, onTierValidate, tierPending, onPayslip, payslipBusy = false,
+  source, row, model, error, figures, monthText, readingDay, entry, teamShare, settings, month,
+  onCoefficients, onTiers, onFixed, onBonus, onHistory, onPayslip, payslipBusy = false, onStep,
 }) {
   const from = entryOffset(entry, 6);
   const glide = (step) => ({ from, delay: step * GLIDE_STEP });
-  const { ticket, globale, caisse } = figures;
+  const { ticket, caisse } = figures;
+  const net = money(model?.total ?? null);
   const teamCoefficients = Object.entries(CHANNELS)
     .filter(([key]) => settings.acquisition?.[key]?.team != null)
     .map(([key, name]) => `${decimalLabel(settings.acquisition[key].team)} ${name.toLowerCase()}`)
@@ -38,20 +43,14 @@ export function PersonHero({
     <section className="vr-card vr-hero" aria-label="Rémunération du mois">
       <header className="vr-hero-head">
         <Glide id={`${row.person}|${monthText}`} className="vr-identity" {...glide(0)}>
-          <ProfileAvatar source={source} person={row.person} className="large" />
+          <ProfileAvatar source={source} person={row.person} />
           <span>
             <h2>{row.name}</h2>
-            <span className="vr-identity-meta">{row.head ? "Head of sales" : "Sales"} · {monthText}</span>
+            <span className="vr-identity-meta">{row.head ? "Head of sales" : "Sales"}</span>
           </span>
         </Glide>
         <div className="vr-person-actions">
-          {onPayslip && !error && (
-            <button type="button" className="vr-button" onClick={onPayslip} disabled={payslipBusy}>
-              <FileDown size={14} />{payslipBusy ? "Préparation…" : "Relevé PDF"}
-            </button>
-          )}
-          <button type="button" className="vr-button" onClick={onCoefficients}><SlidersHorizontal size={14} />Coefficients</button>
-          <button type="button" className="vr-button" onClick={onTiers}><Layers size={14} />Fixe & paliers</button>
+          {month}
           <IconButton label="Historique des modifications" onClick={onHistory}><History size={16} /></IconButton>
           <InfoTip label="À propos de ce calcul" align="end">
             <ul>
@@ -72,45 +71,65 @@ export function PersonHero({
         <div className="vr-error" role="alert">Calcul bloqué : {error}<button type="button" onClick={onTiers}>Vérifier les règles</button></div>
       ) : (
         <>
-          <div className="vr-hero-figures">
-            <div className="vr-figure main" data-figure="net">
-              <span className="vr-kicker">Versé ce mois</span>
-              <strong className="vr-num vr-total"><Roll id={money(model?.total ?? null)} direction={entry.direction}>{money(model?.total ?? null)}</Roll></strong>
-              <small className="vr-figure-note">Rém. nette, versée le 1er {nextMonth}</small>
+          <div className="vr-hero-body">
+            <div className="vr-balance">
+              <span className="vr-balance-label">Variable net · {monthText}</span>
+              <strong className="vr-num vr-balance-amount" data-figure="net">
+                <Roll id={net} direction={entry.direction}><Cents text={net} /></Roll>
+              </strong>
+              <span className="vr-balance-under">
+                <span>Versé le 1er {nextMonth}</span>
+                <span className="vr-figure" data-figure="caisse" title="Pas encore payé par les clients, en cumul">
+                  En caisse <b className="vr-num"><Glide id={money(caisse)} {...glide(1)}>{money(caisse)}</Glide></b>
+                </span>
+              </span>
             </div>
-            <div className="vr-figure" data-figure="globale">
-              <span className="vr-kicker">Rém. globale</span>
-              <strong className="vr-num vr-total"><Glide id={money(globale)} {...glide(1)}>{money(globale)}</Glide></strong>
-              {ticket && (
-                <small className="vr-figure-note vr-num">
-                  <Glide id={`${row.person}|parts|${money(ticket.variable)}|${money(model.fixed)}|${money(model.bonuses)}`} {...glide(1)}>
-                    <span className="vr-figure-part">Variable {money(ticket.variable)}</span> · <span className="vr-figure-part">fixe {money(model.fixed)}</span>
-                    {model.bonuses.n !== 0n && <> · <span className="vr-figure-part">primes {money(model.bonuses)}</span></>}
-                  </Glide>
-                </small>
-              )}
-            </div>
-            <div className="vr-figure" data-figure="caisse">
-              <span className="vr-kicker">En caisse</span>
-              <strong className="vr-num vr-total soft"><Glide id={money(caisse)} {...glide(1)}>{money(caisse)}</Glide></strong>
-              <small className="vr-figure-note">pas encore payé par les clients, en cumul</small>
-            </div>
+            <nav className="vr-actions" aria-label="Personnaliser">
+              <ActionPill icon={<Gift size={15} />} label="Prime…" onClick={onBonus} />
+              {onFixed && <ActionPill icon={<Wallet size={15} />} label="Fixe…" onClick={onFixed} />}
+              <ActionPill icon={<Layers size={15} />} label="Paliers…" onClick={onTiers} />
+              <ActionPill icon={<SlidersHorizontal size={15} />} label="Coefficients…" onClick={onCoefficients} />
+              {onPayslip && <ActionPill main icon={<FileDown size={15} />} label={payslipBusy ? "Préparation…" : "Relevé"} onClick={onPayslip} disabled={payslipBusy} />}
+            </nav>
+            <PayBar ticket={ticket} onAction={onStep} nextMonth={nextMonth} />
           </div>
-          {model?.statementTier?.reached && model.statementTier.above && (
-            <TierValidate tier={model.statementTier} pending={tierPending} onChoose={onTierValidate} />
-          )}
         </>
       )}
     </section>
   );
 }
 
-// Le calcul du mois, ligne à ligne, à côté des ventes : chaque ligne montre ses ventes dans le panneau de droite
-// (filtre du tableau, part d'équipe) ou ouvre sa modification ; la ligne des ventes affichées est marquée (active).
-// Dessous, le détail de la Caisse et des clients perdus.
+function ActionPill({ icon, label, onClick, disabled = false, main = false }) {
+  return (
+    <button type="button" className={`vr-action${main ? " main" : ""}`} onClick={onClick} disabled={disabled}>
+      {icon}<span>{label}</span>
+    </button>
+  );
+}
+
+// Montant en grand : euros à la taille du chiffre, centimes et symbole plus petits (relevé bancaire).
+function Cents({ text }) {
+  const m = /^(.*?)(,\d\d)(\s?€)$/.exec(text || "");
+  return m ? <>{m[1]}<small>{m[2]}{m[3]}</small></> : text;
+}
+
+// Pastille d'une ligne du bilan : même teinte que son segment sur la barre du versé ; hachurée quand la somme attend
+// le client (Caisse du mois et lignes « dont pas encore payées »).
+const PARENT = { "month-": "month", "team-": "team", "before-": "before" };
+function dotOf(l) {
+  if (l.key === "caisse") return { held: true, seg: "held" };
+  if (SEGMENTS.includes(l.key) || l.key === "before") return { seg: l.key };
+  const prefix = Object.keys(PARENT).find((p) => l.key.startsWith(p));
+  if (!prefix || l.struck) return null;
+  return { seg: PARENT[prefix], held: HELD_LINES.has(l.key) };
+}
+
+// Le bilan du mois, du fixe au net, toujours ouvert à gauche des ventes (dev 08/12/2026, direction B) : chaque ligne
+// montre ses ventes dans le panneau de droite (filtre du tableau, part d'équipe) ou ouvre sa modification ; la ligne
+// des ventes affichées est marquée (active). Dessous, le détail de la Caisse et des clients perdus, puis le palier.
 export function PersonCalc({
   row, model, figures, entry, missed, carried, active,
-  onTiers, onFixed, onBreakdown, onTeam, onMissed, onBonusAdd, onBonusRemove,
+  onTiers, onFixed, onBreakdown, onTeam, onMissed, onBonusAdd, onBonusRemove, onTierMode, onTierValidate, tierPending,
 }) {
   // Dernière ligne cliquée : seule elle est marquée quand plusieurs lignes mènent aux mêmes ventes.
   const [clicked, setClicked] = useState(null);
@@ -191,13 +210,28 @@ export function PersonCalc({
     const Tag = onClick ? "button" : "div";
     // Ligne des ventes affichées à droite : marquée, sauf « toutes » (aucun filtre) et les sous-lignes de même action.
     const isActive = marked(l.key, l.action) && active !== "sales:ALL" && !(l.kind === "sub" && l.action === "team");
+    const dot = dotOf(l);
+    const dotView = <span className={`vr-dot${dot?.held ? " held" : ""}`} aria-hidden="true" style={dot ? { "--seg": `var(--vr-seg-${dot.seg})` } : { visibility: "hidden" }} />;
     return (
       <Tag key={l.key} {...(onClick ? { type: "button", onClick, disabled: l.disabled, "aria-pressed": isActive || undefined } : {})} data-line={l.key}
         className={`vr-ticket-line${l.kind ? ` ${l.kind}` : ""}${onClick ? "" : " static"}${isActive ? " active" : ""}`}>
-        <span className="vr-ticket-label">
-          {l.label}{l.count && <span className="vr-ticket-count vr-num">{l.count}</span>}{l.detail && <small>{l.detail}</small>}{l.pill && tierPill}
-          {l.attention && <span className="vr-pay-pills"><span className="vr-pill attention">{l.attention}</span></span>}
-        </span>
+        {l.kind === "sub" ? (
+          <span className="vr-ticket-label">
+            {dotView}{l.label}{l.count && <span className="vr-ticket-count vr-num">{l.count}</span>}{l.detail && <small>{l.detail}</small>}{l.pill && tierPill}
+            {l.attention && <span className="vr-pay-pills"><span className="vr-pill attention">{l.attention}</span></span>}
+          </span>
+        ) : (
+          // Article de ticket : le libellé et ses pointillés sur la ligne du montant, le nombre de ventes et le détail dessous.
+          <span className="vr-ticket-label item">
+            <span className="vr-ticket-name">
+              {dotView}{l.label}{l.pill && tierPill}
+              {l.attention && <span className="vr-pay-pills"><span className="vr-pill attention">{l.attention}</span></span>}
+            </span>
+            {(l.count || l.detail) && (
+              <span className="vr-ticket-meta">{l.count && <span className="vr-ticket-count vr-num">{l.count}</span>}{l.detail && <small>{l.detail}</small>}</span>
+            )}
+          </span>
+        )}
         <b className={`vr-ticket-amount vr-num${l.struck ? " struck" : ""}`}>
           <Glide id={`${l.key}|${amount}`} {...glide(2)}>{l.struck ? <s>{amount}</s> : amount}</Glide>
         </b>
@@ -210,7 +244,7 @@ export function PersonCalc({
   const hasCaisse = ownCaisse.length > 0 || teamCaisse.length > 0 || carried?.count > 0;
   return (
     <section ref={stickyColumn} className="vr-card vr-calc-card" aria-label="Calcul du mois">
-      <h3 className="vr-card-title"><Calculator size={15} strokeWidth={2.1} />Le calcul</h3>
+      <h3 className="vr-bilan-title">Du fixe au net</h3>
       <div className="vr-ticket">
         {ticket.lines.flatMap((l, i, all) => (all[i - 1]?.key === "globale"
           ? [<span key="to-net" className="vr-pay-group vr-ticket-group">De la Rém. globale au versé</span>, lineView(l)]
@@ -235,7 +269,39 @@ export function PersonCalc({
           </>
         )}
       </div>
+      {model.statementTier && (model.statementTier.reached || model.statementTier.frozen || model.statementTier.mode) && (
+        <div className="vr-bilan-tier">
+          <TierMode tier={model.statementTier} pending={tierPending} onChoose={onTierMode} />
+          {model.statementTier.reached && model.statementTier.above && !model.statementTier.mode && (
+            <TierValidate tier={model.statementTier} pending={tierPending} onChoose={onTierValidate} />
+          )}
+        </div>
+      )}
     </section>
+  );
+}
+
+// Palier du mois choisi à la main, même pour un mois déjà versé (dev 08/12/2026 : retomber sur ce qui a été versé) :
+// selon la règle (ou la paie versée), palier appliqué (toutes les ventes du mois versées ce mois-là), ou sans palier
+// (chaque vente au paiement du client). Le serveur recalcule la Rém. nette et la Caisse.
+const TIER_MODES = [[null, "Selon la règle"], ["tier", "Palier appliqué"], ["paid", "Sans palier"]];
+function TierMode({ tier, pending, onChoose }) {
+  const busy = !!pending;
+  const current = busy && "mode" in pending ? pending.mode : tier.mode || null;
+  return (
+    <div className={`vr-tier-mode${busy ? " busy" : ""}`} role="radiogroup" aria-label="Palier du mois">
+      <span className="vr-kicker">{tier.reached ? `Palier ${tier.reached.sales} ventes` : "Palier"}</span>
+      <div className="vr-segments">
+        {TIER_MODES.map(([key, name]) => (
+          <button type="button" role="radio" aria-checked={current === key} key={name} disabled={busy}
+            className={`vr-segment ${current === key ? "active" : ""}`} onClick={() => current !== key && onChoose?.(key)}>
+            {current === key && <span className="vr-segment-active" />}
+            <span>{name}</span>
+          </button>
+        ))}
+        {busy && <span className="vr-tier-validate-spinner" role="status" aria-label="Recalcul en cours" />}
+      </div>
+    </div>
   );
 }
 
@@ -243,7 +309,7 @@ export function PersonCalc({
 // (dev 30/11/2026). Le choix s'affiche tout de suite ; le serveur recalcule ensuite la Rém. nette et la Caisse.
 function TierValidate({ tier, pending, onChoose }) {
   const busy = !!pending;
-  const on = busy ? pending.value : !!tier.validate;
+  const on = busy && "value" in pending ? pending.value : !!tier.validate;
   const toggle = (next) => { if (!busy) onChoose?.(next); };
   return (
     <label className={`vr-tier-validate${busy ? " busy" : ""}`}>

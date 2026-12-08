@@ -63,6 +63,7 @@ import { TeamShareTable } from "./TeamShareTable.jsx";
 import { entryOffset, EXIT, INDICATOR, SPRING_UI, TABLE_DELAY } from "./motion.js";
 import "./variables.css";
 
+
 const STALE_MESSAGE =
   "Un autre utilisateur a modifié les variables. Rechargez cette page avant de continuer.";
 const SAVE_FAILED_MESSAGE =
@@ -80,10 +81,12 @@ const valueOf = (calc, ref) => {
 };
 // Base « total × 80 % » de l'Excel dans une formule de vente ou de part d'équipe.
 const TOTAL_BASE = /\/0\.7\*0\.8\/12\)?$/;
-// Choix sur une vente (SaleChoice) : réglage « sale:<contrat> » du brouillon, appliqué par le serveur.
-const SALE_KEY = /^sale:/;
+// Choix sur une vente ou sur la part d'équipe d'un head (SaleChoice) : réglages « sale:<contrat> » et
+// « team:<contrat> » du brouillon, appliqués par le serveur.
+const SALE_KEY = /^(sale|team):/;
 const saleChoicesOf = (d) => JSON.stringify(Object.entries(d?.settings || {}).filter(([k]) => SALE_KEY.test(k)).sort(([a], [b]) => a.localeCompare(b)));
 const SALE_CHOICE_ACTION = "Choix sur une vente";
+const TEAM_CHOICE_ACTION = "Choix sur une part d’équipe";
 
 // source : données CRM lues en direct. initialDraft : brouillon partagé du serveur.
 // saveDraft(body) → { draft } ; rien n'est appliqué tant que le serveur n'a pas répondu.
@@ -121,7 +124,6 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
   const [teamFocus, setTeamFocus] = useState(null);
   // Panneau de droite, à côté du calcul : ses ventes ou, pour un head, la part d'équipe.
   const [pane, setPane] = useState("sales");
-
   // Mois de toute la page, puis la liste de l'équipe de ce mois (heads, puis total décroissant).
   const periods = useMemo(() => periodsOf(source), [source]);
   // Le mois affiché est toujours un mois qui a des relevés (donc au moins une ligne d'équipe) :
@@ -277,6 +279,8 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
         saleState: saleState(e, currentMonth),
         signedBefore: status === "counted" && !!e && signedMonthOf(e) < statement.period,
         countedMonth: e?.teamCountedMonth ?? e?.countedMonth,
+        entry: e,
+        choice: e?.teamChoice || null,
         alerts: e ? rowAlerts(alerts, e.crmLeadId, "team", statement.period).map((a) => alertText(source, a)) : [],
         signedAt: e?.signedAt,
         boardState: e?.finance?.boardState || null,
@@ -344,7 +348,9 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
       // Le serveur décide si le palier joue avec le fixe du mois (et les primes avant novembre 2026) : s'ils changent, la source est relue
       // (le palier solde les ventes du mois, ou les rend au mois où le client paie).
       // Un choix sur une vente (ou leur remise à zéro) est appliqué par le serveur : la source est relue aussi.
-      if ((statement.tier?.reached && tierInputs(next) !== tierInputs(draft)) || saleChoicesOf(next) !== saleChoicesOf(draft)) {
+      const modeOf = (d) => d.settings?.[statement.id]?.tierMode ?? null;
+      if ((statement.tier?.reached && tierInputs(next) !== tierInputs(draft)) || saleChoicesOf(next) !== saleChoicesOf(draft)
+        || modeOf(next) !== modeOf(draft)) {
         try {
           const data = await reload();
           setDraft(parseDraft(data.draft));
@@ -431,6 +437,22 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
     const saved = await commit({ ...draft, settings: nextSettings }, SALE_CHOICE_ACTION,
       [row.client, label, next?.reason].filter(Boolean).join(" · "),
       { sale: row.entry.contractId, ...(draft.settings[key] || { choice: null }) }, { sale: row.entry.contractId, ...(next || { choice: null }) });
+    if (saved) {
+      setPanel(null);
+      notify("Choix enregistré, calcul mis à jour");
+    }
+    return saved;
+  }
+  // Choix sur la part d'équipe d'un head (« team:<contrat> ») : versée un mois choisi, la commission du vendeur ne bouge pas.
+  async function saveTeamChoice(row, next) {
+    const key = `team:${row.entry.contractId}`;
+    const nextSettings = { ...draft.settings };
+    if (next) nextSettings[key] = next;
+    else delete nextSettings[key];
+    const label = choiceLabel(next, signedMonthOf(row.entry), statement.period);
+    const saved = await commit({ ...draft, settings: nextSettings }, TEAM_CHOICE_ACTION,
+      [row.client, label, next?.reason].filter(Boolean).join(" · "),
+      { team: row.entry.contractId, ...(draft.settings[key] || { choice: null }) }, { team: row.entry.contractId, ...(next || { choice: null }) });
     if (saved) {
       setPanel(null);
       notify("Choix enregistré, calcul mis à jour");
@@ -546,17 +568,12 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
 
   const history = draft.audit.filter((a) => a.statementId === statement.id);
   const who = `${row.name} · ${monthText}`;
+  const monthNav = <MonthNav periods={periods} value={period} direction={motionState.direction} onChange={changePeriod} />;
 
   return (
     <MotionConfig reducedMotion="user">
       <div className={`vr-app vr-embedded ${darkMode ? "vr-dark" : ""}`}>
         <main className="vr-main">
-          <header className="vr-heading">
-            <div><h1>Variables & rémunérations</h1><p className="vr-sub">Équipe commerciale</p></div>
-            <div className="vr-heading-actions">
-              <MonthNav periods={periods} value={period} direction={motionState.direction} onChange={changePeriod} />
-            </div>
-          </header>
           {(blockingError || saveError) && <div className="vr-error vr-banner" role="alert">{blockingError || saveError}</div>}
           <div className="vr-layout">
             <TeamList source={source} period={period} rows={team} totals={totals} selected={row.person} direction={motionState.direction} onSelect={selectPerson} />
@@ -572,21 +589,18 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
                 readingDay={readingDay}
                 entry={entry}
                 teamShare={teamShare}
+                month={monthNav}
                 onCoefficients={() => setPanel("coefficients")}
                 onTiers={() => setPanel("rules")}
+                onFixed={model?.fixedCell ? () => setPanel("fixed") : undefined}
+                onBonus={() => setPanel("bonus")}
                 onHistory={() => setPanel("history")}
-                tierPending={tierPending?.statementId === statement.id ? tierPending : null}
-                onTierValidate={async (next) => {
-                  if (tierPending) return;
-                  setTierPending({ statementId: statement.id, value: next });
-                  try {
-                    await updateSettings({ ...settings, tierValidate: next },
-                      next ? "Toutes les ventes du mois versées" : "Ventes payées seulement",
-                      `Palier ${statement.tier?.reached?.sales} ventes dépassé`);
-                  } finally {
-                    setTierPending(null);
-                  }
-                }}
+                onStep={(action) => ({
+                  "sales:ALL": () => showMissed("own", "ALL"), "sales:counted": () => showMissed("own", "counted"),
+                  "sales:deferred": () => showMissed("own", "deferred"), "sales:pending": () => showMissed("own", "pending"),
+                  team: showTeam, fixed: () => setPanel("fixed"), bonus: () => setPanel("bonus"), tiers: () => setPanel("rules"),
+                  breakdown: () => setPanel("breakdown"),
+                })[action]?.()}
                 onPayslip={downloadPayslip}
                 payslipBusy={payslipBusy}
               />
@@ -606,6 +620,29 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
                     onTeam={showTeam}
                     onMissed={showMissed}
                     onBonusAdd={() => setPanel("bonus")}
+                    tierPending={tierPending?.statementId === statement.id ? tierPending : null}
+                    onTierValidate={async (next) => {
+                      if (tierPending) return;
+                      setTierPending({ statementId: statement.id, value: next });
+                      try {
+                        await updateSettings({ ...settings, tierValidate: next },
+                          next ? "Toutes les ventes du mois versées" : "Ventes payées seulement",
+                          `Palier ${statement.tier?.reached?.sales} ventes dépassé`);
+                      } finally {
+                        setTierPending(null);
+                      }
+                    }}
+                    onTierMode={async (mode) => {
+                      if (tierPending) return;
+                      setTierPending({ statementId: statement.id, mode });
+                      try {
+                        const { tierMode: _previous, ...rest } = settings;
+                        await updateSettings(mode ? { ...rest, tierMode: mode } : rest, "Palier du mois",
+                          mode === "tier" ? "Palier appliqué" : mode === "paid" ? "Sans palier, au paiement du client" : "Selon la règle");
+                      } finally {
+                        setTierPending(null);
+                      }
+                    }}
                     onBonusRemove={(b) => updateSettings({ ...settings, bonuses: settings.bonuses.filter((x) => x.id !== b.id) }, "Retrait de prime", b.label)}
                   />
                   <div ref={paneRef} className="vr-pane">
@@ -622,6 +659,7 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
                         rowEntry={rowEntry}
                         rowDelay={navigating ? TABLE_DELAY : 0}
                         onEdit={openEdit}
+                        onChoice={(r) => r.entry && setPanel({ type: "teamChoice", ref: r.ref })}
                         focus={teamFocus}
                         onRules={() => setPanel("coefficients")}
                       />
@@ -772,6 +810,24 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
                 history={draft.audit.filter((a) => a.action === SALE_CHOICE_ACTION && (a.after?.sale === contractId || a.before?.sale === contractId))}
                 onClose={() => setPanel(null)}
                 onSave={(next) => saveSaleChoice(choiceRow, next)}
+              />
+            );
+          })()}
+          {panel?.type === "teamChoice" && teamTable && (() => {
+            const all = [...teamTable.counted, ...teamTable.deferred, ...teamTable.pending, ...teamTable.lost];
+            const choiceRow = all.find((r) => r.ref === panel.ref);
+            if (!choiceRow) return null;
+            const contractId = choiceRow.entry.contractId;
+            return (
+              <SaleChoice
+                key={`team-choice-${panel.ref}`}
+                team
+                row={choiceRow}
+                period={statement.period}
+                currentMonth={currentMonth || statement.period}
+                history={draft.audit.filter((a) => a.action === TEAM_CHOICE_ACTION && (a.after?.team === contractId || a.before?.team === contractId))}
+                onClose={() => setPanel(null)}
+                onSave={(next) => saveTeamChoice(choiceRow, next)}
               />
             );
           })()}
