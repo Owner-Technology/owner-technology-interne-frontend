@@ -12,7 +12,9 @@ import { BODY_MAX, FILE_ACCEPT, followupApi, pickFiles } from "./followupApi.js"
 
 // Zone d'écriture : une carte, le texte, les pièces jointes choisies, puis les outils et l'envoi dans la carte.
 // `onSend(texte, fichiers)` enregistre et lève une erreur en cas d'échec ; la carte se vide quand c'est fait.
-export function Composer({ placeholder, label, sendLabel = "Envoyer", onSend, allowFiles = true, compact = false, tools = null, note = null, autoFocus = false }) {
+// `accept`, `pick` et `fileHint` : types de pièces jointes propres à une page (les tickets acceptent les vidéos courtes).
+export function Composer({ placeholder, label, sendLabel = "Envoyer", onSend, allowFiles = true, compact = false, tools = null, note = null, autoFocus = false,
+  accept = FILE_ACCEPT, pick = pickFiles, fileHint = "PDF, image, Excel, Word, PowerPoint, CSV · 20 Mo au plus" }) {
   const [draft, setDraft] = useState("");
   const [files, setFiles] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -20,11 +22,18 @@ export function Composer({ placeholder, label, sendLabel = "Envoyer", onSend, al
   const [dragging, setDragging] = useState(false);
   const field = useRef(null), input = useRef(null);
   const isMac = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform || "");
-  const attach = (incoming) => { const [list, refused] = pickFiles(files, incoming); setFiles(list); setError(refused); };
+  const attach = (incoming) => { const [list, refused] = pick(files, incoming); setFiles(list); setError(refused); };
   const insert = (text) => {
     const at = field.current ? [field.current.selectionStart, field.current.selectionEnd] : [draft.length, draft.length];
     setDraft((value) => (value.slice(0, at[0]) + text + value.slice(at[1])).slice(0, BODY_MAX));
     requestAnimationFrame(() => { field.current?.focus(); field.current?.setSelectionRange(at[0] + text.length, at[0] + text.length); });
+  };
+  // Texte ajouté au bout du message (dictée) : `tools` peut être une fonction qui reçoit cet ajout.
+  const append = (text) => {
+    const add = String(text || "").trim();
+    if (!add) return;
+    setDraft((value) => (value.trim() ? `${value.replace(/\s+$/, "")} ${add}` : add).slice(0, BODY_MAX));
+    requestAnimationFrame(() => field.current?.focus());
   };
   const kept = allowFiles ? files : [];
   const off = busy || (!draft.trim() && !kept.length);
@@ -49,10 +58,10 @@ export function Composer({ placeholder, label, sendLabel = "Envoyer", onSend, al
         <ComposerFiles files={kept} disabled={busy} onRemove={(key) => setFiles((list) => list.filter((item) => item.key !== key))} />
         <div className="fx-bar">
           {allowFiles && <button type="button" className="fx-tool" onClick={() => input.current?.click()} disabled={busy} aria-label="Joindre des fichiers"
-            title="Joindre des fichiers (PDF, image, Excel, Word, PowerPoint, CSV · 20 Mo au plus) ou les glisser ici"><Paperclip size={16} /></button>}
+            title={`Joindre des fichiers (${fileHint}) ou les glisser ici`}><Paperclip size={16} /></button>}
           <EmojiPalette label="Insérer un emoji" className="fx-tool" onPick={insert}><Smile size={16} /></EmojiPalette>
-          <input ref={input} type="file" hidden multiple accept={FILE_ACCEPT} onChange={(e) => { attach(e.target.files); e.target.value = ""; }} />
-          {tools}
+          <input ref={input} type="file" hidden multiple accept={accept} onChange={(e) => { attach(e.target.files); e.target.value = ""; }} />
+          {typeof tools === "function" ? tools(append) : tools}
           <span className="fx-hint" aria-hidden="true">{isMac ? "⌘" : "Ctrl"} Entrée</span>
           <button type="submit" className="fx-send" disabled={off}>{busy ? "Envoi…" : sendLabel}</button>
         </div>

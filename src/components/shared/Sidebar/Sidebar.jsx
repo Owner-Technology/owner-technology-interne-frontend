@@ -33,7 +33,7 @@ import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { ChevronDown, Home, MessageSquare, Search, Sparkles, PanelLeft } from "lucide-react";
+import { ChevronDown, Home, MessageSquare, Search, Sparkles, PanelLeft, Ticket } from "lucide-react";
 import OwnerMark from "./OwnerMark.jsx";
 import { DndContext, closestCenter, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy, useSortable, arrayMove } from "@dnd-kit/sortable";
@@ -414,15 +414,18 @@ export default function Sidebar({ width, collapsed, onToggle, sections, activeTa
       </div>
 
       <div style={{ flexShrink: 0 }}>
-        {/* Paramètres (dev 03/12/2026) : tout en bas, pour l'instant aux seuls comptes que le serveur ouvre à la page Gestion
-            des ads (connexion de Claude). Plus tard, à tout le monde. */}
-        {hasAdsManagementGrant() && (
-          <div className="sb-settings">
+        {/* Tickets (dev 08/12/2026) : les demandes au pôle tech, pour tout le monde. Paramètres (dev 03/12/2026) : dessous,
+            pour l'instant aux seuls comptes que le serveur ouvre à la page Gestion des ads (connexion de Claude). */}
+        <div className="sb-settings">
+          <SidebarItem item={{ id: 'tickets', label: 'Tickets', icon: <Ticket size={18} strokeWidth={2} aria-hidden="true" /> }} collapsed={renderCollapsed}
+            active={pathname === '/tickets'} onClick={() => { if (pathname !== '/tickets') navigate('/tickets'); }}
+            C={C} darkMode={darkMode} />
+          {hasAdsManagementGrant() && (
             <SidebarItem item={{ id: 'settings', label: 'Paramètres', icon: SETTINGS_ICON }} collapsed={renderCollapsed}
               active={pathname === '/parametres'} onClick={() => { if (pathname !== '/parametres') navigate('/parametres'); }}
               C={C} darkMode={darkMode} />
-          </div>
-        )}
+          )}
+        </div>
         <SidebarProfile collapsed={renderCollapsed} darkMode={darkMode} onToggleDark={toggleDark} />
         <SidebarFooter collapsed={renderCollapsed} onToggle={onToggle} C={C} />
       </div>

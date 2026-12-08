@@ -17,5 +17,6 @@ export const actionOf = (n) => {
   if (n.type === "pool_lead") return { target, label: "Voir le pool", Icon: FileText };
   if (n.type === "absence_declared") return { target, label: "Voir les absences", Icon: FileText };
   if (n.type === "perf_alert") return { target, label: "Voir les KPI", Icon: TrendingDown };
+  if (n.type === "ticket") return { target, label: "Voir le ticket", Icon: FileText };
   return { target, label: "Ouvrir", Icon: FileText };
 };
