@@ -165,7 +165,19 @@ export function setterPerfIndex(report) {
   return { byId, totals: t ? { rdv: num(t.rdv), qualified: num(t.qualified), sales: num(t.sales) } : null };
 }
 
-// list : /api/v1/users/setters-overview. Chaque setter une seule fois, trié par nom, sans équipe. « Sales suivis » = les sales dont il traite les
+// /users/setters-overview ne renvoie que les setters qui ont au moins un rattachement actif : la liste complète vient des comptes
+// (GET /api/v1/users, administrateurs seulement), setters et manager des setters actifs uniquement, avec les rattachements de l'aperçu. Sans les comptes
+// (autre rôle), l'aperçu seul.
+const SETTER_ROLES = new Set(['setter', 'setter_manager']);
+export function allSetters(accounts, overview) {
+  if (!Array.isArray(accounts)) return arr(overview);
+  const byId = new Map(arr(overview).map((s) => [keyOf(s), s]));
+  return accounts
+    .filter((u) => SETTER_ROLES.has(u?.role) && u.is_active === true)
+    .map((u) => ({ ...u, assignments: byId.get(keyOf(u))?.assignments || [] }));
+}
+
+// list : allSetters. Chaque setter une seule fois, trié par nom, sans équipe. « Sales suivis » = les sales dont il traite les
 // leads : un rattachement à une personne la désigne, un rattachement à une équipe est développé en ses membres (la notion d'équipe ne sort pas
 // de la donnée). `people` = les sales connus (groupSales) pour leur photo ; `teams` = /api/v1/teams ; `perf` = setterPerfIndex.
 export function listSetters(list, { people = [], teams = [], perf = null } = {}) {

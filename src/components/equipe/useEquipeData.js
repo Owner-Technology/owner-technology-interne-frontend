@@ -3,7 +3,7 @@
 // Lecture des données de la page Équipe, sans rien de superflu (lecture seule, routes existantes) :
 //   · sales       : /users/assignable + /teams                    (liste des commerciaux et de leurs équipes)
 //   · perf        : /leaderboard/stats (mois en cours)            (ventes du mois par commercial ; facultatif)
-//   · setters     : /users/setters-overview                       (liste des setters et des sales qu'ils suivent)
+//   · setters     : /users + /users/setters-overview              (tous les setters actifs, et les sales qu'ils suivent)
 //   · setterPerf  : /leaderboard/setters (mois en cours)          (RDV posés / qualifiés / ventes par setter ; facultatif)
 // Chaque vue ne charge QUE ses données ; une seule lecture à la fois par clé ; les données lues sont gardées 30 s en mémoire (revenir
 // sur la page s'affiche aussitôt, sans écran de chargement) puis relues en arrière-plan ; un échec ne masque jamais des données déjà
@@ -11,7 +11,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import apiClient from '../../services/apiClient';
-import { sellerIndex, setterPerfIndex } from './equipeData';
+import { allSetters, sellerIndex, setterPerfIndex } from './equipeData';
 
 const FRESH_MS = 30000;
 const cache = new Map();     // clé → { who, data, at } (who = compte connecté : rien ne passe d'un compte à l'autre)
@@ -34,7 +34,14 @@ const loaders = {
     return { users: list(usersResp, 'users'), teams: list(teamsResp, 'teams') };
   },
   async perf() { return { index: sellerIndex(await apiClient.getLeaderboardStats('current_month')) }; },
-  async setters() { return list(await apiClient.getSettersOverview(), 'setters'); },
+  async setters() {
+    const [overview, accounts] = await Promise.all([
+      apiClient.getSettersOverview(),
+      // Réservée aux administrateurs. Pour eux, un échec reste une erreur : jamais une liste incomplète sans le dire.
+      apiClient.getUser()?.role === 'admin' ? apiClient.getUsers() : null,
+    ]);
+    return allSetters(accounts, list(overview, 'setters'));
+  },
   async setterPerf() { return { index: setterPerfIndex(await apiClient.get('/api/v1/leaderboard/setters?period=current_month')) }; },
 };
 

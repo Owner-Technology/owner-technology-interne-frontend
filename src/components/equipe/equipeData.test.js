@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  absentees, countPeople, fmtDay, groupSales, initialsOf, isTestOrAdmin, isTestSetter, legibleOnWhite, listSetters, salesSheetPath, sellerIndex, setterPerfIndex, setterSheetPath, withSales,
+  absentees, allSetters, countPeople, fmtDay, groupSales, initialsOf, isTestOrAdmin, isTestSetter, legibleOnWhite, listSetters, salesSheetPath, sellerIndex, setterPerfIndex, setterSheetPath, withSales,
 } from './equipeData.js';
 
 const user = (id, full_name, extra = {}) => ({ id, full_name, role: 'sales', email: `${id}@example.test`, avatar_url: null, ...extra });
@@ -90,6 +90,17 @@ test('deactivated accounts are never listed, sales or setters', () => {
   assert.deepEqual(groupSales(users, []).flatMap((g) => g.members.map((m) => m.name)), ['Alice Durand', 'Dan Moreau']);
   const out = listSetters([{ id: 's1', full_name: 'Alix Renard', email: 'a@example.test' }, { id: 's2', full_name: 'Bia Neuf', email: 'b@example.test', is_active: false }]);
   assert.deepEqual(out.map((s) => s.name), ['Alix Renard']);
+});
+
+test('setters: every active setter account is listed, even without any assignment; deactivated and other roles are not', () => {
+  const account = (id, full_name, extra = {}) => ({ id, full_name, email: `${id}@example.test`, role: 'setter', is_active: true, ...extra });
+  const accounts = [account('s1', 'Alix Renard'), account('s2', 'Bia Neuf'), account('s3', 'Cyr Parti', { is_active: false }), account('v1', 'Dan Moreau', { role: 'sales' }), account('m1', 'Eli Chef', { role: 'setter_manager' })];
+  const overview = [{ id: 's1', full_name: 'Alix Renard', assignments: [{ target_type: 'user', target_label: 'Dan Moreau', manual_only: true }] }];
+  const out = listSetters(allSetters(accounts, overview));
+  assert.deepEqual(out.map((s) => s.name), ['Alix Renard', 'Bia Neuf', 'Eli Chef']);
+  assert.deepEqual(out[0].served.map((p) => p.name), ['Dan Moreau']);
+  assert.deepEqual([out[1].served, out[1].modes], [[], []]);
+  assert.equal(allSetters(null, overview), overview);
 });
 
 test('sales: role label only for roles that stand out, absence date kept', () => {
