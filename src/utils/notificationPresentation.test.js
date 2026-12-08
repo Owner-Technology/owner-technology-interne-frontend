@@ -81,3 +81,7 @@ test("audit du 22/11/2026 : un bouton seulement vers une page ouverte au rôle",
   assert.equal(notificationTarget({ type: 'perf_alert', data: {} }, 'head_of_sales'), '/tracking-sheet?view=kpis');
   assert.equal(notificationTarget({ type: 'perf_alert', data: {} }, 'sales'), null);
 });
+test('a ticket notification opens its ticket on the Tickets page',()=>{
+  assert.equal(notificationTarget({type:'ticket',data:{number:12}},'sales'),'/tickets?t=12');
+  assert.equal(notificationTarget({type:'ticket',data:{}},'optilex'),'/tickets');
+});

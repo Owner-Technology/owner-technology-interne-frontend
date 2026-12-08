@@ -45,6 +45,8 @@ export function notificationTarget(notif, role) {
   // Client sorti repassé dans un état actif (dev 18/11/2026) : sa fiche Finance, où la facturation décide de la reprise.
   if (notif.type === 'finance_resume_after_exit') return notif.data?.path || '/tracking-finance';
   if (notif.type === 'sheet_invitation') return '/tracking-sheet?view=notifications';
+  // Ticket (08/12/2026) : nouveau ticket pour le pôle tech, statut ou message pour le demandeur ; la fiche s'ouvre sur lui.
+  if (notif.type === 'ticket') return notif.data?.number != null ? `/tickets?t=${encodeURIComponent(String(notif.data.number))}` : '/tickets';
   // Audit du 22/11/2026 : un bouton là où la notification n'en avait pas, seulement vers une page ouverte au rôle.
   // Alerte du pool (réactivité ou traitement) : la vue « Barrage répondeur » de la sheet des sales.
   if (notif.type === 'pool_lead') return SALES_SHEET_ROLES.includes(role) ? '/tracking-sheet?view=common_pool' : null;
