@@ -42,6 +42,9 @@ import { sharedEmailOptions } from "../utils/boardContacts.js";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { CalendarCheck, CircleDashed, CloudSun, FileSignature, Maximize2, Minimize2, Scale, Store, UserRound } from "lucide-react";
 import apiClient from "../services/apiClient";
+import BoardStatistics, { StatisticsPeriod } from "../components/boardStatistics/BoardStatistics.jsx";
+import useStatisticsPeriod from "../components/boardStatistics/useStatisticsPeriod.js";
+import { Segmented } from "./TrackingSheetFinance/statistics/parts.jsx";
 import { isReadOnlyViewer, READ_ONLY_PROPS, READ_ONLY_TITLE } from "../utils/readOnlyRoles";
 import { boardViewRole, isBoardReadGrantee } from "../utils/boardAccess";
 // Météo client : primitives partagées avec la météo d'onboarding (fiche d'intégration, parcours).
@@ -85,6 +88,7 @@ export const ETAT_STYLE = {
 // Dev 2026-10-27 : l'onglet « RDV intégration à venir » (et son sous-filtre « En retard ») n'est plus utile,
 // il sort de la barre ; « En cours de liquidation » y entre à sa place. L'alerte et le badge « En retard »
 // d'une ligne restent (boardPredicates).
+const VIEWS = [{ key: "board", label: "Board" }, { key: "stats", label: "Statistiques" }];
 const PRIMARY_TABS = ["Tous", "Signé", "Attente Opti'Lex", "En cours de résiliation", "En cours de rétractation", "En cours de liquidation"];
 const SECONDARY_CATS = ["Résiliation", "Rétractation", "Self-Résiliation", "Liquidation", "Pause", "Renouvellement client", "Inactifs", "En cours", "En attente", "Sans suite"];
 // Onglets à logique de tri PROPRE (pas le tri "entré le plus récemment dans l'état") : tout le
@@ -1428,6 +1432,14 @@ export default function OptilexBoard({ embed = false }) {
   const [readOnly] = useState(isBoardReadOnly);
   const requestedClient = searchParams.get('client');
   const requestedFocus = searchParams.get('focus');
+  // Onglets de la page (comme Gestion des ads) : le tableau des clients, ou leurs statistiques (?vue=statistiques).
+  const pageView = searchParams.get('vue') === 'statistiques' ? 'stats' : 'board';
+  const setPageView = useCallback((next) => setSearchParams((p) => {
+    const q = new URLSearchParams(p);
+    if (next === 'stats') q.set('vue', 'statistiques'); else q.delete('vue');
+    return q;
+  }, { replace: true }), [setSearchParams]);
+  const statsPeriod = useStatisticsPeriod();
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [etatFilter, setEtatFilter] = useState("Signé");   // onglet primaire actif (défaut Signé, décision dev 2026-08-25)
@@ -2034,6 +2046,8 @@ export default function OptilexBoard({ embed = false }) {
       <style>{CSM_CSS}</style>
       <style>{BULK_CSS}</style>
       <style>{`
+        .ob-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:14px;min-height:40px}
+        .ob-views{margin:0 0 18px}
         .ob-alert-chip .ob-chip-ic{color:var(--al-ink)}
         .ob-alert-chip.is-on{background:var(--al-tile);border-color:transparent;color:var(--al-ink)}
         .ob-alert-chip.is-on .ob-n{color:var(--al-ink)}
@@ -2661,7 +2675,16 @@ export default function OptilexBoard({ embed = false }) {
           </motion.div>
         )}
       </AnimatePresence>
-      <div style={{ fontSize: 24, fontWeight: 500, letterSpacing: "-0.02em", color: NAVY, marginBottom: 18 }}>Board Cabinet partenaire</div>
+      <div className="ob-head">
+        <div style={{ fontSize: 24, fontWeight: 500, letterSpacing: "-0.02em", color: NAVY }}>Board Cabinet partenaire</div>
+        {pageView === 'stats' && <StatisticsPeriod {...statsPeriod} />}
+      </div>
+      <div className="fst-root fst-embed ob-views">
+        <Segmented value={pageView} onChange={setPageView} label="Vue" options={VIEWS} />
+      </div>
+      {pageView === 'stats' && <BoardStatistics range={statsPeriod.range} />}
+      {/* Le tableau reste monté sous l'onglet Statistiques : filtres, défilement et fiche ouverte sont retrouvés au retour. */}
+      <div hidden={pageView === 'stats'}>
       {/* Barre de filtres (dev 28/10/2026 : « séparer les choses ») : trois familles nommées, chacune sa forme.
           États = contrôle segmenté (la pastille glisse d'un onglet à l'autre), Météo = puces à bascule,
           Affiner = menus. Le filtrage ne change pas : mêmes onglets, mêmes unions, mêmes menus qu'avant. */}
@@ -2958,6 +2981,8 @@ export default function OptilexBoard({ embed = false }) {
             </motion.div>
           </AnimatePresence>
         )}
+      </div>
+
       </div>
 
       <BoardCsmContext.Provider value={csmContext}>

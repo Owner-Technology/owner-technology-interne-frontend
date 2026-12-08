@@ -1,0 +1,74 @@
+/* Statistiques du board : la grille et les cartes de Gestion des ads (cockpit.css), plus ce qui leur est propre (préfixe bst-). */
+.bst-root { font-size: 13.5px; }
+.bst-period { display: flex; justify-content: flex-end; }
+.bst-period .fst-period { margin: 0; }
+.cp-big.is-alert { color: #8f1f1a; }
+.cp-box.bst-side { grid-column: span 5; }
+@media (max-width: 1100px) { .cp-box.bst-side { grid-column: span 12; } }
+
+/* Ligne serrée (dessin des canaux de Gestion des ads) : pastille, libellé, nombre, part, chevron. */
+.cp-channel.bst-line { grid-template-columns: minmax(0, 1fr) auto 44px 16px; padding: 6px 0; }
+.cp-channel.bst-line:disabled { cursor: default; opacity: .5; }
+.bst-line-name { display: inline-flex; align-items: center; gap: 9px; min-width: 0; font-size: 13.5px; }
+.bst-foot { align-self: flex-start; margin-top: -4px; padding: 0; border: 0; background: none; font: inherit; font-size: 12.5px;
+  color: var(--muted); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); cursor: pointer; }
+.bst-foot:hover { color: var(--ink-2); }
+.bst-more { margin-top: 10px; }
+
+/* Tableaux de détail (mois par mois, par sales) : filets fins, chiffres alignés à droite, une ligne ouvre ses clients. */
+.bst-table { display: flex; flex-direction: column; }
+.bst-tr { display: grid; gap: 12px; align-items: center; padding: 9px 4px; border: 0; border-top: 1px solid var(--line-soft); background: none;
+  font: inherit; font-size: 13.5px; color: inherit; text-align: left; }
+.bst-tr > :not(:first-child) { text-align: right; }
+.bst-tr.is-head { border-top: 0; padding-top: 0; font-size: 12px; color: var(--muted); }
+.bst-tr.is-link { cursor: pointer; border-radius: 10px; transition: background .15s var(--ease); }
+.bst-tr.is-link:hover { background: var(--hover, #f7f5f2); }
+.bst-tr.is-link:hover + .bst-tr { border-top-color: transparent; }
+.bst-tr.is-total { border-top: 1px solid var(--line); font-weight: 500; }
+.bst-tr small { color: var(--muted); font-size: 12px; }
+.bst-tr b { font-weight: 500; }
+.bst-tr .cp-channel-go { justify-self: end; }
+.bst-month-tr { grid-template-columns: minmax(96px, 1fr) 46px 76px 54px 40px 118px 130px 42px 15px; gap: 10px; }
+.bst-tr.is-head > * { white-space: nowrap; }
+.bst-sales-tr { grid-template-columns: minmax(170px, 1.6fr) minmax(44px, .5fr) minmax(60px, .7fr) minmax(80px, 1.2fr) minmax(54px, .6fr)
+  minmax(44px, .5fr) minmax(70px, .8fr) minmax(70px, .8fr) minmax(44px, .5fr) 15px; }
+.bst-compact .bst-sales-tr { grid-template-columns: minmax(150px, 1.6fr) repeat(2, minmax(44px, .6fr)) minmax(54px, .7fr) minmax(44px, .5fr) minmax(44px, .5fr) 15px; }
+.bst-compact .bst-sales-tr > :nth-child(4), .bst-compact .bst-sales-tr > :nth-child(7), .bst-compact .bst-sales-tr > :nth-child(8) { display: none; }
+.bst-rank-who { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.bst-rank-who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bst-muted { color: var(--muted); }
+.bst-out { color: #b3261e; }
+
+/* Sorties : trois tableaux côte à côte. */
+.cp-box.bst-full { grid-column: span 12; }
+.bst-exits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; }
+.cp-tr.bst-exit-tr { grid-template-columns: minmax(0, 1fr) 56px 52px; padding: 7px 0; }
+.cp-tr.bst-exit-tr.is-head { padding-top: 0; }
+button.cp-tr.bst-exit-tr { width: 100%; border: 0; border-top: 1px solid var(--line-soft); background: none; font: inherit; font-size: 13.5px; color: inherit;
+  text-align: left; cursor: pointer; transition: background .15s var(--ease); }
+button.cp-tr.bst-exit-tr:hover:not(:disabled) { background: var(--hover, #f7f5f2); }
+button.cp-tr.bst-exit-tr:disabled { cursor: default; }
+@media (max-width: 1100px) { .bst-exits { grid-template-columns: 1fr; gap: 18px; } }
+
+/* Liste de clients du panneau de droite. */
+.bst-portal { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; }
+.bst-client { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 10px 0; }
+.bst-client + .bst-client { border-top: 1px solid var(--line-soft); }
+.bst-client-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.bst-client-main b { font-size: 13.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bst-client-main span { font-size: 12px; color: var(--muted); }
+.bst-client-tags { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 62%; }
+.bst-client-main .bst-status { display: inline-flex; align-items: center; gap: 7px; margin-top: 2px; font-size: 12.5px; color: var(--ink-2); white-space: normal; }
+.bst-delay { font-size: 13px; font-weight: 500; }
+.bst-retry { margin-left: 8px; border: 0; background: none; color: var(--ink); text-decoration: underline; cursor: pointer; font: inherit; }
+
+@media (max-width: 1100px) {
+  .bst-sales-tr { grid-template-columns: minmax(150px, 1.6fr) repeat(2, minmax(44px, .6fr)) minmax(54px, .7fr) minmax(44px, .5fr) minmax(44px, .5fr) 15px; }
+  .bst-sales-tr > :nth-child(4), .bst-sales-tr > :nth-child(7), .bst-sales-tr > :nth-child(8) { display: none; }
+}
+@media (max-width: 720px) {
+  .bst-month-tr { grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(40px, .8fr)) 15px; }
+  .bst-month-tr > :nth-child(3), .bst-month-tr > :nth-child(6), .bst-month-tr > :nth-child(7), .bst-month-tr > :nth-child(8) { display: none; }
+  .bst-client { flex-direction: column; align-items: flex-start; }
+  .bst-client-tags { justify-content: flex-start; max-width: none; }
+}

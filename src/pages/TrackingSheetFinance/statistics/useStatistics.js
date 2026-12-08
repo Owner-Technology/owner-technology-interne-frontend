@@ -1,6 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import apiClient from '../../../services/apiClient.js';
 import { dayQuery, rangeQuery } from './period.js';
+
+// Adresse des lectures : la Finance par défaut ; le board lit les mêmes chiffres par sa propre route (ses rôles n'ont pas la Finance).
+export const StatisticsSource = createContext('/api/v1/finance-statistics');
 
 // Une lecture des Statistiques Finance sur une période. Pendant un changement de période, les chiffres précédents
 // restent à l'écran (estompés par la carte) au lieu de laisser un trou ; seule la dernière demande compte.
@@ -12,11 +15,12 @@ export function useStatistic(name, range, days = null) {
   const dayFrom = days?.from || null;
   const dayTo = days?.to || null;
   const query = dayFrom ? dayQuery({ from: dayFrom, to: dayTo }) : rangeQuery(range);
+  const source = useContext(StatisticsSource);
 
   useEffect(() => {
     const mine = ++latest.current;
     setState((previous) => ({ ...previous, loading: true, error: null }));
-    apiClient.get(`/api/v1/finance-statistics/${name}?${query}`)
+    apiClient.get(`${source}/${name}?${query}`)
       .then((data) => {
         if (mine !== latest.current) return;
         // Le serveur rappelle les jours qu'il a lus (`period.days`). Un serveur qui les ignorerait enverrait des mois entiers sous une
@@ -30,7 +34,7 @@ export function useStatistic(name, range, days = null) {
       .catch((error) => {
         if (mine === latest.current) setState((previous) => ({ ...previous, loading: false, error: error?.message || 'Lecture impossible.' }));
       });
-  }, [name, query, attempt, dayFrom, dayTo]);
+  }, [source, name, query, attempt, dayFrom, dayTo]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   return { ...state, retry };
