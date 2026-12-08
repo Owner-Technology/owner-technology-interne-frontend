@@ -73,6 +73,20 @@ const subject = (source, alert) => (alert.kind === "team"
 export function alertText(source, alert) {
   const month = monthName(alert.month), paidOn = dayMonthLabel(alert.payDate);
   const paidWith = `versée avec la paie ${ofMonth(month)}${paidOn ? ` le ${paidOn}` : ""}`;
+  // Écart voulu : il vient d'un choix fait dans la page (vente, part d'équipe, palier du mois), pour retomber sur ce
+  // qui a vraiment été versé (alert.chosen, posé par le serveur).
+  if (alert.chosen && alert.type === "moved") {
+    return { chosen: true, title: "Déplacée dans la page", amount: alert.paid?.amount, subject: subject(source, alert),
+      detail: `${paidWith} selon la photo de la paie ; un choix fait dans la page la compte en ${monthName(alert.toMonth)}.` };
+  }
+  if (alert.chosen && alert.type === "removed") {
+    return { chosen: true, title: "Retirée dans la page", amount: alert.paid?.amount, subject: subject(source, alert),
+      detail: `${paidWith} selon la photo de la paie ; un choix fait dans la page la retire de cette paie.` };
+  }
+  if (alert.chosen && alert.type === "added") {
+    return { chosen: true, title: "Ajoutée dans la page", amount: alert.now?.amount, subject: subject(source, alert),
+      detail: `comptée dans la paie ${ofMonth(month)} par un choix fait dans la page.` };
+  }
   switch (alert.type) {
     case "moved":
       return { title: "Paiement redaté après la paie", amount: alert.paid?.amount, subject: subject(source, alert),

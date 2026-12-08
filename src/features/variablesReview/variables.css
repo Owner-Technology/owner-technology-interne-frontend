@@ -7,6 +7,21 @@
   --vr-bg: #f4f2ef;
   --vr-card: #ffffff;
   --vr-sunken: #f4f2ee;
+  --vr-paper: #fbfaf6;
+  --vr-sand: #e6dfd2;
+  --vr-sand-strong: #d8cfbf;
+  --vr-total: #a8a195;
+  /* Barre du versé et pastilles du bilan : une encre par composante, vert sourd pour les ventes d'avant payées. */
+  --vr-seg-month: #2b2927;
+  --vr-seg-tier: #4a4540;
+  --vr-seg-team: #6f685e;
+  --vr-seg-fixed: #9c9385;
+  --vr-seg-bonuses: #c3baab;
+  --vr-seg-remainder: #dbd3c6;
+  --vr-seg-before: #7f9f88;
+  --vr-seg-held: #9d9890;
+  --vr-paper-edge: rgba(28, 27, 25, 0.28);
+  --vr-slot: rgba(28, 27, 25, 0.16);
   --vr-border: #ece9e4;
   --vr-border-strong: #dfdad2;
   --vr-text: #1c1b19;
@@ -52,6 +67,20 @@
   --vr-bg: #13141b;
   --vr-card: #1c1d26;
   --vr-sunken: #191a22;
+  --vr-paper: #24252f;
+  --vr-sand: #3a3c4b;
+  --vr-sand-strong: #4a4d5f;
+  --vr-total: #6f7488;
+  --vr-seg-month: #eef0f6;
+  --vr-seg-tier: #ccd1de;
+  --vr-seg-team: #a6adc0;
+  --vr-seg-fixed: #7d8396;
+  --vr-seg-bonuses: #5a5f73;
+  --vr-seg-remainder: #43475a;
+  --vr-seg-before: #6cc493;
+  --vr-seg-held: #7d8396;
+  --vr-paper-edge: rgba(255, 255, 255, 0.16);
+  --vr-slot: rgba(0, 0, 0, 0.5);
   --vr-border: #2a2c38;
   --vr-border-strong: #353848;
   --vr-text: #eef0f6;
@@ -97,34 +126,26 @@
 /* Page */
 .vr-embedded { min-height: calc(100vh - 64px); }
 .vr-main { padding: 22px 28px 64px; max-width: 1760px; margin: 0 auto; }
-.vr-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 20px; }
-.vr-heading h1 { margin: 0; font-size: 26px; font-weight: 500; letter-spacing: -0.022em; line-height: 1.15; color: var(--vr-text); }
-.vr-sub { margin: 5px 0 0; font-size: 14px; color: var(--vr-muted); }
-.vr-heading-actions { display: flex; align-items: center; gap: 12px; }
 .vr-layout { display: grid; grid-template-columns: 252px minmax(0, 1fr); gap: 18px; align-items: start; }
 .vr-content { min-width: 0; display: flex; flex-direction: column; gap: 18px; container: vr-content / inline-size; }
 .vr-card { background: var(--vr-card); border: 1px solid var(--vr-border); border-radius: 22px; box-shadow: var(--vr-shadow); }
 .vr-card-title { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 16px; font-weight: 500; letter-spacing: -0.012em; }
 .vr-card-title svg { width: 30px; height: 30px; padding: 7.5px; border-radius: 50%; background: var(--vr-accent-soft); color: var(--vr-soft); flex: none; }
 
-/* En-tête de la personne : identité et actions, puis les trois chiffres côte à côte (comme la carte de la page Leads). */
-.vr-hero { padding: 20px 24px 22px; }
-.vr-hero-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.vr-hero-figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 18px; }
-.vr-hero-figures .vr-figure { gap: 8px; padding: 2px 28px 0; border-left: 1px solid var(--vr-border); }
-.vr-hero-figures .vr-figure:first-child { padding-left: 0; border-left: 0; }
-/* Chiffres lisibles : approche normale (l'espace des milliers reste visible), interligne et marges larges. */
-.vr-hero .vr-total { font-size: 32px; font-weight: 500; letter-spacing: 0; line-height: 1.15; }
-.vr-hero .vr-figure:not(.main) .vr-total { font-size: 26px; margin-top: 5px; }
-.vr-hero .vr-figure-note { line-height: 1.5; }
-.vr-figure-part { white-space: nowrap; }
-.vr-hero .vr-total.soft { color: var(--vr-soft); }
-.vr-hero .vr-tier-validate { margin: 18px 0 0; }
+.vr-segments { position: relative; }
+.vr-segments > .vr-tier-validate-spinner { position: absolute; left: 100%; top: 50%; margin: -9px 0 0 12px; }
+.vr-tier-validate { position: relative; }
+.vr-tier-validate > .vr-tier-validate-spinner { position: absolute; left: 100%; top: 50%; margin: -9px 0 0 12px; }
+/* Recalcul après un choix de palier : le versé et ses chiffres s'estompent jusqu'à la réponse du serveur. */
+.vr-balance-amount, .vr-balance-under b, .vr-paybar { transition: opacity 0.18s ease; }
+.vr-app:has(.vr-bilan-tier .busy) :is(.vr-balance-amount, .vr-balance-under b, .vr-paybar) { opacity: 0.4; }
+.vr-hero .vr-identity { gap: 10px; }
+.vr-hero .vr-identity h2 { font-size: 15px; letter-spacing: -0.01em; }
+.vr-hero .vr-identity-meta { margin-top: 1px; }
 
 /* Le calcul à gauche, ses ventes à droite : la ligne cliquée montre ses ventes sans quitter le calcul des yeux. */
-.vr-split { display: grid; grid-template-columns: minmax(400px, 1fr) minmax(0, 1.25fr); gap: 18px; align-items: start; }
-.vr-calc-card { position: sticky; top: var(--vr-stick, 16px); padding: 20px 12px 16px; }
-.vr-calc-card > .vr-card-title { padding: 0 12px 12px; }
+.vr-split { display: grid; grid-template-columns: minmax(360px, 5fr) minmax(0, 7fr); gap: 16px; align-items: start; }
+.vr-calc-card { position: sticky; top: var(--vr-stick, 16px); padding: 20px 12px 14px; }
 .vr-calc-caisse { margin-top: 14px; padding-top: 6px; border-top: 1px solid var(--vr-border); }
 .vr-pay-subgroup { display: block; padding: 8px 12px 2px; font-size: 12px; color: var(--vr-muted); }
 .vr-pane { position: sticky; top: var(--vr-stick, 16px); min-width: 0; scroll-margin-top: 16px; }
@@ -142,6 +163,8 @@
   position: absolute; inset: 0; border-radius: 11px; background: #faf9f8;
   box-shadow: inset 0 0 0 1px #fff, 0 1px 2px rgba(50, 40, 30, 0.12), 0 3px 8px -3px rgba(50, 40, 30, 0.14);
 }
+.vr-dark .vr-pane-tabs { background: var(--vr-sunken); box-shadow: inset 0 0 0 1px var(--vr-border); }
+.vr-dark .vr-pane-thumb { background: var(--vr-accent-soft-2); box-shadow: none; }
 
 /* Boutons */
 .vr-button {
@@ -247,7 +270,9 @@
 .vr-search input { flex: 1; min-width: 0; height: 34px; border: 0; outline: 0; background: transparent; font-size: 12.5px; }
 .vr-search input:focus-visible { box-shadow: none; }
 .vr-search input::placeholder { color: var(--vr-muted); }
-.vr-search.compact { margin-left: auto; width: 190px; }
+.vr-search.compact { margin-left: auto; flex: 0 1 190px; min-width: 120px; }
+.vr-sales-head .vr-month { margin-left: auto; box-shadow: none; }
+.vr-sales-head .vr-month + .vr-search.compact, .vr-sales-head .vr-month + .vr-sales-action { margin-left: 0; }
 .vr-search.compact input { height: 30px; }
 .vr-team-list { overflow-y: auto; min-height: 0; margin: 0 -4px; padding: 0 4px 8px; scrollbar-width: thin; }
 /* Pendant un FLIP, deux lignes peuvent se croiser : chaque ligne est un bloc opaque isolé
@@ -295,7 +320,13 @@
 /* Brut du mois en ticket de caisse : libellé, nombre de ventes, montant, action, colonnes alignées sur toutes les
    lignes (subgrid) ; détail « dont » en retrait, sous-total « Brut » en pointillés, net « Va toucher » en double trait.
    Le padding d'une ligne se retranche des pistes du bord : 28 px = icône de 16 px + 12 px de padding. */
-.vr-ticket { display: grid; grid-template-columns: minmax(0, 1fr) auto 22px; column-gap: 12px; }
+.vr-ticket { display: grid; grid-template-columns: minmax(0, 1fr) auto 28px; column-gap: 0; }
+.vr-ticket-go { justify-self: end; }
+.vr-ticket-label.item { display: grid; gap: 1px; }
+.vr-ticket-name { display: flex; align-items: baseline; gap: 4px 8px; min-width: 0; }
+.vr-ticket-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.vr-ticket-meta small { font-size: 11.5px; }
+.vr-ticket-line.sub .vr-ticket-amount { padding-left: 12px; }
 .vr-ticket-line {
   grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: baseline;
   padding: 8px 12px; border: 0; border-radius: 8px; background: transparent; text-align: left; color: var(--vr-text); font: inherit;
@@ -347,7 +378,7 @@ button.vr-ticket-line:hover:not(:disabled) .vr-ticket-go { color: var(--vr-accen
 
 /* Ventes */
 .vr-sales { margin-top: 26px; }
-.vr-sales-head { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+.vr-sales-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 6px; margin-bottom: 10px; }
 .vr-sales-head h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; font-weight: 500; }
 .vr-count { padding: 1px 8px; border-radius: 999px; background: var(--vr-accent-soft); color: var(--vr-accent); font-size: 11px; font-weight: 500; }
 .vr-table-card { overflow: hidden; }
@@ -484,11 +515,26 @@ button.vr-group:hover { background: color-mix(in srgb, var(--vr-sunken) 60%, var
 /* Fenêtres */
 .vr-overlay { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 24px; }
 .vr-backdrop { position: absolute; inset: 0; background: var(--vr-backdrop); backdrop-filter: blur(3px); }
-.vr-dialog {
-  position: relative; width: min(560px, 100%); max-height: calc(100vh - 48px); overflow: auto; border: 1px solid var(--vr-border);
-  border-radius: 16px; background: var(--vr-card); color: var(--vr-text); box-shadow: var(--vr-shadow-pop);
+.vr-dialog-frame { position: relative; width: min(560px, 100%); }
+.vr-dialog-frame.wide { width: min(760px, 100%); }
+/* La carte de la fenêtre : dessinée à part pour naître du bouton qui l'ouvre (voir Modal, ui.jsx). */
+.vr-dialog-shell {
+  position: absolute; left: 0; top: 0; width: 100%; height: 100%; box-sizing: border-box; border: 1px solid var(--vr-border);
+  border-radius: 16px; background: var(--vr-card); box-shadow: var(--vr-shadow-pop); pointer-events: none;
 }
-.vr-dialog.wide { width: min(760px, 100%); }
+.vr-dialog { position: relative; width: 100%; max-height: calc(100vh - 48px); overflow: auto; border-radius: 16px; color: var(--vr-text); }
+/* Le contenu monte une fois la carte presque posée : titre, puis chaque bloc, puis les boutons. */
+@keyframes vr-unfold { from { opacity: 0; transform: translateY(10px); } }
+.vr-dialog.deploy > header, .vr-dialog.deploy .vr-form-body > *, .vr-dialog.deploy .vr-dialog-footer, .vr-dialog.deploy .vr-history > article {
+  animation: vr-unfold 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: calc(0.36s + var(--vr-i, 0) * 45ms);
+}
+.vr-dialog.deploy .vr-form-body > :nth-child(1), .vr-dialog.deploy .vr-history > article:nth-child(1) { --vr-i: 1; }
+.vr-dialog.deploy .vr-form-body > :nth-child(2), .vr-dialog.deploy .vr-history > article:nth-child(2) { --vr-i: 2; }
+.vr-dialog.deploy .vr-form-body > :nth-child(3), .vr-dialog.deploy .vr-history > article:nth-child(3) { --vr-i: 3; }
+.vr-dialog.deploy .vr-form-body > :nth-child(4), .vr-dialog.deploy .vr-history > article:nth-child(4) { --vr-i: 4; }
+.vr-dialog.deploy .vr-form-body > :nth-child(n + 5), .vr-dialog.deploy .vr-history > article:nth-child(n + 5) { --vr-i: 5; }
+.vr-dialog.deploy .vr-dialog-footer { --vr-i: 4; }
+@media (prefers-reduced-motion: reduce) { .vr-dialog.deploy * { animation: none !important; } }
 .vr-dialog > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 20px 22px 14px 24px; border-bottom: 1px solid var(--vr-border); }
 .vr-dialog > header h2 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 17px; font-weight: 500; letter-spacing: -0.2px; }
 .vr-dialog-subtitle { margin-top: 4px; font-size: 12px; color: var(--vr-muted); }
@@ -644,9 +690,11 @@ button.vr-group:hover { background: color-mix(in srgb, var(--vr-sunken) 60%, var
 .vr-tier-validate { display: flex; align-items: center; gap: 12px; margin: 4px 0 14px; padding: 12px 14px; border: 1px solid var(--vr-border-strong); border-radius: 12px; background: var(--vr-accent-soft); cursor: pointer; }
 .vr-tier-validate.busy { cursor: progress; }
 .vr-tier-validate-spinner { width: 18px; height: 18px; margin-left: auto; flex: none; border: 2px solid var(--vr-accent-soft-2); border-top-color: var(--vr-accent); border-radius: 50%; animation: vr-spin 0.8s linear infinite; }
-.vr-hero:has(.vr-tier-validate.busy) .vr-total { opacity: 0.45; transition: opacity 0.15s ease; }
 @media (prefers-reduced-motion: reduce) { .vr-tier-validate-spinner { animation-duration: 2s; } }
 .vr-tier-validate-text { display: flex; flex-direction: column; gap: 2px; }
+.vr-tier-mode { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 18px 0 0; }
+.vr-tier-mode .vr-segments { margin-top: 0; }
+.vr-tier-mode.busy { cursor: progress; }
 .vr-tier-validate-text b { font-size: 14px; font-weight: 500; }
 .vr-tier-validate-text small { color: var(--vr-soft); font-size: 12px; }
 
@@ -686,7 +734,133 @@ button.vr-group:hover { background: color-mix(in srgb, var(--vr-sunken) 60%, var
   .vr-split { grid-template-columns: minmax(0, 1fr); }
   .vr-calc-card, .vr-pane { position: static; }
 }
-@media (max-width: 900px) {
-  .vr-hero-figures { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-  .vr-hero-figures .vr-figure { padding: 0; border-left: 0; }
+.vr-ticket-line.sub .vr-ticket-go { align-self: start; margin-top: -3px; }
+
+/* Direction B « Bilan en deux colonnes » (dev 08/12/2026, choisie sur planche après la recherche banques et logiciels
+   de commissions) : cartes à bord fin sans ombre, le versé en grand à gauche, la barre du versé à droite ; dessous, le
+   bilan du fixe au net toujours ouvert à gauche et les ventes à droite, sur la même ligne de départ. */
+.vr-card { border-radius: 14px; box-shadow: none; }
+.vr-hero { padding: 20px 26px 24px; }
+.vr-hero-head { display: flex; align-items: center; gap: 10px; }
+.vr-hero .vr-identity { gap: 10px; }
+.vr-hero .vr-identity h2 { font-size: 15px; letter-spacing: -0.01em; }
+.vr-hero .vr-identity-meta { margin-top: 1px; }
+/* Héros : le net à gauche, les actions en bas à droite, puis la barre du versé sur toute la largeur. */
+.vr-hero-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "balance actions" "bar bar"; gap: 28px 32px; align-items: end; margin-top: 22px; }
+.vr-hero-body .vr-balance { grid-area: balance; }
+.vr-hero-body .vr-actions { grid-area: actions; margin-top: 0; }
+.vr-hero-body .vr-paybar { grid-area: bar; }
+.vr-balance { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.vr-balance-label { font-size: 12.5px; color: var(--vr-soft); }
+.vr-balance-amount { margin: 6px 0 6px; font-size: 48px; font-weight: 500; letter-spacing: -0.035em; line-height: 1.05; color: var(--vr-text); }
+.vr-balance-amount small { margin-left: 1px; font-size: 0.55em; letter-spacing: -0.01em; }
+.vr-balance-under { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12.5px; color: var(--vr-muted); }
+.vr-balance-under .vr-figure { flex-direction: row; align-items: baseline; gap: 6px; }
+.vr-balance-under b { font-weight: 400; color: var(--vr-soft); }
+.vr-actions { display: flex; flex-wrap: nowrap; gap: 8px; margin-top: 20px; }
+.vr-action {
+  display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; border: 1px solid var(--vr-border-strong);
+  border-radius: 8px; background: var(--vr-card); font-size: 13px; color: var(--vr-text); white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s cubic-bezier(.22, 1, .36, 1);
+}
+.vr-action svg { color: var(--vr-soft); flex: none; }
+.vr-action:hover:not(:disabled) { background: var(--vr-sunken); }
+.vr-action:active:not(:disabled) { transform: scale(0.98); }
+.vr-action.main { border-color: var(--vr-accent); background: var(--vr-accent); color: var(--vr-on-accent); }
+.vr-action.main svg { color: var(--vr-on-accent); }
+.vr-action.main:hover:not(:disabled) { background: var(--vr-accent-hover); }
+.vr-action:disabled { cursor: progress; }
+
+/* Barre du versé (PayBar.jsx) : deux zones proportionnelles (versé, en caisse) séparées de 10 px, chacune titrée au-dessus ;
+   dans une zone, les parts sont séparées d'un filet de 2 px ; légende chiffrée en grille dessous. */
+.vr-paybar { min-width: 0; padding-bottom: 2px; }
+.vr-paybar-zones { display: flex; gap: 10px; }
+.vr-paybar-zone { display: grid; gap: 8px; flex: 1 1 0; min-width: 64px; transition: flex-grow 0.6s cubic-bezier(0.22, 1, 0.36, 1); }
+.vr-paybar-zone-label { font-size: 12px; color: var(--vr-soft); white-space: nowrap; }
+.vr-paybar-zone.held .vr-paybar-zone-label { text-align: right; }
+.vr-paybar-track { display: flex; gap: 2px; height: 14px; }
+.vr-paybar-seg {
+  flex: 1 1 0; min-width: 4px; height: 100%; padding: 0; border: 0; border-radius: 3px; background: var(--seg);
+  transition: flex-grow 0.6s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.15s ease;
+}
+.vr-paybar-seg:first-child { border-top-left-radius: 7px; border-bottom-left-radius: 7px; }
+.vr-paybar-seg:last-child { border-top-right-radius: 7px; border-bottom-right-radius: 7px; }
+.vr-paybar-seg.held { background: repeating-linear-gradient(-45deg, var(--seg) 0 2px, color-mix(in srgb, var(--seg) 18%, var(--vr-card)) 2px 5px); }
+.vr-app .vr-paybar-seg:disabled { cursor: default; opacity: 1; }
+.vr-paybar-legend { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 24px; margin: 14px 0 0; padding: 0; list-style: none; }
+.vr-paybar-key {
+  display: grid; grid-template-columns: 10px auto; align-items: center; column-gap: 8px; row-gap: 2px;
+  padding: 0; border: 0; background: none; font: inherit; text-align: left; color: var(--vr-soft); transition: opacity 0.15s ease;
+}
+.vr-paybar-key span { font-size: 12px; white-space: nowrap; }
+.vr-paybar-key b { grid-column: 2; font-size: 14px; font-weight: 500; color: var(--vr-text); }
+.vr-app .vr-paybar-key:disabled { cursor: default; opacity: 1; }
+.vr-paybar-seg.dim, .vr-app .vr-paybar-key.dim { opacity: 0.32; }
+.vr-swatch { width: 10px; height: 10px; border-radius: 3px; background: var(--seg); }
+.vr-swatch.held, .vr-dot.held { background: repeating-linear-gradient(-45deg, var(--seg, var(--vr-seg-held)) 0 1.5px, transparent 1.5px 3.5px); box-shadow: inset 0 0 0 1px var(--seg, var(--vr-seg-held)); }
+@media (prefers-reduced-motion: reduce) { .vr-paybar-zone, .vr-paybar-seg { transition: opacity 0.15s ease; } }
+
+/* Bilan du fixe au net : lignes nues, pastille de la teinte de son segment, montants alignés à droite. */
+.vr-bilan-title { margin: 0; padding: 0 12px 8px; font-size: 13.5px; font-weight: 500; }
+/* Pastille hors du flux, dans la marge gauche : le libellé passe à la ligne sans emporter la pastille. */
+.vr-ticket-line { position: relative; }
+.vr-dot { position: absolute; left: 12px; top: 15px; width: 8px; height: 8px; border-radius: 2px; background: var(--seg); }
+.vr-ticket-line:not(.sub, .note) .vr-ticket-label { padding-left: 18px; }
+.vr-ticket-line.sub .vr-ticket-label { padding-left: 36px; }
+.vr-ticket-line.sub .vr-dot { left: 30px; top: 9px; width: 7px; height: 7px; }
+.vr-ticket-line.note .vr-ticket-label { padding-left: 36px; }
+.vr-ticket-group { padding-left: 30px; }
+/* Nombre de ventes et précision sur la ligne du libellé, comme un relevé. */
+.vr-ticket-label.item { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
+.vr-ticket-meta { display: contents; }
+.vr-ticket-line:is(.total, .subtotal) { border-top-style: solid; border-top-color: var(--vr-border); }
+.vr-ticket-line.net { border-top: 1px solid var(--vr-text); }
+.vr-bilan-tier { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-top: 12px; padding: 14px 12px 2px; border-top: 1px solid var(--vr-border); }
+.vr-bilan-tier .vr-tier-mode, .vr-bilan-tier .vr-tier-validate { margin: 0; }
+.vr-bilan-tier .vr-tier-validate { padding: 6px 12px; border-radius: 10px; }
+
+/* Ventes en opérations sur deux lignes, comme un relevé : le détail tient sur une ligne et se termine par « … » quand
+   la colonne est étroite (le détail complet reste dans la fiche de la vente). */
+.vr-split .vr-line { grid-template-columns: minmax(0, 1fr) 136px 112px; gap: 12px; padding: 11px 18px; }
+.vr-split .vr-line-meta { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.vr-split .vr-line-meta > * { display: inline; }
+
+/* Équipe : une liste silencieuse, la personne ouverte sur un fond teinté. */
+.vr-person-active { border: 0; border-radius: 8px; background: var(--vr-accent-soft-2); }
+.vr-person-text strong { font-weight: 400; font-size: 13px; }
+.vr-person.selected .vr-person-text strong { color: var(--vr-text); font-weight: 500; }
+.vr-person-amount { font-weight: 400; font-size: 13px; }
+
+/* Opérations (dev 08/12/2026 : architecture façon banque) : chaque vente se lit comme une opération de compte, canal
+   dans un rond, statut en texte coloré, « Corriger » au survol (toujours visible sur un écran tactile). */
+.vr-line { padding: 13px 20px; }
+.vr-line .vr-origin { width: 40px; height: 40px; border-radius: 50%; background: var(--vr-sunken); }
+button.vr-line .vr-origin:hover, button.vr-origin:hover { background: var(--vr-accent-soft-2); }
+.vr-line .vr-origin.overridden::after { top: 1px; right: 1px; box-shadow: 0 0 0 2px var(--vr-card); }
+.vr-line-text strong { font-size: 14px; }
+.vr-line-status .vr-badge { padding-left: 0; padding-right: 0; background: transparent; }
+.vr-line-status .vr-status-button { padding: 3px 7px; margin: -3px -7px; }
+.vr-line .vr-amount { font-size: 15px; font-weight: 500; letter-spacing: -0.01em; }
+@media (hover: hover) and (pointer: fine) {
+  .vr-line .vr-fix-button { opacity: 0; transition: opacity 0.15s ease, background-color 0.15s, color 0.15s, border-color 0.15s; }
+  .vr-line:hover .vr-fix-button, .vr-line:focus-within .vr-fix-button { opacity: 1; }
+}
+.vr-line-status .vr-badge { border-color: transparent; box-shadow: none; }
+@media (hover: hover) and (pointer: fine) {
+  .vr-line-status { position: relative; }
+  .vr-line .vr-fix-button { position: absolute; left: 0; top: calc(100% + 3px); }
+}
+/* Poubelle d'une prime : tient dans la piste d'action (16 px + marge), sans mordre sur le montant. */
+.vr-ticket-go .vr-icon { width: 22px; height: 22px; margin: -4px -6px -4px 0; border-radius: 6px; }
+/* Colonne des ventes : statuts sur une ligne, canaux sur la suivante, sans filet vertical. */
+.vr-split .vr-toolbar { row-gap: 6px; }
+.vr-split .vr-chips + .vr-chips { flex-basis: 100%; padding-left: 0; border-left: 0; }
+.vr-split .vr-chip { flex-shrink: 0; white-space: nowrap; }
+/* Panneau des ventes étroit (portable) : client et statut à gauche, montant à droite, comme au-dessous de 1040 px. */
+@container (max-width: 600px) { .vr-split .vr-line { grid-template-columns: minmax(0, 1fr) auto; } }
+/* Héros étroit (portable, colonne unique) : net, actions puis barre, l'un sous l'autre. */
+.vr-hero { container-type: inline-size; }
+@container (max-width: 920px) {
+  .vr-hero-body { grid-template-columns: minmax(0, 1fr); grid-template-areas: "balance" "actions" "bar"; gap: 20px; }
+  .vr-hero-body .vr-actions { flex-wrap: wrap; }
 }

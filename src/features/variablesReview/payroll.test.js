@@ -76,3 +76,14 @@ test("an instant is read at Paris time", () => {
   assert.equal(closedLabel("2026-11-02T08:00:00+00:00"), "2 novembre à 9 h");
   assert.equal(closedLabel(""), "");
 });
+
+test("un écart qui vient d'un choix fait dans la page se lit comme une correction", () => {
+  const source = { profiles: { Ana: { name: "Ana" } } };
+  const base = { month: "2026-11", payDate: "2026-12-01", kind: "own", client: "MALINS", person: "Ana", paid: { amount: "1292.00" } };
+  const moved = alertText(source, { ...base, type: "moved", toMonth: "2026-12", chosen: true });
+  assert.equal(moved.title, "Déplacée dans la page");
+  assert.match(moved.detail, /compte en décembre/);
+  assert.doesNotMatch(moved.detail, /ne pas la reverser/);
+  assert.equal(alertText(source, { ...base, type: "moved", toMonth: "2026-12" }).title, "Paiement redaté après la paie");
+  assert.equal(alertText(source, { ...base, type: "removed", chosen: true }).title, "Retirée dans la page");
+});

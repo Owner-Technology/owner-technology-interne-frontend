@@ -41,7 +41,7 @@ function Chip({ active, count, group, onClick, children }) {
 // ses lignes entrent par un court déplacement en cascade ; la hauteur suit en ressort.
 export function SalesTable({
   readingDay, period, groups, rows, counts, breakdown, filters, onFilters, page, pages, onPage,
-  bodyKey, rowEntry, rowDelay, inline, onInline, onDeal, onEdit, onChoice, tabs,
+  bodyKey, rowEntry, rowDelay, inline, onInline, onDeal, onEdit, onChoice, tabs, month,
 }) {
   const setFilter = (patch) => onFilters({ ...filters, ...patch });
   return (
@@ -60,6 +60,7 @@ export function SalesTable({
             {readingDay && <li>Données CRM lues le {readingDay}.</li>}
           </ul>
         </InfoTip>
+        {month}
         <div className="vr-search compact">
           <Search size={14} />
           <input aria-label="Rechercher un client" placeholder="Client…" value={filters.query} onChange={(e) => setFilter({ query: e.target.value })} />
@@ -242,11 +243,13 @@ export function SaleLine({ row, motionProps, inline, onInline, onDeal, onEdit, o
             <Pencil size={11} />Corriger
           </button>
         )}
-        {row.alerts?.length > 0 && (
+        {row.alerts?.length > 0 && (row.alerts.every((a) => a.chosen) ? (
+          <span className="vr-badge unknown" title={row.alerts.map((a) => `${a.title} : ${a.detail}`).join("\n")}>Corrigée dans la page</span>
+        ) : (
           <span className="vr-badge alert" title={row.alerts.map((a) => `${a.title} : ${a.detail}`).join("\n")}>
             <StatusIcon tone="alert" size={13} />Changée après la paie
           </span>
-        )}
+        ))}
       </div>
       <div role="cell" className="vr-line-amount">
         <button type="button" className="vr-amount vr-num" onClick={() => onEdit(row.ref, editLabel)} title="Modifier ce montant">{amount}</button>

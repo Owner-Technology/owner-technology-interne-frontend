@@ -20,12 +20,11 @@ import { getVisibleSections } from "../utils/sidebarPermissions";
 
 const ALLOWED_ROLES = new Set(["admin", "ceo", "hr", "finance_director"]);
 
-// Même en-tête que le poste de travail : la page ne saute pas quand les données arrivent.
+// Même cadre que le poste de travail : la page ne saute pas quand les données arrivent.
 function WorkbenchStatus({ title, detail, onRetry, busy = false, darkMode = false }) {
   return (
     <div className={`vr-app vr-embedded ${darkMode ? "vr-dark" : ""}`}>
       <div className="vr-workspace"><main className="vr-main">
-        <header className="vr-heading"><div><h1>Variables & rémunérations</h1><p className="vr-sub">Équipe commerciale</p></div></header>
         <div className={`vr-status ${busy ? "busy" : ""}`} role={busy ? "status" : "alert"}>
           {busy && <span className="vr-status-spinner" aria-hidden="true" />}
           <h3>{title}</h3>
