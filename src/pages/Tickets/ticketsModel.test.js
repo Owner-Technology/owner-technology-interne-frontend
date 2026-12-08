@@ -103,11 +103,16 @@ test('GitHub links and pull requests are shown short', () => {
 test('timeline lines say what changed', () => {
   assert.equal(eventText(META, { kind: 'created' }), 'a ouvert le ticket');
   assert.equal(eventText(META, { kind: 'status', data: { to: 'livre' } }), 'a passé le ticket en « Livré »');
-  assert.equal(eventText(META, { kind: 'assign', author: { id: 'u1' }, data: { to: 'u1', to_name: 'Abdel', due_on: '2026-12-10' } }), 'a pris le ticket pour le 10/12/2026');
-  assert.equal(eventText(META, { kind: 'assign', author: { id: 'u2' }, data: { to: 'u1', to_name: 'Abdel' } }), 'a confié le ticket à Abdel');
-  assert.equal(eventText(META, { kind: 'assign', data: { to: null } }), 'a retiré la prise en charge');
+  // Forme envoyée par le serveur : assignee_id, assignee { name }, due_on.
+  const dev = { id: 'u1', name: 'Dev Un' };
+  assert.equal(eventText(META, { kind: 'assign', author: { id: 'u1' }, data: { assignee_id: 'u1', assignee: dev, due_on: '2026-12-10' } }), 'a pris le ticket pour le 10/12/2026');
+  assert.equal(eventText(META, { kind: 'assign', author: { id: 'u2' }, data: { assignee_id: 'u1', assignee: dev } }), 'a confié le ticket à Dev Un');
+  assert.equal(eventText(META, { kind: 'assign', author: { id: 'u2' }, data: { assignee_id: 'u1' } }, [dev]), 'a confié le ticket à Dev Un');
+  assert.equal(eventText(META, { kind: 'assign', data: { assignee_id: null, assignee: null } }), 'a retiré la prise en charge');
   assert.equal(eventText(META, { kind: 'application', data: { to: 'autre' } }), 'a rangé le ticket dans « Autre »');
-  assert.equal(eventText(META, { kind: 'assign', data: { to: null } }, [], { guest: true }), 'a pris le ticket en charge');
+  // Version invité : { taken, due_on }, sans nom.
+  assert.equal(eventText(META, { kind: 'assign', data: { taken: true, due_on: '2026-12-10' } }, [], { guest: true }), 'a pris le ticket en charge pour le 10/12/2026');
+  assert.equal(eventText(META, { kind: 'assign', data: { taken: false, due_on: null } }, [], { guest: true }), 'a remis le ticket en attente');
   assert.equal(eventText(META, { kind: 'push', data: { repo: 'Owner-Technology/owner-technology-interne-backend', sha: 'abcdef123456' } }), 'a poussé backend · abcdef1');
 });
 

@@ -211,27 +211,22 @@ export function eventText(meta, event, people = [], { guest = false } = {}) {
     case 'created': return 'a ouvert le ticket';
     case 'status': return `a passé le ticket en « ${statusLabel(meta, data.to)} »`;
     case 'assign': {
-      // Version invité : le serveur ne nomme pas le preneur.
-      if (guest) return 'a pris le ticket en charge';
-      const who = data.to_name || nameOf(data.to);
+      // Équipe : { assignee_id, assignee: { name }, due_on } ; invité : { taken, due_on }, sans le nom du preneur.
       const due = data.due_on ? ` pour le ${dayLabel(data.due_on)}` : '';
-      if (!who) return 'a retiré la prise en charge';
-      return data.self || data.to === event?.author?.id ? `a pris le ticket${due}` : `a confié le ticket à ${who}${due}`;
+      if (guest) return data.taken === false ? 'a remis le ticket en attente' : `a pris le ticket en charge${due}`;
+      if (!data.assignee_id) return 'a retiré la prise en charge';
+      const who = data.assignee?.name || nameOf(data.assignee_id) || 'un dev';
+      return data.assignee_id === event?.author?.id ? `a pris le ticket${due}` : `a confié le ticket à ${who}${due}`;
     }
     case 'priority': return data.to ? `a mis la priorité « ${priorityLabel(meta, data.to)} »` : 'a remis le ticket à trier';
     case 'file': return `a joint « ${data.file_name || 'un fichier'} »`;
     case 'application': return `a rangé le ticket dans « ${applicationLabel(meta, data.to)} »`;
-    case 'due': return `a prévu la livraison le ${dayLabel(data.to)}`;
     case 'push': return `a poussé ${shortRepo(data.repo)}${data.sha ? ` · ${String(data.sha).slice(0, 7)}` : ''}`;
     case 'github': {
       // PR attachée seule par le serveur (elle cite « T-12 ») ou fusionnée.
       if (data.action === 'linked') return `a ouvert la PR ${shortRepo(data.repo)} #${data.number}`;
       if (data.action === 'merged') return `a fusionné la PR ${shortRepo(data.repo)} #${data.number}`;
-      const added = (data.added || []).length;
-      const removed = (data.removed || []).length;
-      if (added && !removed) return added > 1 ? `a lié ${added} liens GitHub` : 'a lié un lien GitHub';
-      if (removed && !added) return removed > 1 ? `a retiré ${removed} liens GitHub` : 'a retiré un lien GitHub';
-      return 'a mis à jour les liens GitHub';
+      return `a lié la PR ${shortRepo(data.repo)} #${data.number}`;
     }
     default: return event?.body || '';
   }
