@@ -1,6 +1,6 @@
 /* Performance Sales (dev 14/10/2026) : vue d'ensemble, volumes du mois, délai de prise en main. */
 .ps {
-  --ps-bg: #ffffff;
+  --ps-bg: var(--o-page);
   --ps-surface: #f6f7f9;
   --ps-border: #e4e8f0;
   --ps-text: #1e2330;

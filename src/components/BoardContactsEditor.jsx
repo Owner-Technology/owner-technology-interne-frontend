@@ -8,10 +8,10 @@ import apiClient from '../services/apiClient';
 import { sharedOf } from '../utils/boardContacts.js';
 import { WhatsAppTag } from './BoardContactLine.jsx';
 
-const TEXT = '#1c1b19';
-const MUTED = '#8b867e';
-const BORDER = '#ece9e4';
-const NAVY = '#1c1b19';
+const TEXT = 'var(--o-ink)';
+const MUTED = 'var(--o-ink-3)';
+const BORDER = 'var(--o-line-soft)';
+const NAVY = 'var(--o-ink)';
 const RED = '#c5221f';
 
 const KINDS = [
@@ -20,7 +20,7 @@ const KINDS = [
   { kind: 'whatsapp', title: 'Numéros WhatsApp', placeholder: '06 12 34 56 78', type: 'tel' },
 ];
 
-const input = { flex: 1, minWidth: 0, padding: '6px 9px', borderRadius: 8, border: `1px solid ${BORDER}`, fontSize: 12.5, fontFamily: 'inherit', color: TEXT, background: '#fff' };
+const input = { flex: 1, minWidth: 0, padding: '6px 9px', borderRadius: 8, border: `1px solid ${BORDER}`, fontSize: 12.5, fontFamily: 'inherit', color: TEXT, background: 'var(--o-card)' };
 const small = (primary) => ({
   padding: '5px 10px', borderRadius: 7, fontSize: 11.5, fontWeight: 500, fontFamily: 'inherit', cursor: 'pointer',
   border: primary ? 'none' : `1px solid ${BORDER}`, background: primary ? NAVY : 'transparent', color: primary ? '#fff' : MUTED,
@@ -45,7 +45,7 @@ function ContactRow({ kind, contact, busy, onSave, onRemove }) {
     <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', padding: '5px 0', borderBottom: `1px solid ${BORDER}` }}>
       <span style={{ fontSize: 12.5, fontWeight: 500, color: TEXT, overflowWrap: 'anywhere' }}>{contact.value}</span>
       {kind === 'whatsapp' && <WhatsAppTag />}
-      {contact.is_primary && <span style={{ fontSize: 10.5, fontWeight: 500, color: '#0b7a4b' }}>principal</span>}
+      {contact.is_primary && <span style={{ fontSize: 10.5, fontWeight: 500, color: 'light-dark(#0b7a4b, var(--o-green-d))' }}>principal</span>}
       {contact.label && <span style={{ fontSize: 11, color: MUTED }}>{contact.label}</span>}
       <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 6, alignItems: 'baseline' }}>
         {confirm ? (

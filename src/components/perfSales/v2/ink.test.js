@@ -72,8 +72,17 @@ test('tokenHex : jetons résolus selon le mode, couleurs en clair inchangées', 
 test('OWNER et INKS suivent les jetons de owner.css', () => {
   const css = readFileSync(new URL('./owner.css', import.meta.url), 'utf8');
   const block = (selector) => css.slice(css.indexOf(`${selector} {`), css.indexOf('}', css.indexOf(`${selector} {`)));
-  const token = (text, name) => new RegExp(`${name}:\\s*(#[0-9a-f]{3,6})`, 'i').exec(text)?.[1].toLowerCase();
+  // owner.css renvoie aux jetons communs (src/styles/tokens.css, 08/12/2026) : un var(--o-…) se lit dans le bloc du mode.
+  const tokens = readFileSync(new URL('../../../styles/tokens.css', import.meta.url), 'utf8');
+  const tokenBlock = (selector) => tokens.slice(tokens.indexOf(`${selector}`), tokens.indexOf('}', tokens.indexOf(`${selector}`)));
+  const shared = { light: tokenBlock(':root {'), dark: tokenBlock('body.dark-mode {') };
+  const raw = (text, name) => new RegExp(`${name}:\\s*([^;]+);`, 'i').exec(text)?.[1].trim();
+  const resolve = (value, mode) => {
+    const ref = /^var\((--o-[\w-]+)\)$/.exec(value || '');
+    return (ref ? raw(shared[mode], ref[1]) : value)?.toLowerCase();
+  };
   const light = block('body:has(.ps2-owner) .ps2'), dark = block('body:has(.ps2-owner) .ps2.is-dark');
+  const token = (text, name) => resolve(raw(text, name), text === dark ? 'dark' : 'light');
   assert.equal(token(light, '--card'), OWNER.light.card);
   assert.equal(token(light, '--navy'), OWNER.light.navy);
   assert.equal(token(dark, '--card'), OWNER.dark.card);

@@ -15,16 +15,15 @@ import {
   DECLARABLE_TYPES,
   PERIODS,
   STATUSES,
-  todayParis,
-  restrictedFinance,
-  duration,
-  daysLabel,
   rangeLabel,
+  absenceSpan,
+  spanLabel,
 } from "./absenceDates";
+import { loadError, useAbsenceDraft } from "./absenceDraft";
+import { useDialogKeys } from "./dialogKeys";
 import "./absences.css";
 
-const message = (e) =>
-  e?.message || "Impossible de charger les absences. Réessayez.";
+const message = loadError;
 export function StatusBadge({ status = "declared" }) {
   return (
     <span className={`abs-status abs-status-${status}`}>
@@ -35,125 +34,11 @@ export function StatusBadge({ status = "declared" }) {
 
 export function AbsenceForm({ userId, initial, onSaved, onCancel }) {
   const id = useId();
-  const [policy, setPolicy] = useState(null);
-  const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState(() =>
-    initial
-      ? {
-          ...initial,
-          description: initial.description || "",
-          exceptional: false,
-        }
-      : {
-          start_date: todayParis(),
-          end_date: todayParis(),
-          period: "full",
-          absence_type: "absence",
-          description: "",
-          exceptional: false,
-        },
-  );
-  // Une absence existante peut porter un type qui n'est plus proposé (« Congé
-  // vacances ») : on le garde dans la liste le temps de la modifier, sinon le
-  // select afficherait un autre type que celui réellement enregistré.
-  const legacyType =
-    initial?.absence_type && !DECLARABLE_TYPES[initial.absence_type]
-      ? initial.absence_type
-      : null;
-  const typeOptions = legacyType
-    ? { ...DECLARABLE_TYPES, [legacyType]: TYPES[legacyType] || legacyType }
-    : DECLARABLE_TYPES;
-  useEffect(() => {
-    let active = true;
-    setPolicy(null);
-    apiClient
-      .get(`/api/v1/users/${userId}/absence-policy`)
-      .then((p) => {
-        if (active) {
-          setPolicy(p);
-          if (!initial && p.today)
-            setForm((f) => ({ ...f, start_date: p.today, end_date: p.today }));
-        }
-      })
-      .catch((e) => {
-        if (active) setError(message(e));
-      });
-    return () => {
-      active = false;
-    };
-  }, [userId]);
-  const scheduleChanged =
-    !initial ||
-    ["start_date", "end_date", "period", "absence_type"].some(
-      (key) => form[key] !== initial[key],
-    );
-  const restricted =
-    scheduleChanged &&
-    policy?.finance &&
-    restrictedFinance(form.start_date, form.end_date);
-  const vacationBlocked = restricted && form.absence_type === "conge";
-  const exceptional = restricted && !vacationBlocked;
-  const set = (key, value) =>
-    setForm((f) => ({
-      ...f,
-      [key]: value,
-      ...(key === "start_date" && (f.period !== "full" || value > f.end_date)
-        ? { end_date: value }
-        : {}),
-      ...(key === "period" && value !== "full"
-        ? { end_date: f.start_date }
-        : {}),
-    }));
+  const { form, set, policy, error, saving, typeOptions, restricted, vacationBlocked, exceptional, save } =
+    useAbsenceDraft({ userId, initial });
   const submit = async (event) => {
     event.preventDefault();
-    setError("");
-    if (!policy || saving) return;
-    if (form.end_date < form.start_date) {
-      setError("La fin doit être après le début.");
-      return;
-    }
-    if (vacationBlocked) {
-      setError(
-        "Les congés vacances ne sont pas autorisés pendant cette période Finance.",
-      );
-      return;
-    }
-    if (exceptional && (!form.exceptional || !form.description.trim())) {
-      setError("Confirmez le caractère exceptionnel et renseignez le motif.");
-      return;
-    }
-    setSaving(true);
-    try {
-      const payload = {
-        start_date: form.start_date,
-        end_date: form.end_date,
-        period: form.period,
-        absence_type: form.absence_type,
-        description: form.description?.trim() || null,
-      };
-      if (initial)
-        await apiClient.patch(
-          `/api/v1/users/${userId}/unavailability/${initial.id}`,
-          payload,
-        );
-      else if (exceptional)
-        await apiClient.post(`/api/v1/users/${userId}/absence-requests`, {
-          ...payload,
-          exceptional: true,
-        });
-      else
-        await apiClient.post(`/api/v1/users/${userId}/unavailability`, payload);
-      await onSaved(
-        exceptional && !initial
-          ? "Demande envoyée à la direction/RH. Elle ne sera effective qu’après validation."
-          : "Absence enregistrée.",
-      );
-    } catch (e) {
-      setError(message(e));
-    } finally {
-      setSaving(false);
-    }
+    await save(onSaved);
   };
   return (
     <form className="abs-form" onSubmit={submit}>
@@ -181,7 +66,7 @@ export function AbsenceForm({ userId, initial, onSaved, onCancel }) {
         </div>
         <div className="abs-form-grid">
           <label htmlFor={`${id}-start`}>
-            {form.period === "full" ? "Du" : "Le"}
+            {form.period === "full" ? "Premier jour d’absence" : "Le"}
             <input
               id={`${id}-start`}
               type="date"
@@ -192,7 +77,7 @@ export function AbsenceForm({ userId, initial, onSaved, onCancel }) {
           </label>
           {form.period === "full" ? (
             <label htmlFor={`${id}-end`}>
-              Au
+              Dernier jour d’absence
               <input
                 id={`${id}-end`}
                 type="date"
@@ -265,10 +150,7 @@ export function AbsenceForm({ userId, initial, onSaved, onCancel }) {
           />
         </label>
         <div className="abs-form-footer">
-          <span>
-            <strong>{daysLabel(duration(form, policy?.working_days))}</strong>{" "}
-            selon les jours de travail déclarés
-          </span>
+          <strong>{spanLabel(absenceSpan(form, policy?.working_days))}</strong>
           <div>
             {onCancel && (
               <button type="button" className="abs-button" onClick={onCancel}>
@@ -459,7 +341,7 @@ export default function AbsencePanel({
                   </div>
                   <span>
                     {TYPES[row.absence_type]} · {PERIODS[row.period || "full"]}{" "}
-                    · {daysLabel(duration(row, policy?.working_days))}
+                    · {spanLabel(absenceSpan(row, policy?.working_days))}
                   </span>
                   {row.description && <p>{row.description}</p>}
                   {row.review_comment && (
@@ -512,44 +394,10 @@ export default function AbsencePanel({
   );
 }
 
-export function AbsenceDialog({ onClose, onChanged, dark = false }) {
+// Coque de fenêtre : fond, piège de focus, Échap, retour du focus au déclencheur.
+export function Overlay({ label, onClose, dark = false, children }) {
   const dialog = useRef(null);
-  useEffect(() => {
-    const prev = document.activeElement,
-      overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    dialog.current?.focus();
-    const key = (e) => {
-      if (e.key === "Escape") onClose();
-      if (e.key !== "Tab") return;
-      const focusable = [
-        ...dialog.current.querySelectorAll(
-          'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]',
-        ),
-      ].filter(
-        (el) => el.getClientRects().length && !el.closest("fieldset[disabled]"),
-      );
-      const first = focusable[0],
-        last = focusable.at(-1);
-      if (
-        e.shiftKey &&
-        (document.activeElement === first ||
-          document.activeElement === dialog.current)
-      ) {
-        e.preventDefault();
-        last?.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first?.focus();
-      }
-    };
-    document.addEventListener("keydown", key);
-    return () => {
-      document.body.style.overflow = overflow;
-      document.removeEventListener("keydown", key);
-      prev?.focus();
-    };
-  }, [onClose]);
+  useDialogKeys(dialog, onClose);
   return createPortal(
     <div
       className={`abs-ui abs-overlay ${dark ? "abs-dark" : ""}`}
@@ -561,7 +409,7 @@ export function AbsenceDialog({ onClose, onChanged, dark = false }) {
         className="abs-dialog"
         role="dialog"
         aria-modal="true"
-        aria-label="Mes absences"
+        aria-label={label}
         tabIndex={-1}
         ref={dialog}
       >
@@ -572,9 +420,17 @@ export function AbsenceDialog({ onClose, onChanged, dark = false }) {
         >
           <X />
         </button>
-        <AbsencePanel allowManage onChanged={onChanged} dark={dark} />
+        {children}
       </div>
     </div>,
     document.body,
+  );
+}
+
+export function AbsenceDialog({ onClose, onChanged, dark = false }) {
+  return (
+    <Overlay label="Mes absences" onClose={onClose} dark={dark}>
+      <AbsencePanel allowManage onChanged={onChanged} dark={dark} />
+    </Overlay>
   );
 }

@@ -57,7 +57,7 @@ test('le style grisé vise l\'attribut posé par readOnlyProps et est chargé pa
 // Mêmes sections et mêmes identifiants que SIDEBAR_SECTIONS (CeoDashboard.jsx, non importable sous Node).
 const SECTIONS = [
   { key: 'recent', items: ['dashboard', 'my_tracking_sheet'] },
-  { key: 'human', items: ['conges', 'variables', 'work_hours'] },
+  { key: 'human', items: ['variables', 'work_hours'] },
   { key: 'acquisition', items: ['leads_dashboard', 'perf_sales', 'lead_quality', 'leaderboard', 'sales_team', 'setters_stats', 'acquisition_agenda', 'sales_recordings', 'webinar', 'meta_ads', 'funnel_leads', 'leads_management', 'small_leads', 'autoassign', 'sequences', 'bot_ia'] },
   { key: 'finance', items: ['dispatch', 'campaigns'] },
   { key: 'produit', items: ['optilex_board'] },
@@ -70,11 +70,11 @@ test('hr a la barre latérale de finance_director, plus les onglets de la direct
   for (const id of visible('finance_director').flatMap((s) => s.items)) assert.ok(hr.includes(id), id);
 });
 
-test('hr gagne la Finance, les Campagnes, le Board et garde Heures de travail', () => {
+test('hr gagne la Finance, les Campagnes, le Board et garde Heures et absences', () => {
   const ids = visible('hr').flatMap((s) => s.items);
   // « Auto-affectation » n'y est plus : retirée des menus le 19/11 (utils/hiddenPages.js).
   // Leads, Webinaire, Meta Ads, Campagnes et Sub Tickets : au menu des admins seulement depuis le 03/12 (utils/hiddenPages.js).
-  for (const id of ['dashboard', 'dispatch', 'optilex_board', 'sequences', 'work_hours', 'conges', 'variables']) {
+  for (const id of ['dashboard', 'dispatch', 'optilex_board', 'sequences', 'work_hours', 'variables']) {
     assert.ok(ids.includes(id), id);
   }
 });
@@ -150,7 +150,7 @@ test('board : aucune écriture centrale ne part pour un rôle en lecture seule',
   // Rôles en lecture seule, et accès nominatif en lecture du board (utils/boardAccess.js, 03/12/2026).
   assert.match(board, /const isBoardReadOnly = \(\) => \{\s*try \{ const role = \(apiClient\.getUser\(\) \|\| \{\}\)\.role; return isReadOnlyViewer\(role\) \|\| isBoardReadGrantee\(role\); \}/);
   for (const start of [
-    'const patch = useCallback(async (numero, changes) => {',
+    'const patch = useCallback(async (numero, changes, { throwOnError = false } = {}) => {',
     'const changeEtat = useCallback(async (numero, payload) => {',
     'const recordMeteo = useCallback(async (numero, payload) => {',
   ]) {

@@ -8,7 +8,7 @@ import { homeRouteFor } from "../navigation/home.js";
 const ids = (list) => list.map((id) => ({ id, label: id }));
 const SECTIONS = [
   { key: "recent", items: ids(["dashboard", "my_tracking_sheet"]) },
-  { key: "human", items: ids(["conges", "variables", "work_hours"]) },
+  { key: "human", items: ids(["variables", "work_hours"]) },
   { key: "acquisition", items: ids(["leads_dashboard", "perf_sales", "lead_quality", "leaderboard", "sales_team", "setters_stats", "acquisition_agenda",
     "sales_recordings", "webinar", "meta_ads", "campaigns", "funnel_leads", "leads_management", "small_leads", "autoassign", "sequences", "bot_ia"]) },
   { key: "finance", items: ids(["dispatch", "financial_analysis"]) },
@@ -29,13 +29,11 @@ test("Leads, Webinaire, Meta Ads, Campagnes et Sub Tickets : au menu du seul rô
   for (const id of ADMIN_ONLY) assert.ok(visible("admin").includes(id), id);
 });
 
-test("Absence et Heures de travail : direction, admin et RH seulement", () => {
+test("Heures et absences : direction, admin et RH seulement", () => {
   for (const role of ["ceo", "admin", "hr"]) {
-    assert.ok(visible(role).includes("conges"), role);
     assert.ok(visible(role).includes("work_hours"), role);
   }
   for (const role of ["finance_director", "acquisition_director", "head_of_acquisition", "customer_success_manager", "marketing"]) {
-    assert.ok(!visible(role).includes("conges"), role);
     assert.ok(!visible(role).includes("work_hours"), role);
   }
 });
@@ -52,7 +50,7 @@ test("Client Success : Leaderboard et le board (Funnel Leads retiré de tous les
 test("CEO et admin voient tout le menu, sauf les pages retirées des menus", () => {
   for (const role of ["ceo", "admin"]) {
     const v = visible(role);
-    for (const id of ["dashboard", "conges", "work_hours", "dispatch", "optilex_board", "financial_analysis"]) assert.ok(v.includes(id), `${role} ${id}`);
+    for (const id of ["dashboard", "work_hours", "dispatch", "optilex_board", "financial_analysis"]) assert.ok(v.includes(id), `${role} ${id}`);
   }
 });
 

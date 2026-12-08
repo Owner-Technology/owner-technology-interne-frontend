@@ -23,6 +23,11 @@ export default function CeoOptilexBoardView() {
   const navigate = useNavigate();
 
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem("darkMode") === "true");
+  // La page pose elle-même la classe du thème (comme CeoSequencesView) : sans ça, arrivée directe sur le board = clair.
+  useEffect(() => {
+    document.body.classList.toggle("dark-mode", darkMode);
+    document.documentElement.classList.toggle("dark-mode", darkMode);
+  }, [darkMode]);
   useEffect(() => {
     const onStorage = (e) => {
       if (e.key === "darkMode") setDarkMode(e.newValue === "true");
@@ -66,7 +71,6 @@ export default function CeoOptilexBoardView() {
   const handleSidebarTabClick = (tabId) => {
     if (tabId === "sequences") { navigate("/ceo/sequences"); return; }
     if (tabId === "optilex_board") return;
-    if (tabId === "conges") { navigate("/ceo/conges"); return; }
     if (tabId === "work_hours") { navigate("/ceo/work-hours"); return; }
     if (tabId === "variables") { navigate("/ceo/variables"); return; }
     if (tabId === "autoassign") { navigate("/ceo/auto-affectation"); return; }
@@ -103,7 +107,7 @@ export default function CeoOptilexBoardView() {
       style={{
         display: "flex",
         minHeight: "100vh",
-        background: darkMode ? "#13141b" : "#f4f2ef",
+        background: darkMode ? "#191919" : "#ffffff",   // toile de la référence Notion, claire et sombre (08/12/2026)
         fontFamily: "Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif",
         WebkitFontSmoothing: "antialiased",
         MozOsxFontSmoothing: "grayscale",
@@ -113,9 +117,9 @@ export default function CeoOptilexBoardView() {
       <style>{`
         .ceo-side { transition: width 0.22s cubic-bezier(0.4,0,0.2,1); }
         .ceo-side-item { transition: background 0.12s ease; }
-        .ceo-side-item:hover { background: ${darkMode ? "rgba(255,255,255,0.05)" : "#f5f5f4"}; }
+        .ceo-side-item:hover { background: ${darkMode ? "#2c2c2c" : "#f5f5f4"}; }
         .ceo-icon-btn { transition: background 0.12s, color 0.12s; }
-        .ceo-icon-btn:hover { background: ${darkMode ? "rgba(255,255,255,0.05)" : "#f5f5f4"}; }
+        .ceo-icon-btn:hover { background: ${darkMode ? "#2c2c2c" : "#f5f5f4"}; }
         .ceo-side-scroll::-webkit-scrollbar { width: 10px; }
         .ceo-side-scroll::-webkit-scrollbar-thumb { background: transparent; border-radius: 4px; border: 2px solid transparent; background-clip: padding-box; }
         .ceo-side-scroll:hover::-webkit-scrollbar-thumb { background: ${darkMode ? "rgba(255,255,255,0.18)" : "rgba(55,53,47,0.16)"}; background-clip: padding-box; }

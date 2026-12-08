@@ -42,7 +42,7 @@ img.eq-ava { display: block; }
 
 /* Étiquettes : pastel, liseré de la même teinte, coins peu arrondis. */
 .eq-tags { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }
-.eq-tag { --t-bg: #f1eee9; --t-fg: #4a4540; --t-bd: #e3ded6; display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 7px; font-size: 12px; font-weight: 450; white-space: nowrap;
+.eq-tag { --t-bg: var(--o-fill); --t-fg: #4a4540; --t-bd: var(--o-line); display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 7px; font-size: 12px; font-weight: 450; white-space: nowrap;
   background: var(--t-bg); color: var(--t-fg); border: 1px solid var(--t-bd); }
 .sx-root.is-dark .eq-tag { --t-bg: #2e2c29; --t-fg: #cfc9c0; --t-bd: #3d3a36; }
 .eq-tag.is-amber { --t-bg: var(--amber-bg); --t-fg: var(--amber-fg); --t-bd: var(--amber-bd); }

@@ -1,15 +1,5 @@
 import { dateObject, duration, nextDay, periodOnDay } from "./absenceDates.js";
 
-export const teamLabel = (role) => {
-  if (["finance_team", "finance_director"].includes(role)) return "Finance";
-  if (
-    ["sales", "head_of_sales", "head_of_sales_manager", "setter"].includes(role)
-  )
-    return "Commercial";
-  if (role === "hr") return "RH";
-  if (["admin", "ceo"].includes(role)) return "Direction";
-  return "Autres équipes";
-};
 export const monthLabel = (month) =>
   dateObject(month + "-01").toLocaleDateString("fr-FR", {
     month: "long",
@@ -63,4 +53,18 @@ export function daySlots(rows, day) {
     for (const part of parts) if (!slots[part]) slots[part] = row;
   }
   return slots;
+}
+// Barres du planning : une par absence effective, bornée au mois affiché. `from` et `to` sont des numéros de jour du mois ;
+// `before` / `after` disent que l'absence commence avant ou se poursuit après ce mois.
+export function monthBars(rows, first, last) {
+  return rows
+    .filter((r) => r.kind === "absence" && r.start_date <= last && r.end_date >= first)
+    .sort((a, b) => a.start_date.localeCompare(b.start_date))
+    .map((row) => ({
+      row,
+      from: Number((row.start_date > first ? row.start_date : first).slice(8)),
+      to: Number((row.end_date < last ? row.end_date : last).slice(8)),
+      before: row.start_date < first,
+      after: row.end_date > last,
+    }));
 }

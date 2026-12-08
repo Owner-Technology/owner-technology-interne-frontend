@@ -1,4 +1,5 @@
 // Date-only arithmetic deliberately uses UTC: no DST or browser-timezone drift.
+import { isHoliday } from "../../utils/frenchHolidays.js";
 // Libellés de tous les types connus. `conge` y reste pour que les absences déjà
 // enregistrées (historique, planning, tooltips) gardent leur libellé.
 export const TYPES = {
@@ -56,16 +57,56 @@ export function restrictedFinance(start, end) {
     ).getUTCDate();
   return d.getUTCDate() <= 5 || end >= `${start.slice(0, 7)}-${last - 4}`;
 }
+// Jour travaillé pour une personne : un jour de son rythme qui n'est pas férié.
+const worksOn = (day, workingDays) => workingDays.includes(dateObject(day).getUTCDay() || 7) && !isHoliday(day);
 export function duration(item, workingDays = [1, 2, 3, 4, 5]) {
   if (!item.start_date || !item.end_date || item.end_date < item.start_date)
     return 0;
   let total = 0;
   for (let day = item.start_date; day <= item.end_date; day = nextDay(day)) {
-    if (workingDays.includes(dateObject(day).getUTCDay() || 7))
+    if (worksOn(day, workingDays))
       total += item.period === "am" || item.period === "pm" ? 0.5 : 1;
   }
   return total;
 }
+// LA RÈGLE DU DÉCOMPTE (08/12/2026), la même que `absence_span` côté serveur (app/services/absence_policy.py) :
+// une absence va de son premier à son dernier jour, tous deux inclus ; seuls comptent les jours du rythme de la
+// personne (lundi-vendredi par défaut), hors jours fériés (dev 08/12/2026 : « les jours fériés, c'est pas une
+// absence »), une demi-journée vaut 0,5. Un samedi ou un dimanche en bout de période ne change donc rien. La reprise
+// est le premier jour travaillé (ni hors rythme, ni férié) après le dernier jour d'absence.
+// Tout nombre de jours affiché pour UNE absence vient d'ici : jamais la part d'un mois sous le même libellé.
+export function absenceSpan(item, workingDays = [1, 2, 3, 4, 5]) {
+  const days = duration(item, workingDays);
+  if (!item.start_date || !item.end_date || item.end_date < item.start_date || !workingDays.length)
+    return { days, resume: null };
+  if (item.period === "am" || item.period === "pm") return { days, resume: null };
+  let resume = nextDay(item.end_date);
+  while (!worksOn(resume, workingDays)) resume = nextDay(resume);
+  return { days, resume };
+}
+// Part d'une absence qui tombe dans une période (un mois affiché) : sert aux totaux de la période, pas à l'absence.
+export const daysWithin = (item, start, end, workingDays) =>
+  duration(
+    {
+      ...item,
+      start_date: item.start_date > start ? item.start_date : start,
+      end_date: item.end_date < end ? item.end_date : end,
+    },
+    workingDays,
+  );
+export const countLabel = (n) =>
+  `${Number(n).toLocaleString("fr-FR")} ${n >= 2 ? "jours" : "jour"}`;
+const resumeDay = (day) =>
+  dateObject(day).toLocaleDateString("fr-FR", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
+export const spanLabel = ({ days, resume }) =>
+  !days
+    ? "Aucun jour travaillé sur ces dates"
+    : countLabel(days) + (resume ? ` · reprise ${resumeDay(resume)}` : "");
 export function periodOnDay(items, day) {
   const periods = items
     .filter(

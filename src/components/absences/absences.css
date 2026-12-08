@@ -1,10 +1,10 @@
 .abs-ui {
   /* Style Owner (11/11/2026) : surfaces blanches à trait fin, gris chauds, anthracite pour l'action. */
-  --abs-bg: #fff;
-  --abs-soft: #f7f5f2;
-  --abs-ink: #1c1b19;
-  --abs-muted: #8b867e;
-  --abs-border: #ece9e4;
+  --abs-bg: var(--o-card);
+  --abs-soft: var(--o-hover);
+  --abs-ink: var(--o-ink);
+  --abs-muted: var(--o-muted);
+  --abs-border: var(--o-line);
   --abs-accent: #2b2927;
   --abs-on-accent: #fff;
   color: var(--abs-ink);
@@ -14,11 +14,11 @@
     sans-serif;
 }
 .abs-ui.abs-dark {
-  --abs-bg: #1f1f1f;
-  --abs-soft: #262626;
+  --abs-bg: var(--o-card);
+  --abs-soft: var(--o-fill);
   --abs-ink: #f2f2f2;
   --abs-muted: #a3a3a3;
-  --abs-border: #2e2e2e;
+  --abs-border: var(--o-line);
   --abs-accent: #ededed;
   --abs-on-accent: #141414;
 }
@@ -177,14 +177,11 @@
   flex-wrap: wrap;
   gap: 14px;
 }
-.abs-form-footer > span {
-  font-size: 11px;
-  color: var(--abs-muted);
-}
-.abs-form-footer > span strong {
-  display: block;
-  font-size: 22px;
+.abs-form-footer > strong {
+  font-size: 15px;
+  font-weight: 500;
   color: var(--abs-ink);
+  font-variant-numeric: tabular-nums;
 }
 .abs-form-footer > div {
   display: flex;
@@ -297,7 +294,7 @@
   display: inline-flex;
   padding: 3px 8px;
   border-radius: 7px;
-  background: #f1eee9;
+  background: var(--o-fill);
   color: var(--abs-muted);
   font-size: 10px;
   font-weight: 500;
@@ -399,18 +396,6 @@
   white-space: nowrap;
   border: 0;
 }
-.abs-dashboard {
-  padding: 30px;
-  max-width: 1600px;
-  margin: auto;
-  background: transparent;
-}
-.abs-dashboard .abs-heading {
-  justify-content: space-between;
-}
-.abs-dashboard .abs-heading > div {
-  flex: 1;
-}
 .abs-kpis {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -490,7 +475,7 @@
   font-size: 15px;
 }
 .abs-calendar-day[data-active="true"] {
-  background: #f4f2ee;
+  background: var(--o-hover);
   border-bottom: 3px solid #2b2927;
 }
 .abs-calendar-day[data-today="true"] {
@@ -520,12 +505,6 @@
 .abs-review input {
   min-width: 170px !important;
 }
-.abs-review-form {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin-top: 12px;
-}
 @keyframes abs-enter {
   from {
     opacity: 0;
@@ -537,8 +516,7 @@
   }
 }
 @media (max-width: 700px) {
-  .abs-panel,
-  .abs-dashboard {
+  .abs-panel {
     padding: 20px;
   }
   .abs-kpis {
@@ -562,9 +540,6 @@
   .abs-toolbar label {
     flex: 1;
   }
-  .abs-dashboard .abs-heading {
-    flex-wrap: wrap;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .abs-ui * {
@@ -574,9 +549,16 @@
 }
 
 /* Sombre : étiquettes en teinte transparente, comme ailleurs (jamais de pastel plein sur fond noir). */
-.abs-dark .abs-status { background: #262626; color: #a3a3a3; }
+.abs-dark .abs-status { background: var(--o-hover); color: #a3a3a3; }
 .abs-dark .abs-status-pending, .abs-dark .abs-notice-warning { color: #e6cf7a; background: rgba(234, 179, 8, 0.14); border-color: rgba(234, 179, 8, 0.26); }
 .abs-dark .abs-status-approved, .abs-dark .abs-success { color: #7cc49b; background: rgba(16, 185, 129, 0.14); }
 .abs-dark .abs-status-declared { color: #8fb8ee; background: rgba(59, 130, 246, 0.14); }
 .abs-dark .abs-status-rejected, .abs-dark .abs-error { color: #f3a6a3; background: rgba(239, 68, 68, 0.14); }
 .abs-dark .abs-overlay { background: rgba(0, 0, 0, 0.6); }
+
+.abs-edit-who {
+  margin: 0 0 14px;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}

@@ -244,7 +244,6 @@ export default function CeoBotIaView() {
     if (tabId === "perf_sales") { navigate("/ceo/perf-sales"); return; }
     if (tabId === "autoassign") { navigate("/ceo/auto-affectation"); return; }
     if (tabId === "variables") { navigate("/ceo/variables"); return; }
-    if (tabId === "conges") { navigate("/ceo/conges"); return; }
     if (tabId === "sales_team") { navigate("/ceo/sales-team"); return; }
     if (tabId === "sales_recordings") { navigate("/ceo/sales-recordings"); return; }
     if (tabId === "webinar") { navigate("/ceo/webinar"); return; }

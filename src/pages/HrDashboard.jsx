@@ -93,7 +93,6 @@ export default function HrDashboard() {
   // Les autres onglets-route rejoignent leur route dédiée (sinon page blanche).
   const handleSidebarTabClick = (tabId) => {
     if (tabId === "dashboard") return;
-    if (tabId === "conges") { navigate("/ceo/conges"); return; }
     if (tabId === "work_hours") { navigate("/ceo/work-hours"); return; }
     if (tabId === "variables") { navigate("/ceo/variables"); return; }
     if (tabId === "dispatch") { navigate("/ceo/dispatch"); return; }

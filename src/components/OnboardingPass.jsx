@@ -23,9 +23,22 @@ export function OnboardedPass({ size = 16 }) {
   );
 }
 
-// ── Tampon « Onboardé » (dev 29/10/2026 : « il faut un meilleur tampon ») : un sceau encreur rond, double anneau,
-// « ONBOARDING » en arc, bandeau central, date en bas, étoiles ; l'encre est usée par une texture fixe (aucune
-// animation permanente), et le tampon se fond dans le papier (multiplication).
+// ── Tampon « Onboardé » (dev 29/10/2026 : « il faut un meilleur tampon » ; redessiné le 08/12/2026, « beaucoup
+// d'attention et de rigueur devraient être mises dessus ») : un sceau encreur rond. Deux anneaux, « OWNER » en arc
+// entre deux étoiles, la coche, le bandeau « ONBOARDÉ » qui déborde du sceau, trois étoiles, la date en arc en bas.
+// Rien ne se touche : l'arc du haut s'arrête avant le bandeau, la date se lit en entier. L'encre est à peine usée par
+// une texture fixe (aucune animation permanente) et le tampon se fond dans le papier (multiplication).
+const STAR = (cx, cy, r) => {
+  let d = "";
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const q = i % 2 ? r * 0.42 : r;
+    d += `${i ? "L" : "M"}${(cx + q * Math.cos(a)).toFixed(2)} ${(cy + q * Math.sin(a)).toFixed(2)}`;
+  }
+  return `${d}Z`;
+};
+const SEAL_STARS = [STAR(27.5, 36.5, 3.4), STAR(92.5, 36.5, 3.4), STAR(51, 84.5, 2.6), STAR(60, 86, 2.6), STAR(69, 84.5, 2.6)].join("");
+const SEAL_FONT = "Inter, -apple-system, 'Segoe UI', sans-serif";
 export function OnboardedSeal({ date, size = 96, ink = "#2f7a4f" }) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const day = (() => {
@@ -35,31 +48,30 @@ export function OnboardedSeal({ date, size = 96, ink = "#2f7a4f" }) {
   return (
     <svg className="ob-seal" width={size} height={size} viewBox="0 0 120 120" aria-label={`Onboardé${day ? ` le ${day}` : ""}`} role="img">
       <defs>
-        <path id={`st-${uid}`} d="M20 60a40 40 0 0 1 80 0" />
-        <path id={`sb-${uid}`} d="M17 60a43 43 0 0 0 86 0" />
+        <path id={`st-${uid}`} d="M19.5 60a40.5 40.5 0 0 1 81 0" />
+        <path id={`sb-${uid}`} d="M12.5 60a47.5 47.5 0 0 0 95 0" />
         <filter id={`si-${uid}`} x="-5%" y="-5%" width="110%" height="110%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="2" seed="11" result="n" />
-          <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -9 0 0 0 7.4" result="wear" />
+          <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="4" result="n" />
+          <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -7 0 0 0 6.1" result="wear" />
           <feComposite in="SourceGraphic" in2="wear" operator="in" />
         </filter>
       </defs>
       <g filter={`url(#si-${uid})`} fill="none" stroke={ink}>
-        <circle cx="60" cy="60" r="56" strokeWidth="4.2" />
-        <circle cx="60" cy="60" r="49.5" strokeWidth="1.4" />
-        <circle cx="60" cy="60" r="31" strokeWidth="1.4" />
-        <text fill={ink} stroke="none" fontSize="10.5" fontWeight="500" letterSpacing="3" fontFamily="Inter, -apple-system, 'Segoe UI', sans-serif">
-          <textPath href={`#st-${uid}`} startOffset="50%" textAnchor="middle">ONBOARDING</textPath>
+        <circle cx="60" cy="60" r="56.5" strokeWidth="3" />
+        <circle cx="60" cy="60" r="52" strokeWidth="1" />
+        <circle cx="60" cy="60" r="36" strokeWidth="1" />
+        <text fill={ink} stroke="none" fontSize="10.5" fontWeight="500" letterSpacing="5.5" fontFamily={SEAL_FONT}>
+          <textPath href={`#st-${uid}`} startOffset="50%" textAnchor="middle">OWNER</textPath>
         </text>
         {day && (
-          <text fill={ink} stroke="none" fontSize="9.5" fontWeight="500" letterSpacing="2" fontFamily="Inter, -apple-system, 'Segoe UI', sans-serif">
-            <textPath href={`#sb-${uid}`} startOffset="50%" textAnchor="middle" dominantBaseline="hanging">{day}</textPath>
+          <text fill={ink} stroke="none" fontSize="9.4" fontWeight="500" letterSpacing="2" fontFamily={SEAL_FONT}>
+            <textPath href={`#sb-${uid}`} startOffset="50%" textAnchor="middle">{day}</textPath>
           </text>
         )}
-        <path d="M14.5 60l1.7 3.4 3.8.5-2.7 2.6.6 3.7-3.4-1.8-3.4 1.8.7-3.7-2.8-2.6 3.8-.5Z" fill={ink} stroke="none" transform="translate(-1 -5)" />
-        <path d="M105.5 60l1.7 3.4 3.8.5-2.7 2.6.6 3.7-3.4-1.8-3.4 1.8.7-3.7-2.8-2.6 3.8-.5Z" fill={ink} stroke="none" transform="translate(1 -5)" />
-        <rect x="10" y="49" width="100" height="23" rx="3" fill="#fff" strokeWidth="2.6" />
-        <text x="60" y="65.5" textAnchor="middle" fill={ink} stroke="none" fontSize="14" fontWeight="500" letterSpacing="1.6" fontFamily="Inter, -apple-system, 'Segoe UI', sans-serif">ONBOARDÉ</text>
-        <path d="m52 33.5 5 5 10-10" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" transform="translate(0 2)" />
+        <path d={SEAL_STARS} fill={ink} stroke="none" />
+        <path d="m52.5 31.5 5.2 5.2L68 26.4" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+        <rect x="3.5" y="46.5" width="113" height="27" rx="4" fill="#fff" strokeWidth="2.6" />
+        <text x="61" y="65.4" textAnchor="middle" fill={ink} stroke="none" fontSize="15.5" fontWeight="500" letterSpacing="2.2" fontFamily={SEAL_FONT}>ONBOARDÉ</text>
       </g>
     </svg>
   );

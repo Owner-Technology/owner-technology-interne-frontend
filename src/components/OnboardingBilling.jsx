@@ -8,10 +8,10 @@ import apiClient from "../services/apiClient";
 import { READ_ONLY_PROPS } from "../utils/readOnlyRoles.js";
 import { billingLeader, billingTargets, transferLeftCalendarsPending } from "../utils/onboardingBilling.js";
 
-const INK = "#1c1b19";
-const MUTED = "#8b867e";
-const BORDER = "#e8e4de";
-const CARD = "#ffffff";
+const INK = "var(--o-ink)";
+const MUTED = "var(--o-ink-3)";
+const BORDER = "var(--o-line-soft)";
+const CARD = "var(--o-card)";
 const CHARCOAL = "#2b2927";
 const RED = "#c5221f";
 
@@ -65,14 +65,14 @@ function TransferBillingModal({ numeroClient, label, target, current, onClose, o
           {label}{current ? ` · ${current}` : ""}{target.offWeek ? " · hors de sa semaine" : ""}
         </div>
         {target.sameTime && !pending && (
-          <div style={{ marginTop: 10, fontSize: 12.5, color: "#7a5a05", lineHeight: 1.5 }}>
+          <div style={{ marginTop: 10, fontSize: 12.5, color: "light-dark(#7a5a05, var(--o-yellow-d))", lineHeight: 1.5 }}>
             {target.name} a déjà un onboarding à cette heure.
           </div>
         )}
         {error && <div role="alert" style={{ marginTop: 10, fontSize: 12, color: RED, lineHeight: 1.5 }}>{error}</div>}
         {pending ? (
           <>
-            <div role="status" style={{ marginTop: 12, fontSize: 12.5, color: "#7a5a05", lineHeight: 1.5 }}>
+            <div role="status" style={{ marginTop: 12, fontSize: 12.5, color: "light-dark(#7a5a05, var(--o-yellow-d))", lineHeight: 1.5 }}>
               Enregistré. Les agendas seront mis à jour dans quelques minutes.
             </div>
             <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 16 }}>

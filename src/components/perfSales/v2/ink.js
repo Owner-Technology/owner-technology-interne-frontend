@@ -5,12 +5,12 @@
 // Jetons de owner.css dont le fond d'une case a besoin, en clair et en sombre (ink.test.js vérifie qu'ils restent égaux).
 export const OWNER = {
   light: { card: '#ffffff', navy: '#2b2927' },
-  dark: { card: '#1f1f1f', navy: '#ededed' },
+  dark: { card: '#202020', navy: '#ededed' },
 };
 export const owner = (dark) => OWNER[dark ? 'dark' : 'light'];
 
 // Les deux encres Owner : l'encre presque noire de la page claire, le blanc des aplats foncés.
-export const INKS = ['#1c1b19', '#ffffff'];
+export const INKS = ['#282826', '#ffffff'];
 export const AA = 4.5;
 
 // Valeur d'un jeton Owner dans le mode donné, pour un calcul ou une animation (framer-motion fige un var() à sa première

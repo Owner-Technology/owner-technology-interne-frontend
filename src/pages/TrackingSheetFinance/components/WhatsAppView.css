@@ -5,7 +5,7 @@
   --wa-green: #00a884; --wa-green-deep: #008069; --wa-unread: #25d366; --wa-out: #d9fdd3; --wa-wall: #efeae2;
   --wa-ink: #111b21; --wa-soft: #667781; --wa-mute: #8696a0; --wa-panel: #f0f2f5; --wa-line: #e9edef; --wa-blue: #53bdeb;
   flex: 1; min-height: 0; margin-top: 12px; display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr);
-  background: #fff; border: 1px solid #ece9e4; border-radius: 18px; overflow: hidden; color: var(--wa-ink);
+  background: var(--o-card); border: 1px solid var(--o-line); border-radius: 18px; overflow: hidden; color: var(--wa-ink);
   font-size: 14.2px; line-height: 1.35; font-feature-settings: 'cv11', 'ss01';
 }
 .wa-shell button { font: inherit; color: inherit; }
@@ -20,12 +20,12 @@
 .wa-face { flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; font-weight: 500; letter-spacing: .01em; }
 
 /* ── Discussions ─────────────────────────────────────────────────────────────────────────────────────────────── */
-.wa-side { position: relative; display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: #fff; border-right: 1px solid var(--wa-line); }
+.wa-side { position: relative; display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: var(--o-card); border-right: 1px solid var(--wa-line); }
 .wa-side-head { display: flex; align-items: center; gap: 2px; padding: 14px 10px 8px 20px; }
 .wa-side-head h2 { flex: 1; margin: 0; font-size: 21px; font-weight: 600; letter-spacing: -.02em; color: var(--wa-ink); }
 .wa-search { flex: none; display: flex; align-items: center; gap: 12px; height: 40px; margin: 2px 14px 0; padding: 0 14px; border-radius: 999px;
   background: var(--wa-panel); color: var(--wa-soft); transition: background .18s ease, box-shadow .18s ease; }
-.wa-search:focus-within { background: #fff; box-shadow: 0 0 0 2px var(--wa-green); color: var(--wa-green); }
+.wa-search:focus-within { background: var(--o-card); box-shadow: 0 0 0 2px var(--wa-green); color: var(--wa-green); }
 .wa-search input { flex: 1; min-width: 0; height: 100%; padding: 0; font-size: 14.5px; color: var(--wa-ink); }
 .wa-search input::placeholder, .wa-input textarea::placeholder { color: var(--wa-soft); }
 .wa-clear { display: inline-flex; border: 0; background: transparent; padding: 2px; color: var(--wa-soft) !important; cursor: pointer; }
@@ -64,14 +64,14 @@
     linear-gradient(#f1f3f4, #f1f3f4) 64px 43px / 68% 10px no-repeat; }
 
 /* Nouvelle discussion : un volet qui glisse par-dessus la colonne, comme dans WhatsApp */
-.wa-new { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; background: #fff; }
+.wa-new { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; background: var(--o-card); }
 .wa-new-head { display: flex; align-items: center; gap: 14px; padding: 12px 12px 10px; }
 .wa-new-head strong { font-size: 16.5px; font-weight: 500; }
 
 /* ── Fil ─────────────────────────────────────────────────────────────────────────────────────────────────────── */
 .wa-pane { display: flex; min-width: 0; min-height: 0; }
 .wa-thread { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.wa-top { flex: none; display: flex; align-items: center; gap: 13px; min-height: 60px; padding: 8px 14px 8px 16px; background: #fff; border-bottom: 1px solid var(--wa-line); }
+.wa-top { flex: none; display: flex; align-items: center; gap: 13px; min-height: 60px; padding: 8px 14px 8px 16px; background: var(--o-card); border-bottom: 1px solid var(--wa-line); }
 .wa-back { display: none; margin-left: -8px; }
 .wa-who { flex: 1; min-width: 0; display: grid; gap: 1px; }
 .wa-who strong { font-size: 16px; font-weight: 500; color: var(--wa-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -94,7 +94,7 @@
 .wa-day { align-self: center; margin: 10px 0 6px; }
 .wa-day span { display: inline-block; padding: 5px 12px 6px; border-radius: 7.5px; background: rgba(255, 255, 255, .95); color: #54656f; font-size: 12.5px;
   box-shadow: 0 1px .5px rgba(11, 20, 26, .13); }
-.wa-bubble { position: relative; max-width: min(65%, 620px); margin-top: 2px; padding: 6px 9px 8px; border-radius: 7.5px; background: #fff;
+.wa-bubble { position: relative; max-width: min(65%, 620px); margin-top: 2px; padding: 6px 9px 8px; border-radius: 7.5px; background: var(--o-card);
   box-shadow: 0 1px .5px rgba(11, 20, 26, .13); font-size: 14.2px; line-height: 19px; color: var(--wa-ink); }
 .wa-bubble.is-in { align-self: flex-start; }
 .wa-bubble.is-out { align-self: flex-end; background: var(--wa-out); }
@@ -114,12 +114,12 @@
 .wa-bubble.is-failed .wa-foot { color: #e5484d; }
 .wa-fail { display: block; margin: 2px 0 12px; font-size: 12px; color: #c5221f; }
 .wa-down { position: absolute; right: 16px; bottom: 16px; z-index: 2; display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px;
-  border: 0; border-radius: 50%; background: #fff; color: #54656f !important; cursor: pointer; box-shadow: 0 1px 1px rgba(11, 20, 26, .06), 0 2px 5px rgba(11, 20, 26, .2); }
+  border: 0; border-radius: 50%; background: var(--o-card); color: #54656f !important; cursor: pointer; box-shadow: 0 1px 1px rgba(11, 20, 26, .06), 0 2px 5px rgba(11, 20, 26, .2); }
 .wa-down .wa-badge { position: absolute; top: -7px; right: -3px; }
 
 .wa-bar { flex: none; background: var(--wa-panel); }
 .wa-compose { display: flex; align-items: flex-end; gap: 8px; padding: 8px 12px 8px 14px; }
-.wa-input { flex: 1; display: flex; align-items: flex-end; gap: 8px; min-height: 44px; padding: 5px 14px 5px 18px; border-radius: 22px; background: #fff;
+.wa-input { flex: 1; display: flex; align-items: flex-end; gap: 8px; min-height: 44px; padding: 5px 14px 5px 18px; border-radius: 22px; background: var(--o-card);
   transition: box-shadow .18s ease; }
 .wa-input:focus-within { box-shadow: 0 1px 2px rgba(11, 20, 26, .08); }
 .wa-input textarea { flex: 1; min-width: 0; min-height: 34px; max-height: 150px; padding: 7px 0; resize: none; field-sizing: content; font-size: 15px; line-height: 20px; color: var(--wa-ink); }

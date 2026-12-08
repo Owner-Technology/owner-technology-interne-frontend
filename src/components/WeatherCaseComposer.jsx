@@ -12,11 +12,6 @@ export function WeatherQualification({ context }) {
   return <dl className="wc-summary">{QUALIFICATION_FIELDS.map(([key,label]) => <div key={key}><dt>{label}</dt><dd>{context.qualification[key]}</dd></div>)}</dl>;
 }
 
-export function WeatherScaleGuide() {
-  return <details className="wc-scale-guide"><summary>Comprendre les 5 niveaux de météo</summary>
-    <dl>{[5,4,3,2,1].map(score => <div key={score}><dt style={{color:WEATHER[score].color}}>{score} · {WEATHER[score].label}</dt><dd>{WEATHER[score].description}</dd></div>)}</dl>
-  </details>;
-}
 
 // `controlRef` (parcours « Faire l'onboarding ») : le parcours lit la saisie en cours (`dirty`, `complete`), l'enregistre
 // (`save`) ou montre ce qui manque (`reveal`) avant de quitter l'étape, pour qu'une météo choisie ne soit jamais perdue.

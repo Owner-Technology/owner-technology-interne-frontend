@@ -5,7 +5,7 @@
   animation: crp-fade 180ms ease-out both;
 }
 .crp-card {
-  width: min(460px, 100%); box-sizing: border-box; padding: 24px; border-radius: 18px; background: #fff;
+  width: min(460px, 100%); box-sizing: border-box; padding: 24px; border-radius: 18px; background: var(--o-card);
   box-shadow: 0 24px 60px rgba(18, 27, 53, 0.24), 0 2px 8px rgba(18, 27, 53, 0.08);
   font-family: Inter, system-ui, sans-serif; color: #121b35;
   animation: crp-rise 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
@@ -23,14 +23,14 @@
   border: 1px solid #dfe3ec; background: #f8f9fc; color: #121b35; font: inherit; font-size: 14px; line-height: 1.45;
   transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
 }
-.crp-card textarea:focus { outline: none; border-color: #121b35; background: #fff; box-shadow: 0 0 0 3px rgba(18, 27, 53, 0.1); }
+.crp-card textarea:focus { outline: none; border-color: #121b35; background: var(--o-card); box-shadow: 0 0 0 3px rgba(18, 27, 53, 0.1); }
 .crp-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
 .crp-actions button {
   height: 40px; padding: 0 16px; border-radius: 11px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
   transition: transform 140ms ease, background 160ms ease, opacity 160ms ease;
 }
 .crp-actions button:active:not(:disabled) { transform: scale(0.97); }
-.crp-secondary { border: 1px solid #dfe3ec; background: #fff; color: #121b35; }
+.crp-secondary { border: 1px solid #dfe3ec; background: var(--o-card); color: #121b35; }
 .crp-secondary:hover { background: #f4f6fb; }
 .crp-primary { border: 0; background: #121b35; color: #fff; }
 .crp-primary:hover:not(:disabled) { background: #1d2a4f; }

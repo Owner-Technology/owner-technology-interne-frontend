@@ -4,9 +4,9 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 // eslint-disable-next-line no-unused-vars -- motion utilisé via JSX (faux positif)
-import { AnimatePresence, motion } from "framer-motion";
+import { MotionConfig, motion } from "framer-motion";
 import apiClient from "../services/apiClient";
-import { ListRow, Panel, Stat, Tag } from "./DashParts.jsx";
+import "./OnboardingFlowModal.css";   // l'enveloppe de verre partagée avec « Faire l'onboarding »
 import "./BoardReceivables.css";
 import { regularizedNote } from "../utils/boardRegularized.js";
 
@@ -28,7 +28,6 @@ const STATES = {
   unknown: { label: "Non suivi en finance", tone: "mist", icon: <path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8" /> },
 };
 // États d'un mois, ceux de l'échéancier de la page Finance (report, pause et régularisation compris).
-const MONTH_STATES = [["paid", "Payé"], ["regularized", "Régularisé"], ["partial", "Partiel"], ["unpaid", "Impayé"], ["deferred", "Reporté"], ["paused", "En pause"], ["upcoming", "À venir"]];
 const money = (v) => (v == null ? "—" : new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: Number(v) % 1 ? 2 : 0 }).format(v));
 const day = (iso) => { try { return iso ? new Date(`${String(iso).slice(0, 10)}T12:00:00`).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" }) : ""; } catch { return ""; } };
 const monthLabel = (ym, long = false) => {
@@ -52,10 +51,9 @@ function useReceivables(numero) {
 }
 
 // Valeur de la ligne « Créances » : la pastille d'état, le montant en retard s'il y en a, et un repère discret.
-export function ReceivablesValue({ numero }) {
+export function ReceivablesValue({ numero, company, person }) {
   const { data, error } = useReceivables(numero);
   const [open, setOpen] = useState(false);
-  const [from, setFrom] = useState({ x: 0, y: 0 });
   const btn = useRef(null);
   if (error) return <span className="rv-none">Indisponible pour le moment</span>;
   if (!data) return <span className="rv-skel" aria-label="Chargement des créances" />;
@@ -63,11 +61,7 @@ export function ReceivablesValue({ numero }) {
   const hint = data.status === "late" ? `${data.overdue_months || 0} mois`
     : data.status === "up_to_date" && data.last_payment ? `payé le ${day(data.last_payment.date)}`
     : data.status === "not_started" && data.next_due ? `1re échéance en ${monthLabel(data.next_due.month, true)}` : "";
-  const openModal = () => {
-    const r = btn.current?.getBoundingClientRect();
-    if (r) setFrom({ x: r.left + r.width / 2 - window.innerWidth / 2, y: r.top + r.height / 2 - window.innerHeight / 2 });
-    setOpen(true);
-  };
+  const openModal = () => setOpen(true);
   return (
     <>
       <button ref={btn} type="button" className={`rv-chip is-${st.tone}${data.status === "late" ? " is-alert" : ""}`} onClick={openModal}
@@ -76,74 +70,141 @@ export function ReceivablesValue({ numero }) {
         <span>{st.label}{data.status === "late" && data.overdue_amount ? ` · ${money(data.overdue_amount)}` : ""}</span>
       </button>
       {hint && <span className="rv-hint">{hint}</span>}
-      {createPortal(<AnimatePresence>{open && <ReceivablesModal key="rv" data={data} from={from} onClose={() => { setOpen(false); btn.current?.focus(); }} />}</AnimatePresence>, document.body)}
+      {open && createPortal(<ReceivablesModal data={data} company={company} person={person} numero={numero} onClose={() => { setOpen(false); btn.current?.focus(); }} />, document.body)}
     </>
   );
 }
 
-// Fenêtre de détail (dev 29/10/2026, « exact same one but better ») : même mise en page que « Faire l'onboarding »,
-// trois chiffres-clés illustrés, la frise des mois (payé, partiel, impayé, à venir) dans sa carte, puis les paiements
-// en lignes encadrées. Elle naît de la pastille (ressort) et y retourne.
-function ReceivablesModal({ data, from, onClose }) {
+// Fenêtre de détail (dev 08/12/2026 : « le même style que l'autre », la fenêtre « Faire l'onboarding ») : le même verre,
+// le même en-tête (client, numéro), le verdict en grand et sa phrase, puis deux colonnes : à gauche la situation
+// (attendu, payé, en retard ou à régler ce mois) et sa barre, les paiements ; à droite les mois qui comptent, du plus
+// récent au plus ancien, chacun avec son état et son montant en clair (les mois sans rien d'attendu ne s'affichent pas).
+// Mouvement : la fenêtre monte et se défloute (0,38 s, courbe Owner), les blocs arrivent l'un après l'autre, la barre se
+// remplit ; elle repart en 0,18 s. Mouvement réduit : fondus seuls.
+const EASE = [0.22, 1, 0.36, 1];     // courbe du style Owner
+const AWAY = [0.5, 0, 0.75, 0.25];   // départ
+const VERDICT = { up_to_date: "light-dark(#2f7a4f, var(--o-green-d))", late: "light-dark(#bf4436, var(--o-red-d))", not_started: "var(--o-ink)", stopped: "var(--o-ink-2)", loss: "light-dark(#85334e, var(--o-lilac-d))", unknown: "var(--o-ink-2)" };
+const MONTH_TEXT = { paid: "Payé", regularized: "Régularisé", partial: "Partiel", unpaid: "Impayé", deferred: "Reporté", paused: "En pause", upcoming: "À venir" };
+const nowKey = () => new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" }).slice(0, 7);
+const capital = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
+const sameName = (a, b) => { const k = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toLowerCase(); return k(a) === k(b); };
+
+function verdictLine(data) {
+  const now = nowKey();
+  const due = data.next_due;
+  if (data.status === "late") return `${money(data.overdue_amount)} en retard${data.overdue_months ? `, depuis ${data.overdue_months} mois` : ""}`;
+  if (data.status === "loss") return "perte déclarée par la finance";
+  if (data.status === "stopped") return data.billing_stopped_from ? `facturation arrêtée depuis ${monthLabel(data.billing_stopped_from, true)}` : "facturation arrêtée";
+  if (data.status === "not_started") return due ? `première échéance : ${money(due.amount)} en ${monthLabel(due.month, true)}` : "rien n'est encore facturé";
+  if (due && due.month === now) return `${money(due.amount)} à régler ce mois-ci, rien en retard`;
+  return due ? `rien n'est dû, prochaine échéance en ${monthLabel(due.month, true)}` : "rien n'est dû";
+}
+function monthAmount(p) {
+  if (p.state === "upcoming") return `${money(p.expected)} attendus`;
+  if (p.state === "deferred") return `${money(p.expected)} reportés`;
+  if (p.state === "paused") return "rien d'attendu";
+  if (p.state === "paid" || p.state === "regularized") return money(p.paid);
+  return `${money(p.paid)} sur ${money(p.expected)}`;
+}
+
+function ReceivablesModal({ data, company, person, numero, onClose }) {
   const st = STATES[data.status] || STATES.unknown;
-  const box = useRef(null);
-  const close = useRef(onClose);
-  close.current = onClose;
+  const glass = useRef(null);
+  const [leaving, setLeaving] = useState(false);
+  const close = useRef(null);
+  close.current = () => { if (leaving) return; setLeaving(true); setTimeout(onClose, 180); };
   useEffect(() => {
-    box.current?.querySelector("button")?.focus();
+    glass.current?.focus({ preventScroll: true });   // la fenêtre prend le focus (Tab mène à la croix), sans anneau à l'ouverture
     const onKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); close.current(); } };
     document.addEventListener("keydown", onKey, true);
     return () => document.removeEventListener("keydown", onKey, true);
   }, []);
-  const periods = data.periods || [];
-  const late = (data.overdue_amount || 0) > 0;
+  const onGlassMove = (e) => {
+    const el = glass.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    el.style.setProperty("--gx", `${(((e.clientX - r.left) / r.width) * 100).toFixed(1)}%`);
+    el.style.setProperty("--gy", `${(((e.clientY - r.top) / r.height) * 100).toFixed(1)}%`);
+  };
+  const expected = data.expected_to_date || 0;
+  const paid = data.paid_to_date || 0;
+  const late = data.overdue_amount || 0;
+  const thisMonth = data.status !== "late" && data.next_due?.month === nowKey() ? data.next_due.amount : 0;
+  const share = expected > 0 ? Math.min(1, paid / expected) : 0;
+  const months = (data.periods || []).filter((p) => p.state && p.state !== "none").slice().reverse();
   return (
-    <motion.div className="rv-overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.18 } }}
-      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <motion.div ref={box} role="dialog" aria-modal="true" aria-label="Créances du client" className="rv-modal"
-        initial={{ opacity: 0, x: from.x * 0.6, y: from.y * 0.6, scale: 0.7 }} animate={{ opacity: 1, x: 0, y: 0, scale: 1, transition: { type: "spring", stiffness: 420, damping: 34, mass: 0.9 } }}
-        exit={{ opacity: 0, x: from.x * 0.3, y: from.y * 0.3, scale: 0.9, transition: { duration: 0.18, ease: [0.4, 0, 1, 1] } }}>
-        <header className="rv-head">
-          <span className={`rv-tile is-${st.tone}`}><Ico size={22}>{st.icon}</Ico></span>
-          <div>
-            <h3>Créances</h3>
-            <p>{st.label}{data.status === "late" ? ` depuis ${data.overdue_months || 0} mois` : ""}</p>
+    <MotionConfig reducedMotion="user">
+      <div role="dialog" aria-modal="true" aria-label="Créances du client" className="of-root rv-root">
+        <motion.div className="of-veil" initial={{ opacity: 0 }} animate={{ opacity: leaving ? 0 : 1 }} transition={{ duration: leaving ? 0.18 : 0.24 }} onClick={() => close.current()} />
+        <motion.div ref={glass} tabIndex={-1} className="of-win rv-win" onPointerMove={onGlassMove}
+          initial={{ opacity: 0, y: 22, scale: 0.96, filter: "blur(6px)" }}
+          animate={leaving ? { opacity: 0, y: 12, scale: 0.98 } : { opacity: 1, y: 0, scale: 1, filter: "blur(0px)", transitionEnd: { filter: "none" } }}
+          transition={leaving ? { duration: 0.18, ease: AWAY } : { duration: 0.38, ease: EASE }}>
+          <div className="of-head">
+            <div className="of-head-top">
+              <div style={{ minWidth: 0 }}>
+                <div className="of-kicker is-brand">Créances</div>
+                <div className="of-title">{company || person || numero}</div>
+                <div className="of-sub">{[company && !sameName(company, person) ? person : null, numero].filter(Boolean).join(" · ")}</div>
+              </div>
+              <button type="button" className="of-close" aria-label="Fermer" onClick={() => close.current()}><Ico size={18}><path d="M18 6 6 18M6 6l12 12" /></Ico></button>
+            </div>
           </div>
-          <button type="button" className="rv-close" aria-label="Fermer" onClick={onClose}><Ico size={16}><path d="M18 6 6 18M6 6l12 12" /></Ico></button>
-        </header>
-        <div className="rv-body ofd">
-          <div className="ofd-stats">
-            <Stat i={0} label="En retard" value={money(data.overdue_amount || 0)} tone={late ? "#bf4436" : undefined} alert={late}
-              sub={late ? `${data.overdue_months || 0} mois` : "rien de dû"} art="receipt" />
-            <Stat i={1} label="Payé à date" value={money(data.paid_to_date)} sub={data.last_payment ? `dernier le ${day(data.last_payment.date).slice(0, 5)}` : "aucun paiement"} art="paid" />
-            <Stat i={2} label="Attendu à date" value={money(data.expected_to_date)} sub="depuis le début" art="calendar" />
-          </div>
-          {periods.length > 0 && (
-            <Panel title="Mois par mois" aside={<div className="rv-legend">{MONTH_STATES.filter(([k]) => ["paid", "partial", "unpaid", "upcoming"].includes(k) || periods.some((p) => p.state === k))
-              .map(([k, l]) => <span key={k} className={`is-${k}`}>{l}</span>)}</div>}>
-              <div className="rv-months" role="list" aria-label="Paiements mois par mois">
-                {periods.map((p, i) => (
-                  <div key={p.month} role="listitem" className={`rv-m is-${p.state}`} style={{ "--rv-i": i }}
-                    title={`${monthLabel(p.month, true)} : ${p.state === "upcoming" ? `à venir, ${money(p.expected)}` : p.state === "none" ? "rien d'attendu"
-                      : p.state === "paused" ? "en pause" : p.state === "deferred" ? `reporté, ${money(p.expected)}` : `${money(p.paid)} payés sur ${money(p.expected)}${regularizedNote(p, { day, monthLabel })}`}`}>
-                    <span className="rv-m-sq" />
-                    <small>{monthLabel(p.month)}</small>
+          <div className="of-body">
+            <div className="rv-grid">
+              <div className="rv-col">
+                <section className="rv-sec" style={{ "--k": 0 }}>
+                  <h4 className="of-sec-title">Situation</h4>
+                  <div className="of-fin">
+                    <div className="of-fin-lead rv-lead">
+                      <strong style={{ color: VERDICT[data.status] || VERDICT.unknown }}><span className={`rv-lead-ic is-${st.tone}`}><Ico size={17}>{st.icon}</Ico></span>{st.label}</strong>
+                      <span>{verdictLine(data)}</span>
+                    </div>
+                    {(expected > 0 || paid > 0 || data.credit > 0) && <dl className="of-fin-rows">
+                      <div><dt>Attendu à date</dt><dd>{money(expected)}</dd></div>
+                      <div><dt>Payé à date</dt><dd>{money(paid)}</dd></div>
+                      {late > 0 && <div className="is-late"><dt>En retard</dt><dd>{money(late)}</dd></div>}
+                      {thisMonth > 0 && <div><dt>À régler ce mois-ci</dt><dd>{money(thisMonth)}</dd></div>}
+                      {data.credit > 0 && <div><dt>Avance du client</dt><dd>{money(data.credit)}</dd></div>}
+                    </dl>}
+                    {expected > 0 && (
+                      <div className="of-fin-bar" role="img" aria-label={`Payé ${money(paid)} sur ${money(expected)} attendus`}>
+                        <i style={{ transform: `scaleX(${share})` }} className={share >= 1 ? "is-full" : ""} />
+                      </div>
+                    )}
                   </div>
-                ))}
+                </section>
+                {(data.last_payment || data.promise) && (
+                  <section className="rv-sec" style={{ "--k": 1 }}>
+                    <h4 className="of-sec-title">Paiements</h4>
+                    <dl className="of-fin-rows">
+                      {data.last_payment && <div><dt>Dernier paiement</dt><dd>{money(data.last_payment.amount)} <em>le {day(data.last_payment.date)}</em></dd></div>}
+                      {data.promise && <div><dt>Promesse de paiement</dt><dd>{money(data.promise.amount)} <em>le {day(data.promise.date)}</em></dd></div>}
+                    </dl>
+                    {data.promise?.note && <p className="rv-note">{data.promise.note}</p>}
+                  </section>
+                )}
               </div>
-            </Panel>
-          )}
-          {(data.last_payment || data.next_due || data.promise) && (
-            <Panel title="Paiements">
-              <div className="ofd-list">
-                {data.last_payment && <ListRow icon="coin" label="Dernier paiement">{money(data.last_payment.amount)} le {day(data.last_payment.date)}</ListRow>}
-                {data.next_due && <ListRow icon="date" label="Prochaine échéance">{money(data.next_due.amount)} en {monthLabel(data.next_due.month, true)}</ListRow>}
-                {data.promise && <ListRow icon="promise" label="Promesse de paiement">{money(data.promise.amount)} le {day(data.promise.date)}{data.promise.note ? <Tag tone="#6b665f">{data.promise.note}</Tag> : null}</ListRow>}
-              </div>
-            </Panel>
-          )}
-        </div>
-      </motion.div>
-    </motion.div>
+              <section className="rv-sec rv-side" style={{ "--k": 2 }}>
+                <h4 className="of-sec-title">Mois par mois</h4>
+                {months.length ? (
+                  <ul className="rv-months">
+                    {months.map((p, i) => (
+                      <li key={p.month} className={`rv-m is-${p.state}`} style={{ "--i": Math.min(i, 8) }}
+                        title={p.state === "regularized" ? `Régularisé${regularizedNote(p, { day, monthLabel }).replace(", régularisé", "")}` : undefined}>
+                        <i className="rv-m-dot" />
+                        <span className="rv-m-month">{capital(monthLabel(p.month, true))}</span>
+                        <span className="rv-m-state">{MONTH_TEXT[p.state] || p.state}</span>
+                        <span className="rv-m-amount">{monthAmount(p)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p className="of-fin-empty">Aucune échéance sur les douze derniers mois</p>}
+              </section>
+            </div>
+          </div>
+        </motion.div>
+      </div>
+    </MotionConfig>
   );
 }

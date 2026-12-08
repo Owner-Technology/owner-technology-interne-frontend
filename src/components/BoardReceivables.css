@@ -1,70 +1,66 @@
 /* État des créances dans la fiche du board (BoardReceivables.jsx, dev 29/10/2026). Pastille à l'icône dans la teinte
    de l'état (palette pastel du dev), fenêtre de détail aux coins ronds, frise des mois qui se pose case par case. */
-.rv-chip { --rv-tile:#f1eee9; --rv-ink:#6b665f; display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 11px 0 8px; border:0; border-radius:999px;
+.rv-chip { --rv-tile:light-dark(#f1eee9, var(--o-fill)); --rv-ink:light-dark(#6b665f, var(--o-ink-2)); display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 11px 0 8px; border:0; border-radius:999px;
   background:var(--rv-tile); color:var(--rv-ink); font:inherit; font-size:12.5px; font-weight:500; cursor:pointer; transition:filter .15s, transform .25s cubic-bezier(.34,1.56,.64,1); }
 .rv-chip:hover:not(:disabled) { transform:translateY(-1px); }
 .rv-chip:disabled { cursor:default; }
 .rv-chip svg { overflow:visible; transition:transform .35s cubic-bezier(.34,1.56,.64,1); }
 .rv-chip:hover:not(:disabled) svg { transform:rotate(-10deg) scale(1.1); }
-.is-sage { --rv-tile:#e3f0e1; --rv-ink:#3f7f4b; }
-.is-coral { --rv-tile:#ffe2dc; --rv-ink:#bf4436; }
-.is-sky { --rv-tile:#e4f0fd; --rv-ink:#1b6fd0; }
-.is-mist { --rv-tile:#f1eee9; --rv-ink:#6b665f; }
-.is-wine { --rv-tile:#f1e2ea; --rv-ink:#85334e; }
+.is-sage { --rv-tile:light-dark(#e3f0e1, var(--o-green-bg-d)); --rv-ink:light-dark(#3f7f4b, var(--o-green-d)); }
+.is-coral { --rv-tile:light-dark(#ffe2dc, var(--o-red-bg-d)); --rv-ink:light-dark(#bf4436, var(--o-red-d)); }
+.is-sky { --rv-tile:light-dark(#e4f0fd, var(--o-blue-bg-d)); --rv-ink:light-dark(#1b6fd0, var(--o-blue-d)); }
+.is-mist { --rv-tile:light-dark(#f1eee9, var(--o-fill)); --rv-ink:light-dark(#6b665f, var(--o-ink-2)); }
+.is-wine { --rv-tile:light-dark(#f1e2ea, var(--o-lilac-bg-d)); --rv-ink:light-dark(#85334e, var(--o-lilac-d)); }
 /* En retard : le point d'exclamation se secoue une fois à l'ouverture de la fiche. */
 /* En retard : l'aiguille de l'horloge fait un tour à l'ouverture de la fiche, puis au survol. */
 .rv-hand { transform-box:view-box; transform-origin:17px 17px; animation:rvHand 1s cubic-bezier(.34,1.56,.64,1) .45s backwards; }
 @keyframes rvHand { from { transform:rotate(-360deg); } to { transform:none; } }
-.rv-chip:hover .rv-hand, .rv-modal .rv-tile .rv-hand { animation:rvHandHover 1s cubic-bezier(.34,1.56,.64,1); }
+.rv-chip:hover .rv-hand, .rv-lead-ic .rv-hand { animation:rvHandHover 1s cubic-bezier(.34,1.56,.64,1); }
 @keyframes rvHandHover { from { transform:rotate(-360deg); } to { transform:none; } }
 .rv-flag { transform-box:fill-box; transform-origin:left bottom; }
 .rv-chip:hover .rv-flag { animation:rvFlag .6s ease-in-out; }
 @keyframes rvFlag { 0%, 100% { transform:none; } 50% { transform:skewY(-12deg) scaleX(1.1); } }
 .rv-tick { stroke-dasharray:12; animation:rvTick .6s ease .35s backwards; }
 @keyframes rvTick { from { stroke-dashoffset:12; } to { stroke-dashoffset:0; } }
-.rv-hint { margin-left:8px; font-size:12px; font-weight:500; color:#8b867e; }
-.rv-none { font-size:12.5px; font-weight:500; color:#a8a39b; }
-.rv-skel { display:inline-block; width:120px; height:24px; border-radius:999px; background:linear-gradient(90deg, #f4f2ee 25%, #ece9e4 37%, #f4f2ee 63%); background-size:400% 100%; animation:rvShimmer 1.3s ease infinite; }
+.rv-hint { margin-left:8px; font-size:12px; font-weight:500; color:var(--o-ink-3); }
+.rv-none { font-size:12.5px; font-weight:500; color:var(--o-icon); }
+.rv-skel { display:inline-block; width:120px; height:24px; border-radius:999px; background:linear-gradient(90deg, var(--o-fill) 25%, var(--o-hover) 37%, var(--o-fill) 63%); background-size:400% 100%; animation:rvShimmer 1.3s ease infinite; }
 @keyframes rvShimmer { 0% { background-position:100% 50%; } 100% { background-position:0 50%; } }
 
-/* Fenêtre de détail : en-tête blanc, corps gris clair aux cartes blanches (briques DashParts). */
-.rv-overlay { position:fixed; inset:0; z-index:10055; display:grid; place-items:center; padding:16px; background:rgba(28,27,25,.22); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px);
-  font-family:'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; color:#1c1b19; }
-.rv-modal { display:flex; flex-direction:column; width:min(640px, 100%); max-height:90vh; overflow:hidden; border-radius:22px; background:#fff; box-shadow:0 24px 70px rgba(28,27,25,.14), 0 2px 6px rgba(43,41,39,.042); }
-.rv-head { display:flex; align-items:center; gap:13px; padding:20px 22px 16px; border-bottom:1px solid #f4f2ee; }
-.rv-head h3 { margin:0; font-size:17px; font-weight:500; letter-spacing:-.01em; }
-.rv-head p { margin:2px 0 0; font-size:12.5px; color:#8b867e; }
-.rv-tile { display:grid; place-items:center; flex-shrink:0; width:44px; height:44px; border-radius:13px; background:var(--rv-tile); color:var(--rv-ink); }
-.rv-tile svg { overflow:visible; }
-.rv-close { display:grid; place-items:center; width:30px; height:30px; margin-left:auto; border:0; background:transparent; padding:0; color:#8b867e; cursor:pointer; }
-.rv-close svg { transition:transform .3s cubic-bezier(.34,1.56,.64,1); }
-.rv-close:hover { color:#1c1b19; }
-.rv-close:hover svg { transform:rotate(90deg); }
-.rv-body { overflow-y:auto; padding:16px 18px 18px; background:#f4f2ef; }
-/* Frise : une case par mois, posée l'une après l'autre. */
-.rv-months { display:grid; grid-template-columns:repeat(13, minmax(0, 1fr)); gap:5px; }
-.rv-m { display:flex; flex-direction:column; align-items:center; gap:5px; cursor:default; }
-.rv-m-sq { display:block; width:100%; aspect-ratio:1; max-width:32px; border-radius:8px; background:#f4f2ee; animation:rvPop .45s cubic-bezier(.34,1.56,.64,1) backwards; animation-delay:calc(.2s + var(--rv-i) * .035s); transition:transform .2s cubic-bezier(.34,1.56,.64,1); }
-.rv-m:hover .rv-m-sq { transform:translateY(-2px) scale(1.08); }
-.rv-m small { font-size:10.5px; font-weight:500; color:#a8a39b; text-transform:capitalize; }
-.rv-m.is-paid .rv-m-sq { background:#bfe0bb; }
-.rv-m.is-partial .rv-m-sq { background:#fbe48a; }
-.rv-m.is-unpaid .rv-m-sq { background:#ffb3a5; }
-.rv-m.is-upcoming .rv-m-sq { background:#fff; box-shadow:inset 0 0 0 1.5px #e3ded6; }
-.rv-m.is-none .rv-m-sq { background:#f7f5f2; }
-.rv-m.is-regularized .rv-m-sq { background:#bfe0bb; box-shadow:inset 0 0 0 2px #8fc58a; }
-.rv-m.is-deferred .rv-m-sq { background:#eae9fb; }
-.rv-m.is-paused .rv-m-sq { background:repeating-linear-gradient(135deg, #e4f0fd 0 4px, #f3f6fc 4px 8px); }
-@keyframes rvPop { from { opacity:0; transform:scale(.4); } to { opacity:1; transform:none; } }
-.rv-legend { display:flex; flex-wrap:wrap; gap:10px; font-size:11.5px; color:#8b867e; }
-.rv-legend span { display:inline-flex; align-items:center; gap:5px; }
-.rv-legend span::before { content:""; width:9px; height:9px; border-radius:3px; background:#f4f2ee; }
-.rv-legend .is-paid::before { background:#bfe0bb; }
-.rv-legend .is-partial::before { background:#fbe48a; }
-.rv-legend .is-unpaid::before { background:#ffb3a5; }
-.rv-legend .is-upcoming::before { background:#fff; box-shadow:inset 0 0 0 1.5px #e3ded6; }
-.rv-legend .is-regularized::before { background:#bfe0bb; box-shadow:inset 0 0 0 1.5px #8fc58a; }
-.rv-legend .is-deferred::before { background:#eae9fb; }
-.rv-legend .is-paused::before { background:#e4f0fd; }
-@media (max-width:560px) { .rv-months { grid-template-columns:repeat(7, minmax(0, 1fr)); } }
-@media (prefers-reduced-motion:reduce) { .rv-chip *, .rv-modal * { animation:none!important; transition:none!important; } }
+/* Fenêtre de détail (dev 08/12/2026 : « le même style que l'autre ») : l'enveloppe de verre de « Faire l'onboarding »
+   (.of-root, .of-win, .of-head, .of-fin… dans OnboardingFlowModal.css) ; ici seulement la largeur, les deux colonnes
+   et la liste des mois. */
+.rv-win { width:min(820px, 100%); outline:0; }
+.rv-win .of-close:focus-visible { outline:2px solid var(--o-ink); outline-offset:1px; border-radius:8px; }
+.rv-grid { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:0 32px; }
+.rv-col { display:flex; flex-direction:column; gap:26px; min-width:0; }
+.rv-side { min-width:0; padding-left:32px; margin-left:-1px; border-left:1px solid rgba(28,27,25,.07); }
+.rv-sec { animation:ofRise .42s cubic-bezier(.22,1,.36,1) backwards; animation-delay:calc(120ms + var(--k, 0) * 70ms); }
+.rv-lead strong { display:flex; align-items:center; gap:9px; }
+.rv-lead-ic { display:grid; place-items:center; flex-shrink:0; width:30px; height:30px; border-radius:10px; background:var(--rv-tile); color:var(--rv-ink); }
+.rv-lead-ic svg { overflow:visible; }
+.rv-sec .of-fin-rows em { margin-left:4px; font-style:normal; font-size:12.5px; font-weight:400; color:var(--o-ink-3); }
+.rv-note { margin:8px 0 0; font-size:12.5px; color:var(--o-ink-2); }
+
+/* Mois par mois : le plus récent en haut ; pastille de couleur, mois, état, montant en clair. */
+.rv-months { display:flex; flex-direction:column; margin:0; padding:0; list-style:none; }
+.rv-m { display:grid; grid-template-columns:10px minmax(0, 1fr) auto; grid-template-areas:"dot month amount" "dot state amount"; align-items:center; gap:0 11px; padding:8px 0; border-top:1px solid rgba(28,27,25,.06);
+  animation:ofRise .38s cubic-bezier(.22,1,.36,1) backwards; animation-delay:calc(260ms + var(--i, 0) * 38ms); }
+.rv-m:first-child { border-top:0; padding-top:2px; }
+.rv-m-dot { grid-area:dot; width:10px; height:10px; border-radius:3px; background:var(--o-line-soft); }
+.rv-m-month { grid-area:month; font-size:13.5px; font-weight:500; color:var(--o-ink); }
+.rv-m-state { grid-area:state; font-size:12px; color:var(--o-ink-3); }
+.rv-m-amount { grid-area:amount; font-size:13.5px; font-weight:500; color:var(--o-ink); font-variant-numeric:tabular-nums; white-space:nowrap; text-align:right; }
+.rv-m.is-paid .rv-m-dot { background:#2f7a4f; }
+.rv-m.is-regularized .rv-m-dot { background:var(--o-card); box-shadow:inset 0 0 0 2px #2f7a4f; }
+.rv-m.is-partial .rv-m-dot { background:#d99a06; }
+.rv-m.is-partial .rv-m-state { color:light-dark(#a26f00, var(--o-yellow-d)); }
+.rv-m.is-unpaid .rv-m-dot { background:#bf4436; }
+.rv-m.is-unpaid .rv-m-state, .rv-m.is-unpaid .rv-m-amount { color:light-dark(#bf4436, var(--o-red-d)); }
+.rv-m.is-upcoming .rv-m-dot { background:var(--o-card); box-shadow:inset 0 0 0 1.5px #b5afa6; }
+.rv-m.is-upcoming .rv-m-amount, .rv-m.is-paused .rv-m-amount, .rv-m.is-deferred .rv-m-amount { font-weight:400; color:var(--o-ink-3); }
+.rv-m.is-deferred .rv-m-dot { background:#8b84d6; }
+.rv-m.is-paused .rv-m-dot { background:repeating-linear-gradient(135deg, #1b6fd0 0 2px, light-dark(#e4f0fd, var(--o-blue-bg-d)) 2px 4px); }
+
+@media (max-width:720px) { .rv-grid { grid-template-columns:minmax(0, 1fr); gap:26px; } .rv-side { padding-left:0; margin-left:0; border-left:0; } }
+@media (prefers-reduced-motion:reduce) { .rv-chip *, .rv-root * { animation:none!important; transition:none!important; } }

@@ -70,7 +70,6 @@ export default function CeoAutoAssignView() {
     if (tabId === "sequences") { navigate("/ceo/sequences"); return; }
     if (tabId === "autoassign") return;
     if (tabId === "variables") { navigate("/ceo/variables"); return; }
-    if (tabId === "conges") { navigate("/ceo/conges"); return; }
     if (tabId === "work_hours") { navigate("/ceo/work-hours"); return; }
     if (tabId === "perf_sales") { navigate("/ceo/perf-sales"); return; }
     if (tabId === "dispatch") { navigate("/ceo/dispatch"); return; }

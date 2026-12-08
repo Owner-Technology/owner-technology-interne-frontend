@@ -17,9 +17,11 @@ import './statistics.css';
 const NO_FILTER = { status: 'all', origin: null, group: null, person: null, query: '' };
 const HISTORY = 36;
 
-function PeriodControl({ mode, anchor, custom, current, range, onChange }) {
+// `since` (facultatif, AAAA-MM) : premier mois proposé, pour une statistique qui ne remonte pas plus loin. `modes`
+// (facultatif) : les choix du sélecteur ; le mode `all` (tout l'historique) n'a ni flèches ni mois à choisir.
+export function PeriodControl({ mode, anchor, custom, current, range, onChange, since = null, modes = MODES }) {
   const [direction, setDirection] = useState(0);
-  const choices = useMemo(() => monthChoices(current, HISTORY), [current]);
+  const choices = useMemo(() => monthChoices(current, HISTORY).filter((month) => !since || month >= since), [current, since]);
   const oldest = choices[choices.length - 1];
   const step = mode === 'year' ? 12 : 1;
   const move = (way) => {
@@ -32,8 +34,8 @@ function PeriodControl({ mode, anchor, custom, current, range, onChange }) {
 
   return (
     <div className="fst-period">
-      <Segmented options={MODES} value={mode} onChange={pickMode} label="Période" />
-      {mode === 'custom' ? (
+      <Segmented options={modes} value={mode} onChange={pickMode} label="Période" />
+      {mode === 'all' ? null : mode === 'custom' ? (
         <span className="fst-custom">
           du
           <select className="fst-select" value={range.from} onChange={(e) => onChange({ custom: { ...custom, from: e.target.value, to: range.to } })} aria-label="Premier mois">

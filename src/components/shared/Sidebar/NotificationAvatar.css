@@ -4,4 +4,4 @@
 .ntf-person > img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
 .ntf-initials { font-size: 11.5px; font-weight: 500; letter-spacing: .02em; line-height: 1; }
 .ntf-kind { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%;
-  background: var(--ntf-chip, #fff); color: var(--ntf-chip-ink, #55514b); box-shadow: 0 0 0 1.5px var(--ntf-ring, #fff); }
+  background: var(--ntf-chip, #fff); color: var(--ntf-chip-ink, var(--o-ink-2)); box-shadow: 0 0 0 1.5px var(--ntf-ring, #fff); }

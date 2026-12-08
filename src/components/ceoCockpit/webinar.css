@@ -5,7 +5,7 @@
    live) au profond (après), et le rappel en gris. */
 .wb-grid { align-items: stretch; }
 .wb-card { grid-column: span 4; display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 22px 24px 22px;
-  background: var(--card); border: 1px solid #ece9e4; border-radius: 24px; box-shadow: var(--shadow-1); }
+  background: var(--card); border: 1px solid var(--o-line); border-radius: 24px; box-shadow: var(--shadow-1); }
 .wb-card.wb-life { grid-column: span 12; display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 32px; padding: 24px 26px; }
 .wb-card.wb-sources { grid-column: span 7; gap: 20px; }
 .wb-card.wb-months { grid-column: span 5; }
@@ -106,7 +106,7 @@
 .wb-rate { display: inline-grid; grid-template-columns: 50px auto; align-items: baseline; gap: 6px; white-space: nowrap; }
 .wb-rate b { text-align: right; }
 .wb-rate small { font-size: 12px; color: var(--ink-2); }
-.wb-micro { margin: 0; font-size: 10.5px; font-weight: 500; text-transform: uppercase; letter-spacing: .09em; color: #8b867e; }
+.wb-micro { margin: 0; font-size: 10.5px; font-weight: 500; text-transform: uppercase; letter-spacing: .09em; color: var(--o-muted); }
 .wb-block { display: flex; flex-direction: column; gap: 12px; }
 .wb-foot { margin: auto 0 0; font-size: 12px; color: var(--ink-2); }
 
@@ -152,7 +152,7 @@
 .wb-row.is-who.is-head > :nth-child(3) { grid-column: 4 / 6; padding-left: 8px; }
 
 /* Chargement : blocs à la forme du contenu, reflet chaud qui passe. */
-.wb-skel { display: block; border-radius: 10px; background: linear-gradient(100deg, #f1eee9 30%, #f9f7f4 50%, #f1eee9 70%);
+.wb-skel { display: block; border-radius: 10px; background: linear-gradient(100deg, var(--o-fill) 30%, #f9f7f4 50%, var(--o-fill) 70%);
   background-size: 220% 100%; animation: cp-shimmer 1.25s linear infinite; }
 .wb-skel-lines { display: flex; flex-direction: column; gap: 14px; margin-top: auto; }
 
@@ -163,7 +163,7 @@
 /* Erreur : bloc pastel rouge, ce qui s'est passé et le geste pour réessayer. */
 .wb-error { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 0 0 16px; padding: 12px 14px 12px 18px;
   border-radius: 14px; background: #fde6e6; border: 1px solid #f8cccc; color: #c5221f; font-size: 13.5px; }
-.wb-retry { height: 32px; padding: 0 14px; border-radius: 10px; background: #fff; border: 1px solid #f8cccc; color: #c5221f; font-size: 13px;
+.wb-retry { height: 32px; padding: 0 14px; border-radius: 10px; background: var(--o-card); border: 1px solid #f8cccc; color: #c5221f; font-size: 13px;
   font-weight: 500; transition: background .15s, transform .15s var(--ease); }
 .wb-retry:hover { background: #fff6f6; }
 .wb-retry:active { transform: scale(.975); }

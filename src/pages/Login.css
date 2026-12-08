@@ -51,7 +51,7 @@
 }
 
 .login-card {
-  background: #ffffff;
+  background: var(--o-card);
   border: 1px solid #e5e7eb;
   border-radius: 16px;
   padding: 40px 36px;
@@ -86,7 +86,7 @@
 }
 
 .login-header h1 {
-  color: #1d1d1f;
+  color: var(--o-ink);
   font-size: 28px;
   font-weight: 700;
   margin-bottom: 8px;
@@ -134,7 +134,7 @@
 }
 
 .input-wrapper:focus-within .input-icon {
-  color: #1d1d1f;
+  color: var(--o-ink);
 }
 
 .form-group input {
@@ -142,7 +142,7 @@
   border-radius: 10px;
   border: 1.5px solid #e5e7eb;
   background: #f9fafb;
-  color: #1d1d1f;
+  color: var(--o-ink);
   font-size: 15px;
   font-weight: 400;
   transition: all 0.2s ease;
@@ -156,13 +156,13 @@
 .form-group input:focus {
   outline: none;
   border-color: #1d1d1f;
-  background: #ffffff;
+  background: var(--o-card);
   box-shadow: 0 0 0 3px rgba(29, 29, 31, 0.05);
 }
 
 .form-group input:hover:not(:focus) {
   border-color: #d1d5db;
-  background: #ffffff;
+  background: var(--o-card);
 }
 
 .login-form button {

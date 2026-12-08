@@ -33,7 +33,8 @@ import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { ChevronDown, Home, MessageSquare, Search, Sparkles, PanelLeft, Ticket } from "lucide-react";
+import { ChevronDown, Ticket } from "lucide-react";
+import RefIcon from "../icons/RefIcon.jsx";
 import OwnerMark from "./OwnerMark.jsx";
 import { DndContext, closestCenter, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy, useSortable, arrayMove } from "@dnd-kit/sortable";
@@ -53,6 +54,8 @@ import SidebarAvailability from "./SidebarAvailability.jsx";
 import { usesDashboardOnlyNavbar } from "../../../utils/dashboardAudience.js";
 import { isTypingTarget } from "../../../utils/typingTarget.js";
 import { homeRouteFor } from "../../../navigation/home.js";
+import { mailboxAccess } from "../../../pages/Mail/mailModel.js";
+import MailPanel, { useMailPanel } from "./MailPanel.jsx";
 import "./Sidebar.css";
 
 // État de survol PERSISTANT entre les navigations. Sur les dashboards CEO/Acquisition, chaque
@@ -79,7 +82,11 @@ const CLOSE_T = { duration: 0.08, ease: [0.16, 1, 0.3, 1] };
 // Ton Owner : le menu se déplie comme celui de la page Finance (300 ms, sortie douce).
 const OWNER_T = { duration: 0.3, ease: [0.22, 1, 0.36, 1] };
 // Palette du menu en mode clair : toile grège, encre chaude (docs/STYLE-OWNER.md).
-const OWNER_C = { bg: "#f4f2ef", surface: "#f4f2ef", border: "#e8e4de", text: "#1c1b19", muted: "#9d9890", subtle: "#ebe8e3", secondary: "#55514b", accent: "#2b2927" };
+// Teintes relevées au pixel sur la référence Notion du dev (08/12/2026) : toile #faf8f6, entrée active #efedec.
+const OWNER_C = { bg: "#faf8f6", surface: "#faf8f6", border: "#eceae8", text: "#282826", muted: "#9b9997", subtle: "#efedec", secondary: "#5a5855", accent: "#2b2927" };
+// Sombre (dev 08/12/2026 : « le dark mode doit ressembler à ça », capture Notion sombre) : gris neutres, menu #202020 sur
+// une page #191919, survol et élément actif #2c2c2c, texte #d4d4d4, icônes #9b9b9b. Plus aucun bleu.
+const OWNER_DARK_C = { bg: "#202020", surface: "#202020", border: "#2f2f2f", text: "#d4d4d4", muted: "#9b9b9b", subtle: "#2c2c2c", secondary: "#9b9b9b", accent: "#e6e6e6" };
 const EXPANDED_W = 260;   // largeur de la barre dépliée au survol
 const NOTIF_W = 380;      // largeur le temps de lire les notifications
 
@@ -116,7 +123,12 @@ export default function Sidebar({ width, collapsed, onToggle, sections, activeTa
   // l'ouvre (largeur étendue + labels) ; en sortir la referme. Le bouton de pin
   // (onToggle/collapsed) reste prioritaire : barre épinglée ouverte = toujours ouverte.
   const owner = !darkMode;
-  const C = useMemo(() => (owner ? { ...pageC, ...OWNER_C } : pageC), [owner, pageC]);
+  // Boîte mail (dev 08/12/2026) : l'entrée n'apparaît que si le serveur a ouvert la boîte de la personne.
+  const [hasMail, setHasMail] = useState(false);
+  useEffect(() => { let alive = true; mailboxAccess().then((ok) => { if (alive) setHasMail(ok); }); return () => { alive = false; }; }, []);
+  const mailPanel = useMailPanel();
+  const mailButton = useRef(null);
+  const C = useMemo(() => ({ ...pageC, ...(owner ? OWNER_C : OWNER_DARK_C) }), [owner, pageC]);
   const reduced = useReducedMotion();
   const [hovered, setHovered] = useState(() => railHovered);
   const setHover = (v) => { railHovered = v; setHovered(v); };
@@ -355,7 +367,7 @@ export default function Sidebar({ width, collapsed, onToggle, sections, activeTa
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
-          boxShadow: renderCollapsed ? 'none' : (darkMode ? '4px 0 24px rgba(0,0,0,0.5)' : '4px 0 24px rgba(16,24,40,0.10)'),
+          boxShadow: renderCollapsed ? 'none' : (darkMode ? '4px 0 24px rgba(0,0,0,0.45)' : '4px 0 24px rgba(16,24,40,0.10)'),
         }}
       >
       {/* Scroll invisible : on peut scroller le menu, mais jamais de barre visible
@@ -368,7 +380,8 @@ export default function Sidebar({ width, collapsed, onToggle, sections, activeTa
         <WorkspaceHeader collapsed={renderCollapsed} C={C} />
         {/* Contenu propre à la page sous l'en-tête (ex. disponibilité des sales), rendu selon l'état replié. */}
         {header && <div className="sb-header-extra">{header(renderCollapsed)}</div>}
-        <IconRow collapsed={renderCollapsed} C={C} onHome={() => navigate(homeRouteFor(apiClient.getUser()?.role))} />
+        <IconRow collapsed={renderCollapsed} C={C} onHome={() => navigate(homeRouteFor(apiClient.getUser()?.role))}
+          mail={hasMail ? { onClick: mailPanel.toggle, open: mailPanel.open, ref: mailButton } : null} />
         <NotificationsRow collapsed={renderCollapsed} unread={notifs.unreadCount} open={notifOpen} onToggle={toggleNotifs} />
       </div>
 
@@ -431,6 +444,7 @@ export default function Sidebar({ width, collapsed, onToggle, sections, activeTa
       </div>
       </motion.aside>,
       document.body)}
+      {hasMail && <MailPanel panel={mailPanel} left={effWidth} darkMode={darkMode} triggerRef={mailButton} />}
       {/* Île des notifications (07/12/2026) : la cloche du haut de page. Elle se déploie sur la même liste que le menu. */}
       <NotificationIsland items={notifs.items} unreadCount={notifs.unreadCount} loading={!notifs.loaded} hidden={notifOpen} left={width} darkMode={darkMode}
         panel={islandOpen && !notifOpen} onPanel={toggleIsland}
@@ -485,11 +499,26 @@ function WorkspaceHeader({ collapsed, C }) {
   );
 }
 
-function IconRow({ collapsed, C, onHome }) {
+// Maison et bulle pleines, redessinées d'après la maquette Figma du dev (08/12/2026 : « améliore un peu nos icônes avec
+// ces icônes-là […] pixel au pixel près ») : toit à débord et cheminée, porte découpée ; bulle ronde, queue en bas à gauche.
+const HOME_FILLED = (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M11.4 3.4a.9.9 0 0 1 1.2 0l3.9 3.3V5a.6.6 0 0 1 .6-.6h1.4a.6.6 0 0 1 .6.6v4.1l2.3 1.9a.8.8 0 0 1-.5 1.4H19v7.4a1.2 1.2 0 0 1-1.2 1.2h-3.6v-5.4a.8.8 0 0 0-.8-.8h-2.8a.8.8 0 0 0-.8.8V21H6.2A1.2 1.2 0 0 1 5 19.8v-7.4H3.1a.8.8 0 0 1-.5-1.4Z" />
+  </svg>
+);
+const BUBBLE_FILLED = (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M12 3.6c-5.2 0-9.3 3.4-9.3 7.7 0 2.3 1.2 4.3 3.1 5.7-.2 1.3-.8 2.5-1.6 3.4-.2.3 0 .7.4.7 2-.1 3.8-.8 5-1.9.8.2 1.6.3 2.4.3 5.2 0 9.3-3.4 9.3-7.9S17.2 3.6 12 3.6Z" />
+  </svg>
+);
+
+// Boîte de réception (dev 08/12/2026 : « tu dois le mettre à la place de recherche, qui est inutile actuellement ») :
+// la loupe sort, l'icône de la boîte prend sa place pour les comptes dont le serveur a ouvert la boîte.
+function IconRow({ collapsed, C, onHome, mail }) {
   const items = [
-    { key: 'home',   icon: <Home size={16} />,          label: 'Accueil', onClick: onHome },
-    { key: 'inbox',  icon: <MessageSquare size={16} />, label: 'Discussions' },
-    { key: 'search', icon: <Search size={16} />,        label: 'Recherche' },
+    { key: 'home',   icon: HOME_FILLED,                 label: 'Accueil', onClick: onHome },
+    { key: 'chat',   icon: BUBBLE_FILLED,               label: 'Discussions' },
+    ...(mail ? [{ key: 'mail', icon: <RefIcon name="inbox" size={18} />, label: 'Boîte de réception', onClick: mail.onClick, pressed: mail.open, ref: mail.ref }] : []),
   ];
   return (
     <div style={{
@@ -502,10 +531,13 @@ function IconRow({ collapsed, C, onHome }) {
       {items.map((it) => (
         <button
           key={it.key}
+          ref={it.ref}
           type="button"
           className="ceo-icon-btn"
           title={it.label}
           aria-label={it.label}
+          aria-pressed={it.pressed}
+          data-pressed={it.pressed ? 'true' : undefined}
           onClick={it.onClick}
           style={{
             display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
@@ -560,7 +592,7 @@ function SidebarSection({ section, collapsed, activeTab, setActiveTab, C, darkMo
             borderRadius: 4,
             textTransform: 'uppercase',
           }}
-          onMouseEnter={(e) => e.currentTarget.style.background = darkMode ? 'rgba(255,255,255,0.05)' : '#f5f5f4'}
+          onMouseEnter={(e) => e.currentTarget.style.background = darkMode ? '#2c2c2c' : '#f5f5f4'}
           onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
         >
           <ChevronDown
@@ -621,7 +653,7 @@ function SidebarItem({ item, collapsed, active, onClick, C, darkMode }) {
         padding: collapsed ? '6px 0' : '4px 6px',
         justifyContent: collapsed ? 'center' : 'flex-start',
         border: 'none',
-        background: active ? (darkMode ? 'rgba(255,255,255,0.08)' : '#eeeeec') : 'transparent',
+        background: active ? (darkMode ? '#2c2c2c' : '#eeeeec') : 'transparent',
         cursor: item.disabled ? 'default' : 'pointer',
         borderRadius: 4,
         fontFamily: 'inherit',
@@ -697,7 +729,7 @@ function SidebarFooter({ collapsed, onToggle, C }) {
             minWidth: 0,
           }}
         >
-          <Sparkles size={14} style={{ color: C.muted }} />
+          <RefIcon name="compose" size={15} style={{ color: C.muted }} />
           <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             Nouvelle discussion
           </span>
@@ -726,7 +758,7 @@ function SidebarFooter({ collapsed, onToggle, C }) {
           color: C.muted,
         }}
       >
-        <PanelLeft size={15} />
+        <RefIcon name="collapse" size={16} style={collapsed ? { transform: 'scaleX(-1)' } : undefined} />
       </button>
     </div>
   );

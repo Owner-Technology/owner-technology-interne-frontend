@@ -20,7 +20,7 @@ export function CsmFace({ csm, size = 22, ring = false, title }) {
   const label = title ?? (csm ? `CSM : ${csm.name}` : undefined);
   if (src) return <img src={src} alt="" title={label} style={style} onError={() => setBroken(true)} />;
   return (
-    <span title={label} aria-hidden style={{ ...style, display: "inline-flex", alignItems: "center", justifyContent: "center", background: "#efedf9", color: "#4a3fc4", fontSize: Math.round(size * 0.4), fontWeight: 600, letterSpacing: "-.02em" }}>
+    <span title={label} aria-hidden style={{ ...style, display: "inline-flex", alignItems: "center", justifyContent: "center", background: "#efedf9", color: "light-dark(#4a3fc4, var(--o-lilac-d))", fontSize: Math.round(size * 0.4), fontWeight: 600, letterSpacing: "-.02em" }}>
       {initials(csm?.name)}
     </span>
   );
@@ -81,9 +81,9 @@ export function CsmValue({ row, onAssign }) {
 
 export const CSM_CSS = `
   .ob-prop:has(.csm-pop){position:relative;z-index:31}
-  .csm-pop{position:absolute;top:calc(100% + 6px);left:0;z-index:40;min-width:220px;background:#fff;border:1px solid #e8e4de;border-radius:12px;box-shadow:0 14px 34px rgba(28,27,25,.10),0 2px 6px rgba(28,27,25,.04);padding:5px;animation:obMenuIn .15s cubic-bezier(.16,1,.3,1) both}
-  .csm-opt{display:flex;align-items:center;gap:9px;width:100%;border:0;background:transparent;border-radius:8px;padding:7px 9px;font:inherit;font-size:12.5px;font-weight:500;color:#1c1b19;text-align:left;cursor:pointer;white-space:nowrap}
-  .csm-opt:hover,.csm-opt.is-on{background:#f7f5f2}
+  .csm-pop{position:absolute;top:calc(100% + 6px);left:0;z-index:40;min-width:220px;background:var(--o-card);border:1px solid var(--o-line-soft);border-radius:12px;box-shadow:0 14px 34px rgba(28,27,25,.10),0 2px 6px rgba(28,27,25,.04);padding:5px;animation:obMenuIn .15s cubic-bezier(.16,1,.3,1) both}
+  .csm-opt{display:flex;align-items:center;gap:9px;width:100%;border:0;background:transparent;border-radius:8px;padding:7px 9px;font:inherit;font-size:12.5px;font-weight:500;color:var(--o-ink);text-align:left;cursor:pointer;white-space:nowrap}
+  .csm-opt:hover,.csm-opt.is-on{background:var(--o-hover)}
   .csm-opt small{font-size:11px;color:#8a857d;font-weight:500}
-  .csm-opt.is-remove{color:#c5221f;justify-content:flex-start;margin-top:2px;border-top:1px solid #f0ede8;border-radius:0 0 8px 8px}
+  .csm-opt.is-remove{color:light-dark(#c5221f, var(--o-red-d));justify-content:flex-start;margin-top:2px;border-top:1px solid #f0ede8;border-radius:0 0 8px 8px}
 `;
