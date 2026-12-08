@@ -22,7 +22,18 @@ export default function TeamTab({ onPick, face }) {
   }, [load]);
 
   if (state.error && !state.data) return <Empty boxed>{state.error}</Empty>;
-  if (!state.data) return <div className="tk-team">{[0, 1].map((i) => <div key={i} className="tk-team-card is-skel"><div className="tk-skel" /><div className="tk-skel is-short" /></div>)}</div>;
+  if (!state.data) {
+    return (
+      <div className="tk-team" aria-busy="true" aria-label="Chargement de l’équipe">
+        {[0, 1].map((i) => (
+          <div key={i} className="tk-team-card is-skel-row" aria-hidden="true">
+            <span className="tk-team-head"><span className="tk-skel is-face" /><span className="tk-skel is-line" style={{ width: 140 }} /></span>
+            <span className="tk-skel-row">{[0, 1, 2, 3].map((j) => <span key={j} className="tk-skel is-block" style={{ flex: 1, height: 78, margin: 0 }} />)}</span>
+          </div>
+        ))}
+      </div>
+    );
+  }
   const devs = state.data.devs || [];
   return (
     <div className="tk-team">

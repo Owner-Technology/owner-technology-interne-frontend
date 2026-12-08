@@ -23,15 +23,9 @@ const blank = (value) => value == null || (Array.isArray(value) ? value.length =
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // Contrôle avant envoi, avec les règles que le serveur appliquera aussi : application, titre et réponses obligatoires,
-// choix connus ; pour un invité, prénom, nom et e-mail.
-export function validateTicket(form, { title, application, answers, guest } = {}, applications = null) {
+// choix connus.
+export function validateTicket(form, { title, application, answers } = {}, applications = null) {
   const errors = {};
-  if (guest) {
-    if (blank(guest.first_name)) errors.first_name = 'Le prénom est obligatoire.';
-    if (blank(guest.last_name)) errors.last_name = 'Le nom est obligatoire.';
-    if (blank(guest.email)) errors.email = 'L’e-mail est obligatoire.';
-    else if (!EMAIL.test(String(guest.email).trim())) errors.email = 'Adresse e-mail invalide.';
-  }
   if (blank(application)) errors.application = 'Choisissez l’application.';
   else if (applications && !applications.some((a) => a.key === application)) errors.application = 'Application inconnue.';
   if (blank(title)) errors.title = 'Champ obligatoire.';
@@ -40,6 +34,19 @@ export function validateTicket(form, { title, application, answers, guest } = {}
     if (q.required && blank(value)) { errors[q.id] = 'Réponse obligatoire.'; continue; }
     if (q.type === 'choice' && !blank(value) && !(q.options || []).some((o) => o.key === value)) errors[q.id] = 'Choix inconnu.';
   }
+  return errors;
+}
+
+// Invité à créer : prénom, nom, e-mail, société, durée d'accès (30, 90 ou 180 jours).
+export const GUEST_DAYS = [30, 90, 180];
+export function validateGuest({ first_name, last_name, email, company, days } = {}) {
+  const errors = {};
+  if (blank(first_name)) errors.first_name = 'Le prénom est obligatoire.';
+  if (blank(last_name)) errors.last_name = 'Le nom est obligatoire.';
+  if (blank(email)) errors.email = 'L’e-mail est obligatoire.';
+  else if (!EMAIL.test(String(email).trim())) errors.email = 'Adresse e-mail invalide.';
+  if (blank(company)) errors.company = 'La société est obligatoire.';
+  if (!GUEST_DAYS.includes(Number(days))) errors.days = 'Choisissez la durée.';
   return errors;
 }
 
@@ -133,7 +140,7 @@ export function assigneeOptions(meta, list) {
 }
 export const firstName = (name) => String(name || '').trim().split(/\s+/)[0] || '';
 
-// Délai prévu (YYYY-MM-DD) affiché à la française ; heures passées avec la virgule.
+// Délai prévu (YYYY-MM-DD) affiché à la française ; heures avec la virgule (onglet Équipe tech).
 export const dayLabel = (day) => {
   const m = String(day || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
   return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
@@ -144,23 +151,6 @@ export const hoursLabel = (hours) => {
   if (!Number.isFinite(n)) return '';
   return `${n.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} h`;
 };
-// Heures saisies (« 1,5 », « 2 ») : un nombre positif, sinon null.
-export const parseHours = (value) => {
-  const n = Number(String(value ?? '').trim().replace(',', '.'));
-  return Number.isFinite(n) && n > 0 && n <= 1000 ? n : null;
-};
-// Temps ajouté depuis la fiche : « 1,5 » ou « 2 » (heures), « 45 min », « 1h30 », « -15 min » pour corriger.
-// Rend des heures (signées), ou null si la saisie ne se lit pas.
-export const parseDuration = (value) => {
-  const raw = String(value ?? '').trim().toLowerCase().replace(',', '.').replace(/\s+/g, '');
-  const m = raw.match(/^([+-]?)(?:(\d+(?:\.\d+)?)h(?:(\d{1,2})(?:min|m)?)?|(\d+(?:\.\d+)?)(min|m)|(\d+(?:\.\d+)?)h?)$/);
-  if (!m) return null;
-  const sign = m[1] === '-' ? -1 : 1;
-  const hours = m[2] != null ? Number(m[2]) + Number(m[3] || 0) / 60 : m[4] != null ? Number(m[4]) / 60 : Number(m[6]);
-  return Number.isFinite(hours) && hours > 0 && hours <= 1000 ? sign * hours : null;
-};
-// Nouveau total après un ajout, au centième d'heure, jamais sous zéro.
-export const addHours = (total, add) => Math.max(0, Math.round(((Number(total) || 0) + add) * 100) / 100);
 // « Pris le … · prévu le … · livré le … » : les étapes connues du ticket, dans l'ordre.
 export function ticketDates(t) {
   const short = (iso) => dayLabel(iso && iso.length > 10 ? parisDay(iso) : iso).slice(0, 5);
@@ -174,11 +164,35 @@ export function ticketDates(t) {
 // Date du jour à Paris, au format des champs date.
 export const todayParis = (now = new Date()) => now.toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
 
-// Une durée courte en minutes, sinon en heures : « 45 min », « 1,5 h ».
-export const durationLabel = (hours) => (Number(hours) < 1 ? `${Math.round(Number(hours) * 60)} min` : hoursLabel(hours));
+// Durée lisible d'un ticket : « 45 min », « 3 h », « 2 j 4 h » (jours de 24 h, heures entières en dessous).
+export function durationText(hours) {
+  const h = Number(hours);
+  if (hours == null || hours === '' || !Number.isFinite(h) || h < 0) return '';
+  const minutes = Math.floor(h * 60);
+  if (minutes < 60) return `${Math.max(1, minutes)} min`;
+  const whole = Math.floor(h);
+  if (whole < 24) return `${whole} h`;
+  const days = Math.floor(whole / 24);
+  const rest = whole % 24;
+  return rest ? `${days} j ${rest} h` : `${days} j`;
+}
 
-// Passer en « Livré » demande le temps passé quand il n'est pas encore posé.
-export const needsSpentHours = (ticket, nextStatus) => nextStatus === 'livre' && (ticket?.spent_hours == null || ticket.spent_hours === '');
+// Temps passé, calculé par le serveur (V6) : du premier passage en « En cours » jusqu'à la clôture, sinon jusqu'à
+// maintenant. Un ticket en cours avance seul : on recompte depuis `started_at` à chaque minute (`now`).
+export function ticketHours(t, now = Date.now()) {
+  if (t?.running && t?.started_at) {
+    const start = new Date(t.started_at).getTime();
+    if (Number.isFinite(start)) return Math.max(0, (now - start) / 3600000);
+  }
+  return t?.spent_hours == null || t.spent_hours === '' ? null : Number(t.spent_hours);
+}
+// « En cours depuis 3 h » tant que le ticket tourne, « Traité en 2 j 4 h » une fois livré ou refusé, rien avant le début.
+export function timeText(t, now = Date.now()) {
+  const hours = ticketHours(t, now);
+  if (hours == null || !Number.isFinite(hours)) return '';
+  if (t?.running) return `En cours depuis ${durationText(hours)}`;
+  return CLOSED_STATUSES.has(t?.status) ? `Traité en ${durationText(hours)}` : '';
+}
 
 export const githubLabel = (url) => {
   const m = String(url || '').match(/github\.com\/[^/]+\/([^/]+)\/(pull|commit|issues)\/([^/?#]+)/i);
@@ -190,13 +204,15 @@ export const githubLabel = (url) => {
 const shortRepo = (repo) => String(repo || '').split('/').pop().replace(/^owner-technology-interne-/, '');
 
 // Ligne d'un événement de la frise, quand ce n'est pas un message.
-export function eventText(meta, event, people = []) {
+export function eventText(meta, event, people = [], { guest = false } = {}) {
   const data = event?.data || {};
   const nameOf = (id) => people.find((p) => p.id === id)?.name;
   switch (event?.kind) {
     case 'created': return 'a ouvert le ticket';
     case 'status': return `a passé le ticket en « ${statusLabel(meta, data.to)} »`;
     case 'assign': {
+      // Version invité : le serveur ne nomme pas le preneur.
+      if (guest) return 'a pris le ticket en charge';
       const who = data.to_name || nameOf(data.to);
       const due = data.due_on ? ` pour le ${dayLabel(data.due_on)}` : '';
       if (!who) return 'a retiré la prise en charge';
@@ -205,15 +221,6 @@ export function eventText(meta, event, people = []) {
     case 'priority': return data.to ? `a mis la priorité « ${priorityLabel(meta, data.to)} »` : 'a remis le ticket à trier';
     case 'file': return `a joint « ${data.file_name || 'un fichier'} »`;
     case 'application': return `a rangé le ticket dans « ${applicationLabel(meta, data.to)} »`;
-    case 'spent': {
-      const to = Number(data.to ?? data.hours);
-      const from = Number(data.from);
-      if (data.from != null && Number.isFinite(from) && Number.isFinite(to) && to !== from) {
-        const delta = to - from;
-        return `a ${delta > 0 ? 'ajouté' : 'retiré'} ${durationLabel(Math.abs(delta))} (${hoursLabel(to)} au total)`;
-      }
-      return `a noté ${hoursLabel(to)} passées`;
-    }
     case 'due': return `a prévu la livraison le ${dayLabel(data.to)}`;
     case 'push': return `a poussé ${shortRepo(data.repo)}${data.sha ? ` · ${String(data.sha).slice(0, 7)}` : ''}`;
     case 'github': {

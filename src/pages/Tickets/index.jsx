@@ -3,27 +3,34 @@
 // « Tickets » (dev 08/12/2026, réunion du 02/12) : un seul endroit pour les demandes faites au pôle tech.
 // Tout compte connecté dépose un signalement (formulaire léger) et suit ses tickets ; les directeurs déposent aussi des
 // demandes de projet (formulaire complet) et voient tous les tickets. Chaque ticket est rangé dans une application. Tout dev
-// prend un ticket avec un délai prévu, pose la priorité et le statut depuis la liste, note le temps passé à la livraison.
-// Directeurs et devs créent les liens d'invitation des externes. Les droits, les formulaires, les applications, les
-// priorités et les statuts sont servis par le serveur (GET /api/v1/tickets/meta) : le dépôt du front est public, aucun nom
-// ici. Mise en page de la maquette validée le 08/12 : quatre tuiles de chiffres, une barre de filtres, une carte blanche
-// par ticket. Une carte ouvre sa fiche à droite (`?t=<n°>`), sans quitter la liste. La direction a aussi l'onglet
-// « Équipe tech » (une carte par dev, clic = ses tickets).
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+// prend un ticket avec un délai prévu, pose la priorité et le statut depuis la liste ; le temps passé se calcule seul (V6 :
+// du passage en « En cours » jusqu'à la livraison). L'onglet « Invités » (meta.can_manage_invites) gère les externes et
+// leur espace. Les droits, les formulaires, les applications, les priorités et les statuts sont servis par le serveur
+// (GET /api/v1/tickets/meta) : le dépôt du front est public, aucun nom ici. Mise en page de la maquette validée le 08/12 :
+// quatre tuiles de chiffres, une barre de filtres, une carte blanche par ticket. Une carte ouvre sa fiche à droite
+// (`?t=<n°>`), sans quitter la liste. La direction a aussi l'onglet « Équipe tech » (une carte par dev, clic = ses tickets).
+// Mouvement (dev 08/12/2026 : « améliorer le motion design ») : les chiffres des tuiles défilent jusqu'à leur valeur ; les
+// cartes arrivent en cascade une fois ; quand un filtre change, celles qui sortent s'effacent et les autres glissent à leur
+// place ; changer d'onglet fond le contenu (montée de 6 px). Mouvement réduit : fondus seuls, chiffres posés.
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Activity, Bug, ChevronDown, CircleCheck, Clock3, History, Lightbulb, Link2, RefreshCw, Ticket } from 'lucide-react';
+import { AnimatePresence, MotionConfig, motion as Motion, useReducedMotion } from 'framer-motion';
+import { Activity, Bug, ChevronDown, CircleCheck, Clock3, History, Lightbulb, RefreshCw, Ticket, Timer, UserPlus } from 'lucide-react';
 import apiClient from '../../services/apiClient';
 import PageWithSidebar from '../../components/shared/Sidebar/PageWithSidebar.jsx';
 import { Empty, Page, Segmented, Tag } from '../TrackingSheetFinance/components/PageKit.jsx';
 import { timeAgo, fullDate } from '../../utils/timeAgo.js';
+import { useCountUp } from '../../components/perfSales/motion.jsx';
 import {
-  applicationLabel, assigneeOptions, dayLabel, firstName, hoursLabel, needsSpentHours, priorityLabel, serverErrors, statusLabel,
-  ticketCounts, ticketRef, visibleTickets,
+  applicationLabel, assigneeOptions, dayLabel, firstName, priorityLabel, serverErrors, statusLabel,
+  ticketCounts, ticketRef, timeText, visibleTickets,
 } from './ticketsModel.js';
+import { EASE, cardMotion, useNow } from './ticketMotion.js';
 import TicketForm from './TicketForm.jsx';
 import TicketSheet, { PrioritySquare } from './TicketSheet.jsx';
-import InvitesDialog from './InvitesDialog.jsx';
 import TeamTab from './TeamTab.jsx';
+import GuestsTab from './GuestsTab.jsx';
+import Face from './Face.jsx';
 import '../../components/automationBoard/automation.css';
 import './tickets.css';
 
@@ -53,8 +60,7 @@ export default function Tickets() {
   const [list, setList] = useState({ data: null, loading: true, error: '' });
   const [filters, setFilters] = useState(FILTERS);
   const [creating, setCreating] = useState(null);
-  const [invites, setInvites] = useState(false);
-  const [deliver, setDeliver] = useState(null);
+  const [inviting, setInviting] = useState(false);
   const [rowError, setRowError] = useState('');
   const [busyRow, setBusyRow] = useState(null);
 
@@ -64,7 +70,6 @@ export default function Tickets() {
     const next = new URLSearchParams(params);
     if (number == null) next.delete('t'); else next.set('t', String(number));
     setParams(next, { replace: number == null });
-    if (number == null) setDeliver(null);
   }, [params, setParams]);
 
   const loadMeta = useCallback(async () => {
@@ -83,14 +88,23 @@ export default function Tickets() {
   }, [scope]);
 
   useEffect(() => { loadMeta(); }, [loadMeta]);
-  const team = scope === 'team';
-  useEffect(() => { if (meta && !team) loadList(); }, [meta, team, loadList]);
+  const listed = scope === 'mine' || scope === 'all';
+  useEffect(() => { if (meta && listed) loadList(); }, [meta, listed, loadList]);
   useEffect(() => {
-    const timer = setInterval(() => { if (!document.hidden && meta && !team) loadList(); }, 60000);
+    const timer = setInterval(() => { if (!document.hidden && meta && listed) loadList(); }, 60000);
     return () => clearInterval(timer);
-  }, [meta, team, loadList]);
-  // « Tous » n'existe que pour ceux qui voient tout.
-  useEffect(() => { if (meta && !meta.can_see_all && scope !== 'mine') setScope('mine'); }, [meta, scope]);
+  }, [meta, listed, loadList]);
+  // Onglets selon les droits : « Tous » et « Équipe tech » pour ceux qui voient tout, « Invités » pour qui les gère.
+  const tabs = useMemo(() => [
+    { key: 'mine', label: 'Mes tickets' },
+    ...(meta?.can_see_all ? [{ key: 'all', label: 'Tous' }, { key: 'team', label: 'Équipe tech' }] : []),
+    ...(meta?.can_manage_invites ? [{ key: 'guests', label: 'Invités' }] : []),
+  ], [meta]);
+  useEffect(() => { if (meta && !tabs.some((t) => t.key === scope)) setScope('mine'); }, [meta, tabs, scope]);
+  const now = useNow();
+  const reduce = useReducedMotion();
+  // Les cartes n'arrivent en cascade qu'au premier affichage d'une liste.
+  const shownOnce = useRef(false);
 
   const rows = useMemo(() => visibleTickets(list.data, filters), [list.data, filters]);
   const counts = useMemo(() => ticketCounts(list.data), [list.data]);
@@ -106,9 +120,8 @@ export default function Tickets() {
     if (number != null) openTicket(number);
   };
 
-  // Statut et priorité posés depuis la carte (devs). « Livré » sans temps passé ouvre la fiche sur la saisie des heures.
+  // Statut et priorité posés depuis la carte (devs) ; le temps passé suit seul le statut (serveur).
   const change = async (t, body) => {
-    if (body.status && needsSpentHours(t, body.status)) { setDeliver(t.number); openTicket(t.number); return; }
     setBusyRow(t.number); setRowError('');
     setList((prev) => ({ ...prev, data: (prev.data || []).map((r) => (r.number === t.number ? { ...r, ...body } : r)) }));
     try { await apiClient.patch(`${API}/${t.number}`, body); }
@@ -118,8 +131,8 @@ export default function Tickets() {
 
   const actions = meta && (
     <>
-      {meta.can_manage_invites && (
-        <button type="button" className="fst-btn" onClick={() => setInvites(true)}><Link2 size={15} />Liens d’invitation</button>
+      {scope === 'guests' && (
+        <button type="button" className="fst-btn is-dark" onClick={() => setInviting(true)}><UserPlus size={15} />Inviter</button>
       )}
       <button type="button" className={`fst-btn${meta.can_create_project ? '' : ' tk-btn-accent'}`} onClick={() => setCreating('signalement')}><Bug size={15} />Signaler</button>
       {meta.can_create_project && (
@@ -129,23 +142,41 @@ export default function Tickets() {
   );
 
   const loading = !meta || (list.loading && list.data == null);
+  useEffect(() => { if (!loading && list.data) shownOnce.current = true; });
   // Clic sur un dev de l'onglet « Équipe tech » : tous les tickets, filtrés sur lui.
-  const pickDev = (next) => { setList({ data: null, loading: true, error: '' }); setScope('all'); setFilters({ ...FILTERS, status: 'all', ...next }); };
+  const pickDev = (next) => { setList({ data: null, loading: true, error: '' }); shownOnce.current = false; setScope('all'); setFilters({ ...FILTERS, status: 'all', ...next }); };
+  const pickTab = (v) => { if (v !== scope) { setList({ data: null, loading: true, error: '' }); shownOnce.current = false; setScope(v); } };
+  const empty = (list.data || []).length ? (
+    <Empty boxed>
+      <span className="tk-empty-line">Aucun ticket pour ces filtres.</span>
+      <button type="button" className="fst-btn is-small" onClick={() => setFilters(FILTERS)}>Réinitialiser</button>
+    </Empty>
+  ) : (
+    <Empty boxed>
+      <span className="tk-empty-line">Aucun ticket pour l’instant.</span>
+      <button type="button" className="fst-btn is-small" onClick={() => setCreating('signalement')}><Bug size={14} />Signaler</button>
+    </Empty>
+  );
+  const cascade = !shownOnce.current;
   return (
     <PageWithSidebar darkMode={darkMode} setDarkMode={setDarkMode}>
+      <MotionConfig reducedMotion="user">
       <div className="ab-root tk-page" style={{ background: darkMode ? '#141414' : '#f4f2ef' }}>
         <Page title="Tickets" actions={actions}>
           {metaError ? (
             <Empty boxed>{metaError}</Empty>
           ) : (
             <>
-              {meta?.can_see_all && (
+              {tabs.length > 1 && (
                 <div className="tk-tabs">
-                  <Segmented label="Tickets affichés" value={scope} onChange={(v) => { if (v !== scope) { setList({ data: null, loading: true, error: '' }); setScope(v); } }}
-                    options={[{ key: 'mine', label: 'Mes tickets' }, { key: 'all', label: 'Tous' }, { key: 'team', label: 'Équipe tech' }]} />
+                  <Segmented label="Tickets affichés" value={scope} onChange={pickTab} options={tabs} />
                 </div>
               )}
-              {team ? <TeamTab onPick={pickDev} face={(person) => <Face person={person} size="md" />} /> : (
+              <AnimatePresence mode="popLayout" initial={false}>
+              <Motion.div key={listed ? 'list' : scope} className="tk-tab-pane" initial={reduce ? { opacity: 0 } : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, transition: { duration: 0.1 } }} transition={{ duration: 0.24, ease: EASE, delay: 0.08 }}>
+              {scope === 'team' ? <TeamTab onPick={pickDev} face={(person) => <Face person={person} size="md" />} />
+                : scope === 'guests' ? <GuestsTab inviting={inviting} onInviting={setInviting} /> : (
               <>
               <div className="tk-tiles">
                 <Tile label="Ouverts" value={counts.open} Icon={Ticket} loading={loading} />
@@ -188,41 +219,61 @@ export default function Tickets() {
               </div>
               {rowError && <p className="tk-error tk-row-error" role="alert">{rowError}</p>}
               {loading ? (
-                <ul className="tk-list">{[0, 1, 2].map((i) => <li key={i} className="tk-card is-skel"><div className="tk-skel" /><div className="tk-skel is-short" /></li>)}</ul>
+                <ul className="tk-list" aria-busy="true" aria-label="Chargement des tickets">{[0, 1, 2, 3].map((i) => <CardSkeleton key={i} />)}</ul>
               ) : list.error && list.data == null ? (
                 <Empty boxed>{list.error}</Empty>
-              ) : rows.length ? (
-                <ul className="tk-list">
-                  {rows.map((t) => (
-                    <TicketCard key={t.number} t={t} meta={meta} open={openNumber === t.number} busy={busyRow === t.number}
-                      onOpen={() => openTicket(t.number)} onChange={(body) => change(t, body)} />
-                  ))}
-                </ul>
               ) : (
-                <Empty boxed>{(list.data || []).length ? 'Aucun ticket pour ces filtres.' : 'Aucun ticket pour l’instant.'}</Empty>
+                <ul className="tk-list">
+                  <AnimatePresence mode="popLayout" initial={false}>
+                    {rows.map((t, i) => (
+                      <TicketCard key={t.number} t={t} meta={meta} now={now} index={i} cascade={cascade} reduce={reduce} open={openNumber === t.number} busy={busyRow === t.number}
+                        onOpen={() => openTicket(t.number)} onChange={(body) => change(t, body)} />
+                    ))}
+                    {!rows.length && (
+                      <Motion.li key="empty" className="tk-list-empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.1 } }}
+                        transition={{ duration: 0.2, delay: 0.1 }}>{empty}</Motion.li>
+                    )}
+                  </AnimatePresence>
+                </ul>
               )}
               </>
               )}
+              </Motion.div>
+              </AnimatePresence>
             </>
           )}
         </Page>
       </div>
+      </MotionConfig>
       <TicketForm kind={creating} form={creating ? meta?.forms?.[creating] : null} applications={meta?.applications || []} onClose={() => setCreating(null)} onCreated={created} />
-      {meta?.can_manage_invites && <InvitesDialog open={invites} onClose={() => setInvites(false)} />}
-      <TicketSheet number={openNumber} meta={meta} deliver={deliver === openNumber} onClose={() => openTicket(null)} onChanged={loadList} />
+      <TicketSheet number={openNumber} meta={meta} onClose={() => openTicket(null)} onChanged={loadList} />
     </PageWithSidebar>
   );
 }
 
+// Chiffre d'une tuile : il défile jusqu'à sa valeur à l'arrivée, puis d'une valeur à l'autre quand elle change.
 function Tile({ label, value, Icon, loading }) {
+  const shown = useCountUp(loading ? 0 : Number(value) || 0, { duration: 900 });
   return (
     <div className="tk-tile">
       <span className="tk-tile-label">{label}</span>
-      <span className="tk-tile-value fst-num">{loading ? '–' : String(value).padStart(2, '0')}</span>
+      <span className="tk-tile-value fst-num">{loading ? <span className="tk-skel is-num" aria-label="Chargement" /> : String(Math.round(shown)).padStart(2, '0')}</span>
       {React.createElement(Icon, { className: 'tk-tile-mark', size: 92, strokeWidth: 1.3, 'aria-hidden': true })}
     </div>
   );
 }
+
+// Squelette d'une carte, à la taille d'une vraie : visage, titre, extrait, étiquettes, puis les colonnes.
+const CardSkeleton = () => (
+  <li className="tk-card is-skel-row" aria-hidden="true">
+    <span className="tk-card-main">
+      <span className="tk-skel is-face is-lg" />
+      <span className="tk-skel-col"><span className="tk-skel is-line" style={{ width: '58%' }} /><span className="tk-skel is-line is-thin" style={{ width: '82%' }} />
+        <span className="tk-skel-row"><span className="tk-skel is-tag" /><span className="tk-skel is-tag" /></span></span>
+    </span>
+    {[82, 70, 86, 64, 64].map((w, i) => <span key={i} className="tk-skel is-line" style={{ width: w }} />)}
+  </li>
+);
 
 function FilterSelect({ label, value, onChange, children }) {
   return (
@@ -236,15 +287,6 @@ function FilterSelect({ label, value, onChange, children }) {
   );
 }
 
-// Visage : la photo du compte, sinon les initiales (un invité garde toujours ses initiales).
-function Face({ person, size = 'md' }) {
-  const url = person?.guest ? null : person?.avatar_url;
-  const initials = String(person?.name || '').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
-  return url
-    ? <img className={`tk-face is-${size}`} src={url} alt="" loading="lazy" />
-    : <span className={`tk-face is-${size}`} aria-hidden="true">{initials}</span>;
-}
-
 // Liste déroulante posée dans la carte : la carte ne s'ouvre pas quand on s'en sert.
 function InlineSelect({ value, onChange, disabled, label, children }) {
   const stop = (e) => e.stopPropagation();
@@ -256,12 +298,18 @@ function InlineSelect({ value, onChange, disabled, label, children }) {
   );
 }
 
-function TicketCard({ t, meta, open, busy, onOpen, onChange }) {
+// Une carte = un ticket. L'enveloppe porte l'arrivée, le départ et le glissement vers sa nouvelle place ; la carte garde son
+// survol (elle se soulève d'un pixel) et sa pression.
+function TicketCard({ t, meta, now, index, cascade, reduce, open, busy, onOpen, onChange }) {
   const isDev = Boolean(meta?.is_dev);
   const app = t.application ? applicationLabel(meta, t.application) : null;
+  const time = timeText(t, now);
+  const m = cardMotion(index, reduce);
   return (
-    <li className={`tk-card${open ? ' is-open' : ''}`} tabIndex={0} aria-label={`${ticketRef(t)} ${t.title}`}
-      onClick={onOpen} onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) onOpen(); }}>
+    <Motion.li layout={reduce ? false : 'position'} className="tk-card-wrap" initial={cascade ? m.initial : (reduce ? { opacity: 0 } : { opacity: 0, y: 8 })}
+      animate={m.animate} exit={m.exit} transition={{ layout: { duration: 0.32, ease: EASE } }}>
+    <div className={`tk-card${open ? ' is-open' : ''}`} role="button" tabIndex={0} aria-label={`${ticketRef(t)} ${t.title}`} aria-pressed={open}
+      onClick={onOpen} onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); onOpen(); } }}>
       <div className="tk-card-main">
         <Face person={t.author} size="lg" />
         <div className="tk-card-text">
@@ -274,6 +322,7 @@ function TicketCard({ t, meta, open, busy, onOpen, onChange }) {
             {t.kind === 'projet' && <Tag tone="lilac">Projet</Tag>}
             {t.late && <Tag tone="red">En retard</Tag>}
             {t.messages > 0 && <span className="tk-count" title={`${t.messages} message${t.messages > 1 ? 's' : ''}`}>{t.messages}</span>}
+            {time && <span className={`tk-card-time${t.running ? ' is-running' : ''}`}><Timer size={13} aria-hidden="true" />{time}</span>}
           </p>
         </div>
       </div>
@@ -299,7 +348,7 @@ function TicketCard({ t, meta, open, busy, onOpen, onChange }) {
           <>
             <Face person={t.assignee} size="sm" />
             <span className="tk-taker">
-              <span>{firstName(t.assignee.name)}{Number(t.spent_hours) > 0 && <span className="tk-taker-spent" title="Temps passé"> · {hoursLabel(t.spent_hours)}</span>}</span>
+              <span>{firstName(t.assignee.name)}</span>
               {t.due_on && <span className={`tk-taker-due${t.late ? ' is-late' : ''}`}>pour le {dayLabel(t.due_on).slice(0, 5)}</span>}
             </span>
           </>
@@ -311,6 +360,7 @@ function TicketCard({ t, meta, open, busy, onOpen, onChange }) {
       <div className="tk-card-cell tk-card-when" data-label="Créé le" title={fullDate(t.created_at)}>
         <Clock3 size={15} className="tk-cell-icon" aria-hidden="true" />{createdLabel(t.created_at)}
       </div>
-    </li>
+    </div>
+    </Motion.li>
   );
 }
