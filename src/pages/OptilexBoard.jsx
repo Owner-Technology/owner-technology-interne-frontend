@@ -20,6 +20,8 @@ import { AlertCabinetButton, ConventionBar, ConventionGlyph, MailIcon } from "..
 import OnboardingFlowModal from "../components/OnboardingFlowModal";
 import BoardOnboardingDateCorrection from "../components/BoardOnboardingDateCorrection";
 import BoardStateDateInput from "../components/BoardStateDateInput";
+import BoardReminder from "../components/BoardReminder.jsx";
+import { REMINDER_ROLES } from "../utils/boardReminder.js";
 import { appointmentConfirmation, appointmentFailure } from "../utils/appointmentConfirmation";
 import { DetailText } from "../components/OptilexClientDetail";
 import { MissionsValue } from "../components/BoardMissions.jsx";
@@ -4798,6 +4800,8 @@ function FicheHeader({ row, full, onToggleFull, onClose }) {
           </div>
         </motion.div>
         <div className="ob-fh-actions">
+          {/* « Rappel programmé » (dev 08/12/2026) : un rappel de 10 min dans l'agenda du Client Success qui clique. */}
+          {num && REMINDER_ROLES.includes(roleOf()) && !isBoardReadOnly() && <BoardReminder numero={num} name={name} />}
           <button type="button" className="ob-fh-ring" onClick={onToggleFull} title={full ? "Revenir au panneau" : "Afficher en plein écran"} aria-label={full ? "Revenir au panneau" : "Afficher en plein écran"}>
             {full ? <Minimize2 size={15} strokeWidth={1.9} /> : <Maximize2 size={15} strokeWidth={1.9} />}
           </button>
