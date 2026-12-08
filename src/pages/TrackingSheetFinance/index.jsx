@@ -34,7 +34,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ChevronLeft, ChevronRight, ChevronDown, RefreshCw, Search, Calendar,
-  AlertCircle, CheckCircle2, Home, MessageSquare, Mail, PanelLeft,
+  AlertCircle, CheckCircle2, Home, Mail, PanelLeft,
   Edit3, Plus, Filter, ArrowUpDown, MoreHorizontal, Share2,
   CheckCircle, Sparkles, FileText, Users, Settings, Clock,
   XCircle, CircleDot, FilterX, Eye, Check, Star, Handshake, TriangleAlert, Download, Phone,
@@ -71,6 +71,7 @@ import {
   initialPeriodState, choosePeriodState, followCurrentMonth, withPeriodParam, parisCurrentPeriod,
 } from './periodFollow.js';
 import SharedSidebar from '../../components/shared/Sidebar/Sidebar.jsx';
+import PageNotifications from '../../components/pageNotifications/PageNotifications.jsx';
 import { myPages } from '../../navigation/myPages.js';
 import { getColors } from '../../utils/ceoColors.js';
 import '../../index.css';
@@ -1413,7 +1414,7 @@ export default function TrackingSheetFinance() {
     setPanelOpen(false);
     const params = new URLSearchParams(window.location.search);
     if (!params.has('client')) return;
-    ['client', 'onglet', 'note'].forEach((k) => params.delete(k));
+    ['client', 'onglet', 'note', 't'].forEach((k) => params.delete(k));
     const search = params.toString() ? `?${params}` : '';
     linkDone.current = search;
     navigate({ pathname: window.location.pathname, search, hash: window.location.hash }, { replace: true });
@@ -1430,7 +1431,8 @@ export default function TrackingSheetFinance() {
     setPanelClientId(wanted);
     setPanelRowId(null);
     setPanelOpen(true);
-    if (params.get('onglet') === 'echanges') setPanelTab({ tab: 'exchanges', n: Date.now(), note: params.get('note') || null });
+    const wantedTab = { echanges: 'exchanges', paiements: 'payments' }[params.get('onglet')];
+    if (wantedTab) setPanelTab({ tab: wantedTab, n: Date.now(), note: params.get('note') || null });
   }, [linkSearch]);
   useEffect(() => {
     const wanted = linkClient.current;
@@ -1439,6 +1441,17 @@ export default function TrackingSheetFinance() {
     linkClient.current = null;
     if (row) setPanelRowId((current) => current ?? row.id);
   }, [rows]);
+  // Notification ouverte depuis le bouton de la page : le même lien direct, sur place, sans recharger la page. `t` rend
+  // l'adresse nouvelle à chaque clic, pour rouvrir une fiche quittée entre-temps.
+  const openNotification = useCallback((intent) => {
+    const params = new URLSearchParams(window.location.search);
+    ['client', 'onglet', 'note'].forEach((k) => params.delete(k));
+    params.set('client', String(intent.client));
+    params.set('onglet', intent.tab === 'payments' ? 'paiements' : 'echanges');
+    if (intent.note) params.set('note', intent.note);
+    params.set('t', String(Date.now()));
+    navigate({ pathname: window.location.pathname, search: `?${params}`, hash: window.location.hash }, { replace: true });
+  }, [navigate]);
   const onSelectPanelRow = useCallback((rowId) => setPanelRowId(rowId), []);
   // Ouvrir la fiche depuis une vue qui ne connaît que le client (pertes,
   // encaissements) : on retrouve sa ligne du mois.
@@ -1640,6 +1653,7 @@ export default function TrackingSheetFinance() {
           lastModif={lastModif}
           syncedLabel={syncedLabel}
           showSidebarToggle={false}
+          onOpenNotification={openNotification}
         />
 
         {/* Main content area — flex column pour que le tableau prenne tout
@@ -1899,6 +1913,7 @@ function FinanceMenu({ sections }) {
     ...sections.map((sec) => ({ key: `finance-${sec.key}`, label: sec.label, items: sec.items.map((it) => ({
       id: it.id, label: it.label, icon: it.Icon ? <it.Icon size={16} strokeWidth={1.9} /> : null, disabled: !!it.disabled,
       badge: it.count ? { value: it.count, tone: it.alert ? 'alert' : 'muted' } : undefined,
+      notifPage: it.id === 'table' ? 'finance' : undefined,
     })) })),
     ...(pages.length ? [{ key: 'pages', label: 'Mes pages', items: pages.map((p) => ({ id: p.id, label: p.label, icon: p.icon })) }] : []),
   ], [sections, pages]);
@@ -1919,7 +1934,7 @@ function FinanceMenu({ sections }) {
   );
 }
 
-function TopBar({ period, lastModif, syncedLabel, onShowSidebar, showSidebarToggle }) {
+function TopBar({ period, lastModif, syncedLabel, onShowSidebar, showSidebarToggle, onOpenNotification }) {
   return (
     <div style={{
       height: 54,
@@ -1992,31 +2007,8 @@ function TopBar({ period, lastModif, syncedLabel, onShowSidebar, showSidebarTogg
         )}
       </div>
 
-      {/* Share button */}
-      <button
-        className="tsf-pill-btn"
-        style={{
-          padding: '6px 13px',
-          fontSize: 13, fontWeight: 500,
-          color: N.text,
-          border: `1px solid ${N.border}`, background: '#fff', cursor: 'pointer',
-          borderRadius: 999,
-          boxShadow: '0 1px 2px rgba(50,40,30,.06)',
-          fontFamily: 'inherit',
-          display: 'inline-flex', alignItems: 'center', gap: 4,
-        }}
-      >
-        Partager
-      </button>
-
-      {/* Share icons : comment, star, more */}
-      <button
-        className="tsf-icon-btn"
-        title="Commentaires"
-        style={iconBtnStyle}
-      >
-        <MessageSquare size={15} />
-      </button>
+      {/* Notifications de cette page (07/12/2026) : remplacent « Partager » et l'ancien bouton sans action. */}
+      <PageNotifications page="finance" onOpen={onOpenNotification} />
       <button
         className="tsf-icon-btn"
         title="Plus"

@@ -764,7 +764,7 @@ export default function ExchangeThread({ numero, internal = null, onShowToast, o
   const sendOff = !canWrite || posting || !!salesBlocker || (noteMode ? !draft.trim() : (!draft.trim() && !files.length));
 
   return (
-    <div ref={rootRef} className="fx">
+    <div ref={rootRef} className="fx" data-ready={notesState === 'ready' || undefined}>
       <div className={`fx-composer${dragging ? ' is-drag' : ''}${noteMode ? ' is-note' : ''}`}
         onDragEnter={(e) => { if (!noteMode && e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); setDragging(true); } }}
         onDragOver={(e) => { if (!noteMode && e.dataTransfer?.types?.includes('Files')) e.preventDefault(); }}

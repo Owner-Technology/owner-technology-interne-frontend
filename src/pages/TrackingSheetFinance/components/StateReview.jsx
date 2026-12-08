@@ -181,11 +181,12 @@ export default function StateReview({ clientId, version, canProcess, onChanged, 
     finally{setBusy(false);}
   };
   if (!review && !error) return null;
-  if (review?.status==='none' || (review?.status==='processed' && !review.reviewed_at && !review.finance_withdrawn_at)) return null;
+  // Rien à traiter : un repère invisible dit que c'est lu (une notification attend ici la réponse, `data-state-review`).
+  if (review?.status==='none' || (review?.status==='processed' && !review.reviewed_at && !review.finance_withdrawn_at)) return <span hidden data-state-review="none" />;
   const pending=review?.status==='pending', loss=review?.active_loss, state=review?.requested_state;
   const Wrapper = pending || error ? 'section' : 'details';
   const Heading = pending || error ? 'div' : 'summary';
-  return <Wrapper style={{...box,padding:pending?16:10,background:pending?'#fdf9e6':'#f1faf5',borderColor:pending?'#f0e09a':'#c3ebd3'}} aria-label="Traitement financier de la situation">
+  return <Wrapper data-state-review={review?.status || 'error'} style={{...box,padding:pending?16:10,background:pending?'#fdf9e6':'#f1faf5',borderColor:pending?'#f0e09a':'#c3ebd3'}} aria-label="Traitement financier de la situation">
     <Heading style={{display:'flex',gap:8,alignItems:'center',fontWeight:500,cursor:pending?'default':'pointer',fontSize:12}}>{pending?<Clock3 size={17}/>:<ClipboardCheck size={17}/>} {pending?'Traitement financier à effectuer':'Traitement financier effectué · voir le détail'}</Heading>
     {!pending && review?.decision && <p>Traitement effectué : {({withdrawal:'rétractation traitée', 'board-loss':'perte choisie depuis le board, reste à recouvrer conservé', 'billing-stop':'fin de facturation fixée', resume:'facturation rétablie', keep:'traitement financier conservé, aucun montant modifié'})[review.decision]} · {review.reviewed_by}</p>}
     {pending && <p style={{margin:'8px 0'}}><strong>{state || 'Retour automatique'}</strong> : situation enregistrée dans le board. Le traitement des montants reste à effectuer par la finance, sans modifier cette situation.</p>}

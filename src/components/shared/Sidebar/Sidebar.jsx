@@ -44,6 +44,9 @@ import { NotificationsPanel, NotificationsRow } from "./SidebarNotifications.jsx
 import { panelMemory } from "./panelMemory.js";
 import { FOLD_MS, levelMotion } from "./notificationMotion.js";
 import NotificationIsland from "./NotificationIsland.jsx";
+import { SHOW_GENERAL_NOTIFICATIONS } from "./generalNotifications.js";
+import { badgeText, pageOfMenuItem } from "../../pageNotifications/pageNotifications.js";
+import { usePageUnread } from "../../pageNotifications/store.js";
 import { markOpened } from "./openedNotifications.js";
 import { myPages } from "../../../navigation/myPages.js";
 import { otherPagesSection } from "../../../navigation/dashboardMenu.jsx";
@@ -125,7 +128,7 @@ export default function Sidebar({ width, collapsed, onToggle, sections, activeTa
   const notifs = useGlobalNotifications();
   // Ouverte, la liste le reste en ouvrant une notification et d'une page à l'autre (dev 21/11/2026 : « je ne reste pas
   // sur la notification à gauche, ça se ferme automatiquement »). Elle se ferme par la flèche, la cloche ou Échap.
-  const [notifOpen, setNotifOpen] = useState(() => panelMemory.open);
+  const [notifOpen, setNotifOpen] = useState(() => SHOW_GENERAL_NOTIFICATIONS && panelMemory.open);
   // Accès servis par le serveur (Paramètres, accès nominatifs) relus une fois par chargement (04/12/2026) : sur une page
   // sans garde de session (Suivi des ventes), ils dataient sinon de la dernière connexion et un accès ajouté depuis restait
   // caché.
@@ -369,7 +372,7 @@ export default function Sidebar({ width, collapsed, onToggle, sections, activeTa
         {/* Contenu propre à la page sous l'en-tête (ex. disponibilité des sales), rendu selon l'état replié. */}
         {header && <div className="sb-header-extra">{header(renderCollapsed)}</div>}
         <IconRow collapsed={renderCollapsed} C={C} onHome={() => navigate(homeRouteFor(apiClient.getUser()?.role))} />
-        <NotificationsRow collapsed={renderCollapsed} unread={notifs.unreadCount} open={notifOpen} onToggle={toggleNotifs} />
+        {SHOW_GENERAL_NOTIFICATIONS && <NotificationsRow collapsed={renderCollapsed} unread={notifs.unreadCount} open={notifOpen} onToggle={toggleNotifs} />}
       </div>
 
       {/* Menu ⇄ liste des notifications : on entre dans la liste par la droite, on revient au menu par la gauche
@@ -431,8 +434,9 @@ export default function Sidebar({ width, collapsed, onToggle, sections, activeTa
       </div>
       </motion.aside>,
       document.body)}
-      {/* Île des notifications (07/12/2026) : la cloche du haut de page. Elle se déploie sur la même liste que le menu. */}
-      <NotificationIsland items={notifs.items} unreadCount={notifs.unreadCount} loading={!notifs.loaded} hidden={notifOpen} left={width} darkMode={darkMode}
+      {/* Île des notifications (07/12/2026) : la cloche du haut de page. Elle se déploie sur la même liste que le menu.
+          Masquée avec la cloche (generalNotifications.js) : la liste, elle, continue d'être lue (`useGlobalNotifications`). */}
+      {SHOW_GENERAL_NOTIFICATIONS && <NotificationIsland items={notifs.items} unreadCount={notifs.unreadCount} loading={!notifs.loaded} hidden={notifOpen} left={width} darkMode={darkMode}
         panel={islandOpen && !notifOpen} onPanel={toggleIsland}
         onOpen={openFromIsland} onSettled={(kind) => { if (kind === "pill") leave(); }} onMarkRead={(ids) => notifs.markRead(ids)}>
         <NotificationsPanel island items={notifs.items} recent={notifs.recent} unreadCount={notifs.unreadCount} total={notifs.total} view={notifs.view} sort={notifs.sort} onSort={notifs.setSort}
@@ -441,7 +445,7 @@ export default function Sidebar({ width, collapsed, onToggle, sections, activeTa
           onMarkRead={notifs.markRead} onReadAll={notifs.markAllRead} onDismiss={notifs.dismiss} toast={notifs.toast}
           trash={notifs.trash} trashKnown={notifs.trashKnown} onRestore={notifs.restore} onOpenTrash={notifs.openTrash}
           onClose={() => setIslandOpen(false)} />
-      </NotificationIsland>
+      </NotificationIsland>}
     </>
   );
 }
@@ -608,6 +612,9 @@ function SidebarSection({ section, collapsed, activeTab, setActiveTab, C, darkMo
 }
 
 function SidebarItem({ item, collapsed, active, onClick, C, darkMode }) {
+  // Notifications non lues de la page de cette entrée (Finance, board) : leur nombre menu déplié, un point en bas à
+  // droite de l'icône menu replié.
+  const unread = usePageUnread(item.notifPage || pageOfMenuItem(item.id));
   return (
     <button
       className="ceo-side-item"
@@ -637,8 +644,10 @@ function SidebarItem({ item, collapsed, active, onClick, C, darkMode }) {
         width: 20, height: 20, flexShrink: 0, borderRadius: 4,
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
         color: active ? C.text : C.muted,
+        position: 'relative',
       }}>
         {item.icon}
+        {collapsed && unread > 0 && <span className="sb-page-dot" aria-hidden="true" />}
       </span>
       {!collapsed && (
         <span style={{
@@ -649,6 +658,12 @@ function SidebarItem({ item, collapsed, active, onClick, C, darkMode }) {
         }}>
           {item.label}
         </span>
+      )}
+      {unread > 0 && (
+        <>
+          {!collapsed && <span className="sb-item-badge is-alert" aria-hidden="true">{badgeText(unread)}</span>}
+          <span className="sb-page-sr">{`, ${unread} notification${unread > 1 ? 's' : ''} non lue${unread > 1 ? 's' : ''}`}</span>
+        </>
       )}
       {item.badge != null && item.badge.value > 0 && (
         collapsed

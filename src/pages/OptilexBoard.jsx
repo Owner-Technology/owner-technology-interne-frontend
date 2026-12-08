@@ -38,6 +38,7 @@ import { Fragment, createContext, memo, useContext, useState, useEffect, useLayo
 import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router-dom";
 import { pinIntoView } from "../utils/pinIntoView.js";
+import PageNotifications from "../components/pageNotifications/PageNotifications.jsx";
 import { sharedEmailOptions } from "../utils/boardContacts.js";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { CalendarCheck, CircleDashed, CloudSun, FileSignature, Maximize2, Minimize2, Scale, Store, UserRound } from "lucide-react";
@@ -1478,12 +1479,17 @@ export default function OptilexBoard({ embed = false }) {
   // Fiche demandée par un lien (notification) : son client seul arrive en une fraction de seconde, le board entier en
   // plusieurs (dev 21/11/2026 : « l'ouverture est vraiment longue »). La fiche s'ouvre avec lui, le board suit.
   const [quickRow, setQuickRow] = useState(null);
+  const quickMiss = useRef(null);   // numéro demandé que le serveur ne connaît pas (ou plus)
+  const rowsNow = useRef(rows);
+  rowsNow.current = rows;
   useEffect(() => {
     if (!requestedClient) return undefined;
     let alive = true;
     if (requestedFocus === "comments") prefetchComments(requestedClient);
+    // Client déjà dans le tableau (notification suivie depuis la page) : rien à redemander.
+    if (rowsNow.current.some((r) => r.numero_client === requestedClient)) return undefined;
     apiClient.get(`/api/v1/optilex/board?numero_client=${encodeURIComponent(requestedClient)}`)
-      .then((r) => { const row = (r?.clients || []).find((x) => x.numero_client === requestedClient); if (alive && row) setQuickRow(row); })
+      .then((r) => { const row = (r?.clients || []).find((x) => x.numero_client === requestedClient); if (alive && row) setQuickRow(row); else if (alive) quickMiss.current = requestedClient; })
       .catch(() => { /* le board entier ouvrira la fiche */ });
     return () => { alive = false; };
   }, [requestedClient, requestedFocus]);
@@ -1492,14 +1498,40 @@ export default function OptilexBoard({ embed = false }) {
     const row = rows.find(r => r.numero_client === requestedClient) || (quickRow?.numero_client === requestedClient ? quickRow : null);
     if (row) setSelected(row.row_key || row.numero_client);
   }, [requestedClient, rows, quickRow]);
+  const [tabRequest, setTabRequest] = useState(null);   // { tab, numero, at } : rubrique demandée par une notification
   const closeDetail = () => {
     setSelected(null);
+    setTabRequest(null);
     if (requestedClient) {
       const next = new URLSearchParams(searchParams);
-      next.delete('client');
+      ['client', 'focus', 'comment', 'rating', 't'].forEach((key) => next.delete(key));
       setSearchParams(next, { replace: true });
     }
   };
+  // Notification du board (dev 08/12/2026) : la fiche, la rubrique et l'élément exact, sans recharger la page. `gone` :
+  // le board est chargé et ce client n'y est plus.
+  const live = useRef({});
+  live.current = { loading, searchParams, setSearchParams };
+  const openNotification = useCallback((intent) => {
+    const { searchParams: current, setSearchParams: go } = live.current;
+    const list = rowsNow.current;
+    const at = Date.now();
+    const next = new URLSearchParams(current);
+    ['focus', 'comment', 'rating'].forEach((key) => next.delete(key));
+    next.set('client', intent.numero);
+    next.set('t', String(at));
+    if (intent.tab === 'echanges') {
+      next.set('focus', 'comments');
+      if (intent.comment) next.set('comment', intent.comment);
+      if (intent.rating) next.set('rating', intent.rating);
+    }
+    const row = list.find((r) => r.numero_client === intent.numero);
+    if (row) setSelected(rowKey(row));
+    setTabRequest({ tab: intent.tab, numero: intent.numero, at });
+    go(next, { replace: true });
+    return { gone: () => !live.current.loading && quickMiss.current === intent.numero
+      && !rowsNow.current.some((r) => r.numero_client === intent.numero) };
+  }, []);
 
   // Anti-stale : toute mutation locale incrémente mutSeq ; une réponse de polling partie AVANT
   // la mutation est jetée (sinon elle écraserait l'optimiste avec une photo périmée de la base).
@@ -2684,7 +2716,10 @@ export default function OptilexBoard({ embed = false }) {
           </motion.div>
         )}
       </AnimatePresence>
-      <div style={{ fontSize: 24, fontWeight: 500, letterSpacing: "-0.02em", color: NAVY, marginBottom: 18 }}>Board Cabinet partenaire</div>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 18 }}>
+        <div style={{ fontSize: 24, fontWeight: 500, letterSpacing: "-0.02em", color: NAVY, minWidth: 0 }}>Board Cabinet partenaire</div>
+        <PageNotifications page="board" onOpen={openNotification} className="is-outlined" />
+      </div>
       {/* Barre de filtres (dev 28/10/2026 : « séparer les choses ») : trois familles nommées, chacune sa forme.
           États = contrôle segmenté (la pastille glisse d'un onglet à l'autre), Météo = puces à bascule,
           Affiner = menus. Le filtrage ne change pas : mêmes onglets, mêmes unions, mêmes menus qu'avant. */}
@@ -2991,7 +3026,7 @@ export default function OptilexBoard({ embed = false }) {
 
       <BoardCsmContext.Provider value={csmContext}>
       <AnimatePresence>
-        {selRow && <DetailPanel key="detail" row={selRow} onClose={closeDetail} reload={reloadBoard} reloadRatings={() => { mutSeq.current += 1; reloadBoard(); }} patch={patch} changeEtat={changeEtat} etatHistVersion={etatHistVersion} recordMeteo={recordMeteo} meteoHistVersion={meteoHistVersion} />}
+        {selRow && <DetailPanel key="detail" row={selRow} onClose={closeDetail} reload={reloadBoard} reloadRatings={() => { mutSeq.current += 1; reloadBoard(); }} patch={patch} changeEtat={changeEtat} etatHistVersion={etatHistVersion} recordMeteo={recordMeteo} meteoHistVersion={meteoHistVersion} tabRequest={tabRequest} />}
       </AnimatePresence>
       </BoardCsmContext.Provider>
     </div>
@@ -4549,6 +4584,7 @@ function EtatSection({ row, num, changeEtat, compact = false, bare = false, onCo
 function EtatHistory({ num, version }) {
   const [items, setItems] = useState([]);
   const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
   const prevNum = useRef(null);
   useEffect(() => {
     if (!num) return undefined;
@@ -4556,20 +4592,20 @@ function EtatHistory({ num, version }) {
     // changement de client : on vide d'abord (évite d'afficher l'historique du client précédent).
     if (prevNum.current !== num) { setItems([]); setLoaded(false); prevNum.current = num; }
     apiClient.get(`/api/v1/optilex/etat-history?numero_client=${encodeURIComponent(num)}`)
-      .then((r) => { if (alive) setItems(historyItems(r)); })
-      .catch(() => {})
+      .then((r) => { if (alive) { setItems(historyItems(r)); setFailed(false); } })
+      .catch(() => { if (alive) setFailed(true); })
       .finally(() => { if (alive) setLoaded(true); });
     return () => { alive = false; };
   }, [num, version]);
   // Rien tant qu'on ne SAIT pas qu'il y a quelque chose à montrer : évite le flash du titre
   // (apparu puis retiré) sur les clients sans historique, à chaque ouverture de fiche.
-  if (!num || !loaded || items.length === 0) return null;
+  if (!num || !loaded || items.length === 0) return loaded && !failed ? <span hidden data-pgn-history="" /> : null;
   const line = { fontSize: 11.5, color: MUTED, marginTop: 1, overflowWrap: "anywhere" };
   const foot = { fontSize: 10.5, color: "#a8a39b", marginTop: 1 };
   return (
     <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }}
       transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }} style={{ overflow: "hidden" }}>
-    <div style={{ marginBottom: 22 }}>
+    <div style={{ marginBottom: 22 }} data-pgn-history="">
       <SecTitle icon="histo" style={{ marginBottom: 12 }}>Historique des états</SecTitle>
       <div style={{ position: "relative", paddingLeft: 20 }}>
         <div style={{ position: "absolute", left: 4, top: 5, bottom: 5, width: 2, background: BORDER }} />
@@ -4577,7 +4613,7 @@ function EtatHistory({ num, version }) {
           const st = ETAT_STYLE[h.etat] || {};
           const pin = (icon) => <span style={{ position: "absolute", left: -22, top: 1, padding: 1, borderRadius: "50%", background: CARD, lineHeight: 0, color: TEXT }}>{icon}</span>;
           return (
-            <motion.div key={h.key} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }}
+            <motion.div key={h.key} data-pgn={h.key} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }}
               transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1], delay: Math.min(i, 6) * 0.03 }}
               style={{ position: "relative", paddingBottom: i === items.length - 1 ? 0 : 15 }}>
               {h.kind === "conservation" ? (
@@ -4827,7 +4863,7 @@ function FicheHeader({ row, full, onToggleFull, onClose }) {
   );
 }
 
-export function DetailPanel({ row, onClose, reload, reloadRatings, patch, changeEtat, etatHistVersion, recordMeteo, meteoHistVersion }) {
+export function DetailPanel({ row, onClose, reload, reloadRatings, patch, changeEtat, etatHistVersion, recordMeteo, meteoHistVersion, tabRequest = null }) {
   const num = row.numero_client;
   // Plein écran : la même fiche sur toute la fenêtre, fiche à gauche et suivi à droite sur grand écran.
   const [full, setFull] = useState(false);
@@ -4896,12 +4932,15 @@ export function DetailPanel({ row, onClose, reload, reloadRatings, patch, change
   // montés (cachés) : un brouillon de commentaire ou un dépliage survit au changement d'onglet. « Échanges »
   // est ouvert par défaut, ce qui garde l'ouverture directe sur le fil depuis une notification (?focus=comments).
   const [tab, setTab] = useState("echanges");
+  // Rubrique demandée par une notification : ouverte aussi quand la fiche restait sur une autre rubrique. Pour son
+  // client seulement : une demande restée sans fiche (client disparu) ne s'applique pas à la suivante.
+  useEffect(() => { if (tabRequest?.tab && tabRequest.numero === num) setTab(tabRequest.tab); }, [tabRequest, num]);
   const [echangesCount, setEchangesCount] = useState(0);
   // Dossier du client (pièces jointes, appels) : lu une fois pour les onglets Documents et Appels.
   const files = useClientFiles(num);
   const appointments = <>
           {/* RDV + statut "effectué" */}
-          <div className="ob-sec" style={{ animationDelay: "0.2s" }}>
+          <div className="ob-sec" data-pgn="rdv" style={{ animationDelay: "0.2s" }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
             <SecTitle icon="rdv" style={{ marginBottom: 0 }} hint="L'onboarding Owner et les rendez-vous du cabinet.">Rendez-vous</SecTitle>
             {num && (
@@ -4974,7 +5013,7 @@ export function DetailPanel({ row, onClose, reload, reloadRatings, patch, change
         initial={{ x: 36, opacity: 0 }} animate={{ x: 0, opacity: 1 }}
         exit={{ x: 56, opacity: 0, transition: { duration: 0.18, ease: [0.4, 0, 1, 1] } }}
         transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-        className={`ob-detail-panel${full ? " is-full" : ""}`} role="dialog" aria-modal="true" aria-hidden={agendaOpen || !!reschedOpen || !!cancelOpen || undefined} aria-label="Détails du client">
+        className={`ob-detail-panel${full ? " is-full" : ""}`} data-fiche-numero={num || undefined} role="dialog" aria-modal="true" aria-hidden={agendaOpen || !!reschedOpen || !!cancelOpen || undefined} aria-label="Détails du client">
         {/* En-tête revenu (dev 10/11/2026) sur le modèle de la fiche Finance ; le nom, la société et la périodicité
             restent aussi dans les propriétés. Fermeture : la croix ronde posée à gauche du panneau (décorative) et,
             pour le clavier et les lecteurs d'écran, ce bouton qui apparaît au focus. */}
@@ -5704,7 +5743,7 @@ function MeteoSection({ row, num, recordMeteo, version, onChanged, onCount }) {
   return <div>
     {weatherPresentation(current?.score,current?.weather_context)?.legacy && <p className="wc-legacy-notice">Cette évaluation utilise l’ancienne échelle. Elle est conservée telle qu’elle a été saisie. La prochaine météo utilisera les 5 niveaux ci-dessous.</p>}
     {error && <p role="alert" className="ob-thread-error">{error} <button type="button" onClick={()=>setRefresh(v=>v+1)}>Réessayer</button></p>}
-    <CommentThread numero={num} readOnly={readOnly} messagesOpen={boardMessagesOpen()} repeche={row.repeche} onCount={setCommentCount} onAddWeather={async payload=>{const ok=await recordMeteo(num,payload);if(ok!==false)setRefresh(v=>v+1);return ok;}} ratings={hist} ratingsLoading={!loaded&&!error} onRatingEdited={updated=>{setHist(items=>items.map(item=>item.id===updated.id?updated:item));onChanged();}} onRatingDeleted={()=>{setRefresh(v=>v+1);onChanged();}} onRatingConflict={()=>setRefresh(v=>v+1)}/>
+    <CommentThread numero={num} readOnly={readOnly} messagesOpen={boardMessagesOpen()} repeche={row.repeche} onCount={setCommentCount} onAddWeather={async payload=>{const ok=await recordMeteo(num,payload);if(ok!==false)setRefresh(v=>v+1);return ok;}} ratings={hist} ratingsLoading={!loaded&&!error} ratingsFailed={!!error} onRatingEdited={updated=>{setHist(items=>items.map(item=>item.id===updated.id?updated:item));onChanged();}} onRatingDeleted={()=>{setRefresh(v=>v+1);onChanged();}} onRatingConflict={()=>setRefresh(v=>v+1)}/>
     <WeatherScaleGuide/>
   </div>;
 }
@@ -6023,7 +6062,7 @@ const CLIP_ICON = <svg width="16" height="16" viewBox="0 0 24 24" fill="none" st
 const EMOJI_ICON = <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M8 14.5s1.4 2 4 2 4-2 4-2" /><path d="M9 9.5h.01M15 9.5h.01" strokeWidth="2.6" /></svg>;
 // `readOnly` (rôles en lecture seule, main 850b0d3) : fil, notations et réactions affichés ; saisie, pièces, météo, réponses,
 // réactions, modification et suppression visibles et désactivées, et aucune écriture ne part.
-function CommentThread({ numero, onAddWeather, ratings = [], ratingsLoading = false, onRatingEdited, onRatingDeleted, onRatingConflict, onCount, readOnly = false, messagesOpen = false, repeche = null }) {
+function CommentThread({ numero, onAddWeather, ratings = [], ratingsLoading = false, ratingsFailed = false, onRatingEdited, onRatingDeleted, onRatingConflict, onCount, readOnly = false, messagesOpen = false, repeche = null }) {
   const me = useMemo(() => apiClient.getUser() || {}, []);
   // Messages du fil en lecture seule ; `messagesOpen` les ouvre à l'accès nominatif, le reste du fil restant en lecture.
   const msgReadOnly = readOnly && !messagesOpen;
@@ -6087,6 +6126,7 @@ function CommentThread({ numero, onAddWeather, ratings = [], ratingsLoading = fa
   // Commentaire exact d'une mention (dev 16/11/2026, « il faut que ça m'amène au commentaire exact ») : défilé jusqu'à
   // lui, fil de réponses ouvert s'il y est, et mis en évidence un instant.
   const focusComment = searchParams.get("comment");
+  const focusAsk = searchParams.get("t");   // change à chaque notification suivie, même vers le même message
   const rootRef = useRef(null);
   useEffect(() => {
     let alive = true;
@@ -6104,9 +6144,10 @@ function CommentThread({ numero, onAddWeather, ratings = [], ratingsLoading = fa
   useEffect(() => () => focusStop.current(), []);
   useEffect(() => {
     if (!focusComments || loading) return undefined;
-    const key = `${numero}|${focusComment || ""}|${focusRating || ""}`;
+    const key = `${numero}|${focusComment || ""}|${focusRating || ""}|${focusAsk || ""}`;
     if (focusDone.current === key) return undefined;
     focusStop.current();
+    setKind("all");
     setLimit(Infinity);
     const exact = focusComment || focusRating;
     const target = () => (focusComment && document.getElementById(`msg-${focusComment}`))
@@ -6119,7 +6160,7 @@ function CommentThread({ numero, onAddWeather, ratings = [], ratingsLoading = fa
     // Tout de suite : le recalage suit le fil de réponses qui s'ouvre autour du message.
     focusStop.current = pinIntoView(target);
     return undefined;
-  }, [focusComments, focusRating, focusComment, loading, ratings, comments, numero]);
+  }, [focusComments, focusRating, focusComment, focusAsk, loading, ratings, comments, numero]);
   useEffect(() => {
     if (!notice) return undefined;
     const timer = setTimeout(() => setNotice(""), 8000);
@@ -6284,7 +6325,7 @@ function CommentThread({ numero, onAddWeather, ratings = [], ratingsLoading = fa
   const unit = kind === "rating" ? "notation" : kind === "comment" ? "message" : "échange";
 
   return (
-    <div ref={rootRef} id="ob-comments" style={{ scrollMarginTop: 16 }}>
+    <div ref={rootRef} id="ob-comments" data-ready={(!loading && !ratingsLoading && !ratingsFailed && !error) || undefined} style={{ scrollMarginTop: 16 }}>
       {/* Zone de saisie : toujours visible ; ouverte à tous les rôles du board, finance_team comprise (retour dev 25/09). */}
       <div className={`ob-composer${dragFiles ? " is-drag" : ""}${visibility !== "board" ? ` is-${visibility}` : ""}`}
         onDragEnter={(e) => { if (e.dataTransfer?.types?.includes("Files")) { e.preventDefault(); setDragFiles(true); } }}

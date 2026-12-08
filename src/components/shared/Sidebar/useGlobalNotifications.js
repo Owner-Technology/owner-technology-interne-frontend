@@ -47,6 +47,17 @@ const byDate = (a, b) => String(b.created_at || "").localeCompare(String(a.creat
 // là, au lieu d'une liste vide qui affichait « Tout est lu. » le temps du chargement.
 const cache = { key: null, items: [], unread: 0, total: 0 };
 
+// Lecteurs hors menu (notifications d'une page, 08/12/2026) : la même liste et les mêmes compteurs, sans seconde boucle
+// de relecture. `owner` : le compte pour lequel la liste a été lue ; `byPage` : les non lues par page, si le serveur les
+// compte.
+const watchers = new Set();
+let published = null;
+export const peekNotifications = () => published;
+export function watchNotifications(listener) {
+  watchers.add(listener);
+  return () => watchers.delete(listener);
+}
+
 // Gestes et message partagés par tous les menus de l'onglet.
 // pending : le geste qu'« Annuler » peut encore défaire ; inflight : envoyés, pas encore enregistrés ; version : change à
 // chaque envoi terminé (une lecture partie avant est relue) ; toast : { key, tone, text, entry?, undo? }.
@@ -55,6 +66,7 @@ const cache = { key: null, items: [], unread: 0, total: 0 };
 // trash : la corbeille, le dernier retrait d'abord ; trashKnown : le serveur a une corbeille.
 const store = { pending: null, inflight: new Set(), version: 0, toast: null, toastTimer: null, recent: [], recentAt: 0, loaded: false,
   trash: [], trashAt: 0, trashKnown: true,
+  owner: null, byPage: null, byPageAt: 0,
   listeners: new Set(), restorers: new Set(), reloaders: new Set() };
 const emit = () => store.listeners.forEach((f) => f());
 const gestures = () => [...store.inflight, ...(store.pending ? [store.pending] : [])];
@@ -130,10 +142,22 @@ function send(entry, { keepalive = false } = {}) {
     store.reloaders.forEach((reload) => reload());
     loadRecent();
     if (entry.kind !== "read") loadTrash();
+    return ok;
   };
-  // `done` : la fin de l'envoi, réussi ou non (« Restaurer » attend que le retrait soit enregistré avant de le défaire).
+  // `done` : la fin de l'envoi, réussi (true) ou non (« Restaurer » attend que le retrait soit enregistré avant de le
+  // défaire).
   entry.done = (keepalive ? postKeepalive(entry) : apiClient.post(entry.path, entry.body)).then(() => settle(true), () => settle(false));
   return entry.done;
+}
+// Lecture demandée par une page : le même envoi que la cloche (les listes sont relues ensuite), même pour une
+// notification hors de la liste du menu. Résout `true` quand le serveur l'a enregistrée.
+export function markNotificationsRead(ids) {
+  const wanted = [...new Set(ids)];
+  if (!wanted.length) return Promise.resolve(true);
+  const running = [...store.inflight].find((g) => g.kind === "read" && g.ids !== "all" && wanted.every((id) => g.ids.includes(id)));
+  if (running) return running.done;
+  return send({ kind: "read", ids: wanted, at: new Date().toISOString(), path: "/api/v1/notifications/global/read",
+    body: { ids: wanted }, failText: "La lecture n’a pas été enregistrée. La liste a été rechargée." });
 }
 function commitPending({ keepalive = false } = {}) {
   const p = store.pending;
@@ -202,11 +226,13 @@ export default function useGlobalNotifications() {
     const mine = seq.current;
     const version = store.version;
     const started = Date.now();
+    const who = apiClient.getUser()?.id ?? null;
     try {
       const data = await apiClient.get(`/api/v1/notifications/global?limit=${limit}${view === "unread" ? "&unread_only=true" : ""}${sortParam}`);
       if (!alive.current || mine !== seq.current || !Array.isArray(data?.notifications)) return;
       // Un envoi s'est terminé pendant la lecture : la réponse date d'avant ; la relecture qu'il a demandée fait foi.
       if (version !== store.version) return;
+      Object.assign(store, { owner: who, byPage: data.unread_by_page || null, byPageAt: started });
       const fromServer = Number.isFinite(data.unread_count) ? data.unread_count : data.notifications.filter((n) => !n.read).length;
       // Poussées pendant le trajet de cette lecture : la réponse ne les connaît pas encore, elles restent en tête.
       const late = pushed.current.filter((p) => p.at >= started && !data.notifications.some((n) => n.id === p.n.id)).map((p) => ({ ...p.n, fresh: true }));
@@ -228,6 +254,11 @@ export default function useGlobalNotifications() {
 
   // La liste du moment, pour la page suivante.
   useEffect(() => { Object.assign(cache, { key: `${view}|${sort}|${limit}`, items, unread, total }); }, [view, sort, limit, items, unread, total]);
+  useEffect(() => {
+    if (!loaded) return;
+    published = { owner: store.owner, items, unreadCount: unread, byPage: store.byPage, byPageAt: store.byPageAt };
+    watchers.forEach((listener) => listener(published));
+  }, [loaded, items, unread]);
   const retry = useCallback(() => { setFailed(false); setLoading(true); load(); }, [load]);
 
   // Relecture de 30 s seulement onglet visible (dev 07/12/2026, « optimiser cette barre de notification ») : un onglet

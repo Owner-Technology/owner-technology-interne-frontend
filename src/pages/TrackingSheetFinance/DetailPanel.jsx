@@ -175,6 +175,8 @@ export default function DetailPanel({
 }) {
   const [timeline, setTimeline] = useState(null);
   const [loadingTimeline, setLoadingTimeline] = useState(false);
+  // Client que le serveur ne connaît plus (404) : une notification qui y mène le dit au lieu d'attendre.
+  const [missingClient, setMissingClient] = useState(null);
   // 2026-08-21 : l'audit PAR ROW (states audit/loadingAudit + GET
   // /finance-periods/{row_id}/audit) est retiré — doublon strict de l'audit
   // client-level (`clientAudit`, toutes périodes avec badge période) qui
@@ -362,7 +364,7 @@ export default function DetailPanel({
     setLoadingTimeline(true);
     apiClient.get(`/api/v1/finance-periods/client/${clientId}/timeline`)
       .then((data) => { if (!cancelled) { setTimeline(data); setError(null); } })
-      .catch((e) => { if (!cancelled) setError(e.message || 'Erreur de chargement'); })
+      .catch((e) => { if (!cancelled) { setError(e.message || 'Erreur de chargement'); if (e.status === 404) setMissingClient(clientId); } })
       .finally(() => { if (!cancelled) setLoadingTimeline(false); });
     return () => { cancelled = true; };
   }, [open, clientId]);
@@ -836,6 +838,8 @@ export default function DetailPanel({
       {open && (
         <motion.aside
           key="detail-panel"
+          data-fiche-client={clientId}
+          data-fiche-missing={missingClient === clientId || undefined}
           initial={{ x: 36, opacity: 0 }}
           animate={{ x: 0, opacity: 1 }}
           exit={{ x: 56, opacity: 0, transition: { duration: 0.18, ease: [0.4, 0, 1, 1] } }}

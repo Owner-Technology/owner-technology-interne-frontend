@@ -13,6 +13,7 @@ import darkIcon from "../assets/dark.png";
 import meetIcon from "../assets/meet.png";
 import { usesDashboardOnlyNavbar } from "../utils/dashboardAudience.js";
 import { isHiddenTab } from "../utils/hiddenPages.js";
+import { SHOW_GENERAL_NOTIFICATIONS } from "./shared/Sidebar/generalNotifications.js";
 
 const COLORS = {
   primary: "#6366f1",
@@ -346,7 +347,7 @@ export default function SharedNavbar({ session, darkMode, setDarkMode, notificat
   incomingNotifs.current = (items, push = false) => {
     const fresh = freshNotifications(items, seenNotifs.current);
     setGlobalNotifs(prev => push ? [...items.filter(n => !prev.some(p => p.id === n.id)), ...prev] : items);
-    if ((push || notifsHydrated.current) && fresh.length && !notifIslandOpen) {
+    if (SHOW_GENERAL_NOTIFICATIONS && (push || notifsHydrated.current) && fresh.length && !notifIslandOpen) {
       setGlobalPreview(fresh[0]);
     }
     if (!push) notifsHydrated.current = true;
@@ -428,7 +429,7 @@ export default function SharedNavbar({ session, darkMode, setDarkMode, notificat
 
   // Bell shake every 4s while unread and panel is closed
   useEffect(() => {
-    if (unreadCount > 0 && !notifIslandOpen) {
+    if (SHOW_GENERAL_NOTIFICATIONS && unreadCount > 0 && !notifIslandOpen) {
       setNotifBellShake(true);
       const shakeOff = setTimeout(() => setNotifBellShake(false), 800);
       const interval = setInterval(() => {
@@ -737,7 +738,7 @@ export default function SharedNavbar({ session, darkMode, setDarkMode, notificat
             </div>
 
             {/* Bell + badge inside navbar pill (collapsed only) */}
-            {unreadCount > 0 && (
+            {SHOW_GENERAL_NOTIFICATIONS && unreadCount > 0 && (
               <div style={{
                 position: 'relative',
                 maxWidth: collapsed ? 25 : 0,
@@ -1317,7 +1318,7 @@ export default function SharedNavbar({ session, darkMode, setDarkMode, notificat
       {!collapsed && !dashboardOnly && <AvailabilityControl darkMode={darkMode} />}
 
       {/* ── NOTIFICATION ISLAND (visible only when navbar is expanded) ── */}
-      {globalNotifs.length > 0 && !collapsed && (
+      {SHOW_GENERAL_NOTIFICATIONS && globalNotifs.length > 0 && !collapsed && (
         <div
           ref={notifIslandRef}
           onMouseEnter={() => { if (hoverDelayRef.current) { clearTimeout(hoverDelayRef.current); hoverDelayRef.current = null; } setIslandOpen(true); }}

@@ -184,6 +184,10 @@ div.sb-level { display: flex; flex-direction: column; }
 .sb-item-dot { position: absolute; top: 4px; right: 10px; width: 7px; height: 7px; border-radius: 50%; box-shadow: 0 0 0 2px var(--sb-bg); }
 .sb-item-dot.is-alert { background: var(--sb-red); }
 .sb-item-dot.is-muted { display: none; }
+/* Notifications non lues d'une page, menu replié : un point en bas à droite de l'icône (comme Discord). */
+.sb-page-dot { position: absolute; right: -2px; bottom: -2px; width: 8px; height: 8px; border-radius: 50%; background: var(--sb-red);
+  box-shadow: 0 0 0 2px var(--sb-bg); }
+.sb-page-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Nouveau rappel arrivé : la pastille rouge bat une fois (repris de l'ancien menu des sales). */
 .sb-item-badge.is-flash { animation: sbBadgeFlash 1.2s ease both; }
 @keyframes sbBadgeFlash { 0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239,68,68,.5); } 15% { transform: scale(1.5); box-shadow: 0 0 12px 4px rgba(239,68,68,.4); }
