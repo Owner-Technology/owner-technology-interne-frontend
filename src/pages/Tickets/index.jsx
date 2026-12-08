@@ -6,7 +6,7 @@
 // prend un ticket avec un délai prévu, pose la priorité et le statut depuis la liste, note le temps passé à la livraison.
 // Directeurs et devs créent les liens d'invitation des externes. Les droits, les formulaires, les applications, les
 // priorités et les statuts sont servis par le serveur (GET /api/v1/tickets/meta) : le dépôt du front est public, aucun nom
-// ici. Mise en page de la maquette validée par Youcef : quatre tuiles de chiffres, une barre de filtres, une carte blanche
+// ici. Mise en page de la maquette validée le 08/12 : quatre tuiles de chiffres, une barre de filtres, une carte blanche
 // par ticket. Une carte ouvre sa fiche à droite (`?t=<n°>`), sans quitter la liste. La direction a aussi l'onglet
 // « Équipe tech » (une carte par dev, clic = ses tickets).
 import React, { useCallback, useEffect, useMemo, useState } from 'react';

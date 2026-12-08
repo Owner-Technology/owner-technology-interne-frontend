@@ -13,8 +13,8 @@ import { serverErrors } from './ticketsModel.js';
 const API = '/api/v1/tickets/invites';
 const EASE = [0.22, 1, 0.36, 1];
 
-// Adresse à envoyer : celle du serveur, sinon la page d'invitation de ce site.
-const inviteUrl = (invite) => invite.url || `${window.location.origin}/tickets/invite/${invite.code}`;
+// Adresse complète à envoyer à l'externe : le serveur donne le chemin (/tickets/invite/<code>), rattaché à ce site.
+const inviteUrl = (invite) => new URL(invite.url || `/tickets/invite/${invite.code}`, window.location.origin).href;
 
 export default function InvitesDialog({ open, onClose }) {
   const reduce = useReducedMotion();
