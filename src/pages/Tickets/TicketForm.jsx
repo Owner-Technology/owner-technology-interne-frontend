@@ -12,6 +12,7 @@ import apiClient from '../../services/apiClient';
 import { cleanAnswers, serverErrors, validateTicket } from './ticketsModel.js';
 import { ticketFiles } from './ticketFiles.js';
 import { AttachField } from './TicketFiles.jsx';
+import { DictableArea } from './Dictation.jsx';
 
 const EASE = [0.22, 1, 0.36, 1];
 const TITLE_MAX = 160;
@@ -124,7 +125,7 @@ export function TicketFormBody({ kind, form, applications = [], guest = false, s
         </Field>
         {(form.questions || []).map((q) => (
           <Field key={q.id} id={q.id} label={q.label} required={q.required} error={errors[q.id]}>
-            <Question q={q} value={answers[q.id]} onChange={(value) => setAnswer(q.id, value)} invalid={Boolean(errors[q.id])} />
+            <Question q={q} value={answers[q.id]} onChange={(value) => setAnswer(q.id, value)} invalid={Boolean(errors[q.id])} guest={guest} />
           </Field>
         ))}
         {onUpload && (
@@ -169,11 +170,11 @@ function Pills({ id, options, value, onChange, required }) {
   );
 }
 
-function Question({ q, value, onChange, invalid }) {
+function Question({ q, value, onChange, invalid, guest }) {
   if (q.type === 'choice') return <Pills id={q.id} options={q.options} value={value} onChange={onChange} required={q.required} />;
   if (q.type === 'textarea') {
-    return <textarea id={`tk-q-${q.id}`} className="tk-input tk-area" rows={3} value={value || ''} placeholder={q.placeholder || ''}
-      onChange={(e) => onChange(e.target.value)} aria-invalid={invalid} />;
+    return <DictableArea id={`tk-q-${q.id}`} className="tk-input tk-area" rows={3} value={value} placeholder={q.placeholder || ''}
+      onChange={onChange} aria-invalid={invalid} guest={guest} />;
   }
   return <input id={`tk-q-${q.id}`} className="tk-input" value={value || ''} placeholder={q.placeholder || ''}
     onChange={(e) => onChange(e.target.value)} aria-invalid={invalid} autoComplete="off" />;

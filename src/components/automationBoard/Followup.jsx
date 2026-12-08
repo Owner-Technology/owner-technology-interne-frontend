@@ -28,6 +28,13 @@ export function Composer({ placeholder, label, sendLabel = "Envoyer", onSend, al
     setDraft((value) => (value.slice(0, at[0]) + text + value.slice(at[1])).slice(0, BODY_MAX));
     requestAnimationFrame(() => { field.current?.focus(); field.current?.setSelectionRange(at[0] + text.length, at[0] + text.length); });
   };
+  // Texte ajouté au bout du message (dictée) : `tools` peut être une fonction qui reçoit cet ajout.
+  const append = (text) => {
+    const add = String(text || "").trim();
+    if (!add) return;
+    setDraft((value) => (value.trim() ? `${value.replace(/\s+$/, "")} ${add}` : add).slice(0, BODY_MAX));
+    requestAnimationFrame(() => field.current?.focus());
+  };
   const kept = allowFiles ? files : [];
   const off = busy || (!draft.trim() && !kept.length);
   const submit = async (event) => {
@@ -54,7 +61,7 @@ export function Composer({ placeholder, label, sendLabel = "Envoyer", onSend, al
             title={`Joindre des fichiers (${fileHint}) ou les glisser ici`}><Paperclip size={16} /></button>}
           <EmojiPalette label="Insérer un emoji" className="fx-tool" onPick={insert}><Smile size={16} /></EmojiPalette>
           <input ref={input} type="file" hidden multiple accept={accept} onChange={(e) => { attach(e.target.files); e.target.value = ""; }} />
-          {tools}
+          {typeof tools === "function" ? tools(append) : tools}
           <span className="fx-hint" aria-hidden="true">{isMac ? "⌘" : "Ctrl"} Entrée</span>
           <button type="submit" className="fx-send" disabled={off}>{busy ? "Envoi…" : sendLabel}</button>
         </div>

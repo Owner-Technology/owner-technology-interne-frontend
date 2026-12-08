@@ -254,3 +254,25 @@ html.dark-mode .tk-page .tk-team-card .fst-stat { background: #262626; border-co
 html.dark-mode .tk-face { background: #2e2e2e; color: #d4d4d4; }
 html.dark-mode .tk-file, html.dark-mode .tk-attach-btn { background: #1f1f1f; border-color: #2e2e2e; }
 @media (prefers-reduced-motion: reduce) { .tk-card, .tk-team-card { transition: none; } .tk-card:hover, .tk-team-card:hover { transform: none; } }
+
+/* Temps passé et dictée (08/12, avant la présentation) */
+.tk-taker-spent { color: var(--muted); font-variant-numeric: tabular-nums; }
+.tk-dates { margin: 10px 0 0; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.tk-dates b { font-weight: 600; color: var(--ink); }
+.tk-spent { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.tk-spent-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.tk-spent-free { display: flex; align-items: center; gap: 8px; }
+.tk-spent-free .tk-hours { width: 130px; }
+.tk-dictable { position: relative; }
+.tk-dictable .tk-area { padding-right: 46px; }
+.tk-mic { position: absolute; right: 8px; top: 6px; width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%;
+  color: var(--muted); background: transparent; transition: background .15s ease, color .15s ease; }
+.tk-mic:hover:not(:disabled), .tk-mic-tool:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
+.tk-mic.is-recording, .tk-mic.is-recording:hover:not(:disabled), .fx-bar .tk-mic-tool.is-recording, .fx-bar .tk-mic-tool.is-recording:hover:not(:disabled) { background: var(--accent); color: #fff; animation: tkMic 1.4s ease-in-out infinite; }
+.tk-dictable .tk-dict-live { display: block; margin-top: 6px; font-size: 13px; color: var(--ink-2); font-style: italic; }
+.fx-bar .tk-dict-live { flex: 1; min-width: 0; font-size: 12.5px; font-style: italic; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-dict-live.is-error { color: var(--red); font-style: normal; }
+.tk-spin { animation: tkSpin .9s linear infinite; }
+@keyframes tkMic { 50% { box-shadow: 0 0 0 5px rgba(255, 31, 122, .18); } }
+@keyframes tkSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .tk-mic.is-recording, .tk-mic-tool.is-recording, .tk-spin { animation: none; } }

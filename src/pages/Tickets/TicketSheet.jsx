@@ -5,17 +5,18 @@
 // le serveur refuse de toute façon ce qui ne l'est pas. `TicketView` sert aussi la page publique de suivi d'un invité.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion as Motion } from 'framer-motion';
-import { ClipboardList, GitCommitHorizontal, GitPullRequest, Hand, Link2, MessageCircle, Paperclip, Plus, Trash2, UserRound, X } from 'lucide-react';
+import { ClipboardList, GitCommitHorizontal, GitPullRequest, Hand, Link2, MessageCircle, Paperclip, Plus, Timer, Trash2, UserRound, X } from 'lucide-react';
 import apiClient from '../../services/apiClient';
 import { Empty, Tag, Who } from '../TrackingSheetFinance/components/PageKit.jsx';
 import { Composer } from '../../components/automationBoard/Followup.jsx';
 import { fullDate, timeAgo } from '../../utils/timeAgo.js';
 import {
-  KIND_LABEL, applicationLabel, dayLabel, eventText, githubLabel, hoursLabel, isGithubUrl, needsSpentHours, parseHours, serverErrors,
-  priorityColor, priorityLabel, statusLabel, statusTone, ticketRef, todayParis,
+  KIND_LABEL, applicationLabel, eventText, githubLabel, hoursLabel, isGithubUrl, needsSpentHours, parseHours, serverErrors,
+  addHours, parseDuration, priorityColor, priorityLabel, statusLabel, statusTone, ticketDates, ticketRef, todayParis,
 } from './ticketsModel.js';
 import { TICKET_FILE_ACCEPT, TICKET_FILE_HINT, pickTicketFiles, ticketFiles } from './ticketFiles.js';
 import { FileGallery } from './TicketFiles.jsx';
+import { MicButton } from './Dictation.jsx';
 import '../TrackingSheetFinance/components/ExchangeThread.css';
 import '../TrackingSheetFinance/components/DetailLayout.css';
 
@@ -127,6 +128,12 @@ export function TicketView({ ticket: t, form, timeline, files, getBlob, meta, on
           {t.late && <Tag tone="red">En retard</Tag>}
           {t.author?.guest && !guestView && <Tag tone="peach">Invité</Tag>}
         </div>
+        {(ticketDates(t) || Number(t.spent_hours) > 0) && (
+          <p className="tk-dates">
+            {ticketDates(t)}
+            {Number(t.spent_hours) > 0 && <><span className="tk-dates-sep">{ticketDates(t) ? ' · ' : ''}</span><b>{hoursLabel(t.spent_hours)}</b> passées</>}
+          </p>
+        )}
       </header>
 
       {panel || (
@@ -134,8 +141,6 @@ export function TicketView({ ticket: t, form, timeline, files, getBlob, meta, on
           <div className="tk-facts">
             {!guestView && <><span>Priorité</span><span className="tk-fact tk-prio"><PrioritySquare value={t.priority} />{priorityLabel(meta, t.priority)}</span></>}
             <span>Pris par</span>{guestView ? <span className="tk-fact">{t.assignee ? 'Pôle tech' : '–'}</span> : <Who name={t.assignee?.name} />}
-            {t.due_on && <><span>Délai prévu</span><span className="tk-fact">{dayLabel(t.due_on)}</span></>}
-            {t.spent_hours != null && <><span>Temps passé</span><span className="tk-fact">{hoursLabel(t.spent_hours)}</span></>}
             {!guestView && (t.github_links || []).length > 0 && <><span>GitHub</span><LinkList links={t.github_links} /></>}
           </div>
         </Sec>
@@ -165,7 +170,8 @@ export function TicketView({ ticket: t, form, timeline, files, getBlob, meta, on
         {onSend && (
           <div className="ab-root tk-composer">
             <Composer placeholder="Écrire un message…" label="Message" sendLabel="Envoyer" onSend={onSend} compact
-              accept={TICKET_FILE_ACCEPT} pick={pickTicketFiles} fileHint={TICKET_FILE_HINT} />
+              accept={TICKET_FILE_ACCEPT} pick={pickTicketFiles} fileHint={TICKET_FILE_HINT}
+              tools={(append) => <MicButton className="fx-tool tk-mic-tool" guest={guestView} onText={append} />} />
           </div>
         )}
       </Sec>
@@ -216,6 +222,8 @@ function Timeline({ events, meta, people }) {
 
 // Le suivi pour un dev : prendre le ticket (délai prévu), statut (Livré demande le temps passé), application, preneur,
 // délai, temps passé, liens GitHub. Chaque geste s'enregistre tout de suite.
+const QUICK_ADD = [{ label: '+15 min', hours: 0.25 }, { label: '+30 min', hours: 0.5 }, { label: '+1 h', hours: 1 }];
+
 // Identifiant d'un dev tel que le serveur l'envoie (nombre), « Personne » = null.
 const devId = (value) => (!value ? null : /^\d+$/.test(value) ? Number(value) : value);
 
@@ -254,10 +262,10 @@ function DevPanel({ ticket: t, meta, startDelivering, onChanged }) {
     if (hours == null) { setErrors({ spent_hours: 'Indiquez le temps passé, en heures.' }); return; }
     if (await patch('status', { status: 'livre', spent_hours: hours })) setDelivering(false);
   };
-  const saveSpent = () => {
-    const hours = parseHours(spent);
-    if (hours == null) { setErrors({ spent_hours: 'Indiquez le temps passé, en heures.' }); return; }
-    if (hours !== t.spent_hours) patch('spent', { spent_hours: hours });
+  // Ajout au temps passé : l'API garde le total, la frise montre chaque saisie.
+  const [extra, setExtra] = useState('');
+  const addSpent = async (hours) => {
+    if (await patch('spent', { spent_hours: addHours(t.spent_hours, hours) })) setExtra('');
   };
 
   return (
@@ -315,12 +323,19 @@ function DevPanel({ ticket: t, meta, startDelivering, onChanged }) {
           </Motion.div>
         )}
       </AnimatePresence>
-      {!delivering && (t.spent_hours != null || closed || mine) && (
-        <div className="tk-triage">
-          <label className="tk-mini">Temps passé (heures)
-            <input className="tk-input tk-hours" inputMode="decimal" value={spent} disabled={Boolean(busy)} onChange={(e) => { setSpent(e.target.value); setErrors({}); }}
-              onBlur={() => { if (spent.trim()) saveSpent(); }} placeholder="–" aria-invalid={Boolean(errors.spent_hours)} />
-          </label>
+      {!delivering && (
+        <div className="tk-spent">
+          <span className="tk-mini-label"><Timer size={14} />Temps passé</span>
+          <div className="tk-spent-row">
+            {QUICK_ADD.map((q) => (
+              <button key={q.label} type="button" className="fst-btn is-small" onClick={() => addSpent(q.hours)} disabled={Boolean(busy)}>{q.label}</button>
+            ))}
+            <form className="tk-spent-free" onSubmit={(e) => { e.preventDefault(); const hours = parseDuration(extra); if (hours == null) { setErrors({ spent_hours: 'Durée illisible : 1,5 ou 45 min.' }); return; } addSpent(hours); }}>
+              <input className="tk-input tk-hours" value={extra} onChange={(e) => { setExtra(e.target.value); setErrors({}); }} placeholder="1,5 ou 45 min"
+                aria-label="Temps à ajouter" aria-invalid={Boolean(errors.spent_hours)} disabled={Boolean(busy)} />
+              <button type="submit" className="fst-btn is-small" disabled={Boolean(busy) || !extra.trim()}><Plus size={14} />Ajouter</button>
+            </form>
+          </div>
         </div>
       )}
       {errors.spent_hours && <p className="tk-field-error" role="alert">{errors.spent_hours}</p>}

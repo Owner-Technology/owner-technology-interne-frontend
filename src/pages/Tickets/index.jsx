@@ -17,7 +17,7 @@ import PageWithSidebar from '../../components/shared/Sidebar/PageWithSidebar.jsx
 import { Empty, Page, Segmented, Tag } from '../TrackingSheetFinance/components/PageKit.jsx';
 import { timeAgo, fullDate } from '../../utils/timeAgo.js';
 import {
-  applicationLabel, assigneeOptions, dayLabel, firstName, needsSpentHours, priorityLabel, serverErrors, statusLabel,
+  applicationLabel, assigneeOptions, dayLabel, firstName, hoursLabel, needsSpentHours, priorityLabel, serverErrors, statusLabel,
   ticketCounts, ticketRef, visibleTickets,
 } from './ticketsModel.js';
 import TicketForm from './TicketForm.jsx';
@@ -299,7 +299,7 @@ function TicketCard({ t, meta, open, busy, onOpen, onChange }) {
           <>
             <Face person={t.assignee} size="sm" />
             <span className="tk-taker">
-              <span>{firstName(t.assignee.name)}</span>
+              <span>{firstName(t.assignee.name)}{Number(t.spent_hours) > 0 && <span className="tk-taker-spent" title="Temps passé"> · {hoursLabel(t.spent_hours)}</span>}</span>
               {t.due_on && <span className={`tk-taker-due${t.late ? ' is-late' : ''}`}>pour le {dayLabel(t.due_on).slice(0, 5)}</span>}
             </span>
           </>

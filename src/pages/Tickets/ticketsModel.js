@@ -149,8 +149,33 @@ export const parseHours = (value) => {
   const n = Number(String(value ?? '').trim().replace(',', '.'));
   return Number.isFinite(n) && n > 0 && n <= 1000 ? n : null;
 };
+// Temps ajouté depuis la fiche : « 1,5 » ou « 2 » (heures), « 45 min », « 1h30 », « -15 min » pour corriger.
+// Rend des heures (signées), ou null si la saisie ne se lit pas.
+export const parseDuration = (value) => {
+  const raw = String(value ?? '').trim().toLowerCase().replace(',', '.').replace(/\s+/g, '');
+  const m = raw.match(/^([+-]?)(?:(\d+(?:\.\d+)?)h(?:(\d{1,2})(?:min|m)?)?|(\d+(?:\.\d+)?)(min|m)|(\d+(?:\.\d+)?)h?)$/);
+  if (!m) return null;
+  const sign = m[1] === '-' ? -1 : 1;
+  const hours = m[2] != null ? Number(m[2]) + Number(m[3] || 0) / 60 : m[4] != null ? Number(m[4]) / 60 : Number(m[6]);
+  return Number.isFinite(hours) && hours > 0 && hours <= 1000 ? sign * hours : null;
+};
+// Nouveau total après un ajout, au centième d'heure, jamais sous zéro.
+export const addHours = (total, add) => Math.max(0, Math.round(((Number(total) || 0) + add) * 100) / 100);
+// « Pris le … · prévu le … · livré le … » : les étapes connues du ticket, dans l'ordre.
+export function ticketDates(t) {
+  const short = (iso) => dayLabel(iso && iso.length > 10 ? parisDay(iso) : iso).slice(0, 5);
+  const parts = [];
+  if (t?.taken_at) parts.push(`Pris le ${short(t.taken_at)}`);
+  if (t?.due_on) parts.push(`prévu le ${short(t.due_on)}`);
+  if (t?.status === 'livre' && t?.closed_at) parts.push(`livré le ${short(t.closed_at)}`);
+  if (parts.length) parts[0] = parts[0].charAt(0).toUpperCase() + parts[0].slice(1);
+  return parts.join(' · ');
+}
 // Date du jour à Paris, au format des champs date.
 export const todayParis = (now = new Date()) => now.toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
+
+// Une durée courte en minutes, sinon en heures : « 45 min », « 1,5 h ».
+export const durationLabel = (hours) => (Number(hours) < 1 ? `${Math.round(Number(hours) * 60)} min` : hoursLabel(hours));
 
 // Passer en « Livré » demande le temps passé quand il n'est pas encore posé.
 export const needsSpentHours = (ticket, nextStatus) => nextStatus === 'livre' && (ticket?.spent_hours == null || ticket.spent_hours === '');
@@ -182,7 +207,15 @@ export function eventText(meta, event, people = []) {
     case 'priority': return data.to ? `a mis la priorité « ${priorityLabel(meta, data.to)} »` : 'a remis le ticket à trier';
     case 'file': return `a joint « ${data.file_name || 'un fichier'} »`;
     case 'application': return `a rangé le ticket dans « ${applicationLabel(meta, data.to)} »`;
-    case 'spent': return `a noté ${hoursLabel(data.to ?? data.hours)} passées`;
+    case 'spent': {
+      const to = Number(data.to ?? data.hours);
+      const from = Number(data.from);
+      if (data.from != null && Number.isFinite(from) && Number.isFinite(to) && to !== from) {
+        const delta = to - from;
+        return `a ${delta > 0 ? 'ajouté' : 'retiré'} ${durationLabel(Math.abs(delta))} (${hoursLabel(to)} au total)`;
+      }
+      return `a noté ${hoursLabel(to)} passées`;
+    }
     case 'due': return `a prévu la livraison le ${dayLabel(data.to)}`;
     case 'push': return `a poussé ${shortRepo(data.repo)}${data.sha ? ` · ${String(data.sha).slice(0, 7)}` : ''}`;
     case 'github': {

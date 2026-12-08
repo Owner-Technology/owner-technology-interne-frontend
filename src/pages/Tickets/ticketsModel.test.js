@@ -126,3 +126,30 @@ test('priority, tiles, waiting, assignee and creation date filters', async () =>
   assert.equal(m.firstName('Dev Un'), 'Dev');
   assert.equal(m.eventText(meta, { kind: 'priority', data: { to: 'haute' } }), 'a mis la priorité « Haute »');
 });
+
+test('time added from the sheet and the dates line', async () => {
+  const m = await import('./ticketsModel.js');
+  assert.equal(m.parseDuration('1,5'), 1.5);
+  assert.equal(m.parseDuration('2'), 2);
+  assert.equal(m.parseDuration('45 min'), 0.75);
+  assert.equal(m.parseDuration('1h30'), 1.5);
+  assert.equal(m.parseDuration('2h'), 2);
+  assert.equal(m.parseDuration('-15 min'), -0.25);
+  assert.equal(m.parseDuration('abc'), null);
+  assert.equal(m.parseDuration('0'), null);
+  assert.equal(m.addHours(2.5, 0.25), 2.75);
+  assert.equal(m.addHours(null, 1), 1);
+  assert.equal(m.addHours(0.25, -1), 0);
+  assert.equal(m.addHours(0.1, 0.2), 0.3);
+  assert.equal(m.ticketDates({ taken_at: '2026-12-07T09:00:00Z', due_on: '2026-12-09', status: 'livre', closed_at: '2026-12-08T23:30:00Z' }),
+    'Pris le 07/12 · prévu le 09/12 · livré le 09/12');
+  assert.equal(m.ticketDates({ due_on: '2026-12-09', status: 'en_cours' }), 'Prévu le 09/12');
+  assert.equal(m.ticketDates({ status: 'nouveau' }), '');
+});
+
+test('each time entry says what it added and the new total', async () => {
+  const m = await import('./ticketsModel.js');
+  assert.equal(m.eventText(null, { kind: 'spent', data: { from: 2, to: 2.75 } }), 'a ajouté 45 min (2,75 h au total)');
+  assert.equal(m.eventText(null, { kind: 'spent', data: { from: 1, to: 2.5 } }), 'a ajouté 1,5 h (2,5 h au total)');
+  assert.equal(m.eventText(null, { kind: 'spent', data: { from: null, to: 3 } }), 'a noté 3 h passées');
+});
