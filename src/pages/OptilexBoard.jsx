@@ -3272,7 +3272,7 @@ const fullDay = (p) => (p ? `${p.label.replace(".", "")} ${p.year}` : "");
 
 // La finance (dev 25/11/2026) a le même billet que le Client Success, no show compris, sans ce qui constate l'onboarding
 // réalisé (parcours, réalisé, date de réalisation : `onStart` et `onManualDone` absents) ; elle garde ce que sa liste de
-// rendez-vous lui donnait en plus : « effectué » des rendez-vous du cabinet (`onLegDone`) et lien de prise de rendez-vous
+// rendez-vous lui donnait en plus : « effectué » des rendez-vous du cabinet (`onLegDone`) et lien Meet des lancements
 // (`legLinks`).
 function OnboardingCard({ row, holdCut = false, onStart, onManualDone, onReschedule, onCancel, onDateSaved, hostInfo, onTransfer, onNoShow, onLegDone, legLinks = false, billing = null, onBillingChanged }) {
   const reduce = useReducedMotion();
@@ -3295,8 +3295,8 @@ function OnboardingCard({ row, holdCut = false, onStart, onManualDone, onResched
   const total = from && to ? Math.round((to.day - from.day) / 86400000) : null;
   // L'intégration Opti'Lex n'existe plus (dev 08/12/2026) : seuls les deux lancements restent.
   const rdv = [
-    ["Lancement fiscal", launchDate(row, "fiscal"), row.rdv_fiscal_done, "fiscal", "rdv_fiscal_done", row.fiscal_url],
-    ["Lancement social", launchDate(row, "social"), row.rdv_social_done, "social", "rdv_social_done", row.social_url],
+    ["Lancement fiscal", launchDate(row, "fiscal"), row.rdv_fiscal_done, "fiscal", "rdv_fiscal_done", row.fiscal_rdv?.meet_link],
+    ["Lancement social", launchDate(row, "social"), row.rdv_social_done, "social", "rdv_social_done", row.social_rdv?.meet_link],
   ];
   // Reprogrammable tant qu'il n'est pas réalisé, no show et « à recaler » compris (réunion du 27/11/2026).
   const host = canRescheduleOnboarding(row) ? hostInfo?.host : null;
@@ -3476,14 +3476,14 @@ function OnboardingCard({ row, holdCut = false, onStart, onManualDone, onResched
           {/* Les rendez-vous du cabinet : une ligne chacun, ce qu'on en fait à droite de sa date (dev 08/12/2026 : « il
               faut une meilleure organisation »). Mêmes noms, même ordre, mêmes gestes que les trois colonnes d'avant. */}
           <div className="ob-tk-legs">
-            {rdv.map(([label, d, ok, kind, doneField, url]) => {
+            {rdv.map(([label, d, ok, kind, doneField, meet]) => {
               const canResched = !!kind && !!d && !ok && !!onReschedule;
               const canCancel = !!kind && !!onCancel && launchCancellable(d, ok);
               // Comme la liste d'avant : l'intégration se coche toujours, un lancement une fois sa date posée.
               const canMark = !!onLegDone && (!kind || !!d);
-              // Le lien que le client utilise pour placer son lancement (dev 08/12/2026 : « il faut toujours que le CSM
-              // puisse copier le lien », onboarding réalisé ou non, date posée ou non). Lancement effectué : plus de lien.
-              const link = !!kind && !!url && !ok && (legLinks || !readOnly);
+              // Le lien Meet du lancement réservé, à copier (dev 09/12/2026 : « on n'a pas besoin du lien du client, mais on
+              // a besoin du lien Meet » ; le CSM le transmet aux autres adresses du client). Lancement effectué : plus de lien.
+              const link = !!kind && !!meet && !ok && (legLinks || !readOnly);
               return (
                 <div key={label} className="ob-tk-leg">
                   <div className="ob-tk-legwhat">
@@ -3495,7 +3495,7 @@ function OnboardingCard({ row, holdCut = false, onStart, onManualDone, onResched
                   </div>
                   {(link || canMark || canResched || canCancel) && (
                     <div className="ob-tk-legact">
-                      {link && <CopyButton value={url} label="le lien de prise de rendez-vous du client">Lien du client</CopyButton>}
+                      {link && <CopyButton value={meet} label="le lien Meet du lancement">Lien Meet</CopyButton>}
                       {canMark && <button type="button" className="ob-tk-link" onClick={() => onLegDone(doneField, !ok)} {...ro}>{ok ? "Remettre à venir" : "Marquer effectué"}</button>}
                       {canResched && <button type="button" className="ob-tk-link" onClick={() => onReschedule(kind)} {...ro}>Reprogrammer</button>}
                       {canCancel && <button type="button" className="ob-tk-link is-danger" onClick={() => onCancel(kind)} {...ro}>Annuler</button>}
