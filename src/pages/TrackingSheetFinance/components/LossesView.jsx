@@ -33,6 +33,7 @@ import {
   Card, Empty, Num, OpenCue, Page, RefreshButton, Reveal, Stat, Stats, TableBox, Tag, Th, Who,
 } from './PageKit.jsx';
 import './ReceiptsLosses.css';
+import { clientNumber } from '../../../utils/clientNumber.js';
 
 // Regroupement métier demandé : on veut lire « combien nous coûtent les
 // résiliations » et « combien les liquidations ». Les états proches sont
@@ -417,7 +418,7 @@ function Detail({ rows, loading, scope, filter, setFilter, onOpenClient }) {
               onClick={() => onOpenClient?.(l.client_id)} title={openable ? 'Ouvrir la fiche du client' : undefined}>
               <td>
                 <div className="fst-cell-main">{l.societe || '—'}{openable && <OpenCue />}</div>
-                <div className="fst-cell-sub fst-num">{l.numero_client ? `n° ${l.numero_client}` : '—'}</div>
+                <div className="fst-cell-sub fst-num">{l.numero_client ? clientNumber(l.numero_client) : '—'}</div>
               </td>
               <td>
                 {l.correction ? <Tag title="Attendu supprimé parce qu’il n’aurait pas dû être facturé">Attendu supprimé</Tag>

@@ -10,6 +10,7 @@ import { formatEUR, formatDateFR } from '../constants.js';
 import { Card, Empty, OpenCue, Page, RefreshButton, Reveal, Stat, Stats, TableBox, Tag, Th, Who } from './PageKit.jsx';
 import { Breakdown } from './ValidationsView.jsx';
 import './FollowupTabs.css';
+import { clientNumber } from '../../../utils/clientNumber.js';
 
 const box = { border: '1px solid #f0e09a', background: '#fdf9e6', borderRadius: 14, padding: 16, marginTop: 18, fontSize: 13, lineHeight: 1.55 };
 const button = { display:'inline-flex', alignItems:'center', gap:6, padding:'8px 13px', border:'1px solid #e8e4de', borderRadius:12, background:'#fff', cursor:'pointer', font:'inherit', fontSize:12.5, color:'#1c1b19' };
@@ -136,7 +137,7 @@ export function StateReviewQueue({ onOpenClient }) {
                     <tr key={r.client_id} style={{ '--i': Math.min(i, 14) }} data-open="true" onClick={() => onOpenClient(r.client_id)} title="Examiner le dossier">
                       <td>
                         <div className="fst-cell-main">{r.company_name}<OpenCue /></div>
-                        <div className="fst-cell-sub fst-num">n° {r.numero_client}</div>
+                        <div className="fst-cell-sub fst-num">{clientNumber(r.numero_client)}</div>
                       </td>
                       <td><Tag tone={stateLook(stateOf(r)).tone}>{stateOf(r)}</Tag></td>
                       <td className="is-nowrap fst-num">{r.requested_date ? formatDateFR(r.requested_date) : <span className="fst-cell-muted">–</span>}</td>

@@ -38,6 +38,7 @@ import { Fill, ProgressRing } from '../statistics/parts.jsx';
 import { Card, Empty, Num, OpenCue, Page, Pill, RefreshButton, Reveal, Segmented, Stat, Stats, TableBox, Tag, Th } from './PageKit.jsx';
 import SequenceRules from './SequenceRules.jsx';
 import './FollowupTabs.css';
+import { clientNumber } from '../../../utils/clientNumber.js';
 
 const GREEN = '#6cc493';
 const AMBER = '#f1b76a';
@@ -450,7 +451,7 @@ function SequenceDetail({ sequenceKey, onBack, onOpenClient }) {
                             onClick={(e) => { e.stopPropagation(); onOpenClient?.(r.client.id); }}>
                             {r.client.societe || '—'}
                           </button>
-                          {r.client.numero_client && <div className="fst-cell-sub fst-num">n° {r.client.numero_client}</div>}
+                          {r.client.numero_client && <div className="fst-cell-sub fst-num">{clientNumber(r.client.numero_client)}</div>}
                         </>
                       ) : <span className="fst-cell-muted">Client non retrouvé</span>}
                     </td>

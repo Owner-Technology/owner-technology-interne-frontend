@@ -4,6 +4,7 @@ import { motion as Motion } from 'framer-motion';
 import { ITEM } from '../../../components/perfSales/motion.jsx';
 import apiClient from '../../../services/apiClient';
 import { fmtInt, fmtPct } from '../theme';
+import { clientNumber } from '../../../utils/clientNumber.js';
 
 /**
  * Version compacte du classement sales — pensée pour le slot central
@@ -267,7 +268,7 @@ function SalesDetailModal({ C, sales, seller, loading, onClose }) {
                 <div style={{ fontSize: 14, fontWeight: 500, color: C.text }}>{s.client_name || '—'}</div>
                 {s.numero_client && (
                   <span style={{ fontSize: 11, fontWeight: 500, color: C.emerald.fg, background: C.emerald.bg, borderRadius: 20, padding: '2px 9px' }}>
-                    n°{s.numero_client}
+                    {clientNumber(s.numero_client)}
                   </span>
                 )}
               </div>

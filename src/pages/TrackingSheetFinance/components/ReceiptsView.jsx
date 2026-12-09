@@ -29,6 +29,7 @@ import {
   Avatar, Card, Empty, OpenCue, Page, RefreshButton, Reveal, Segmented, Stat, Stats, TableBox, Tag, Th, Who,
 } from './PageKit.jsx';
 import './ReceiptsLosses.css';
+import { clientNumber } from '../../../utils/clientNumber.js';
 
 const WINDOWS = [
   { days: 30, label: '30 jours' },
@@ -411,7 +412,7 @@ function Journal({ rows, loading, refreshError, onRetry, days, scope, filter, se
                 <td className="fst-num fst-cell-muted">{whenLabel(r.at)}</td>
                 <td>
                   <div className="fst-cell-main">{r.societe || '—'}{openable && <OpenCue />}</div>
-                  {r.numero_client && <div className="fst-cell-sub fst-num">n° {r.numero_client}</div>}
+                  {r.numero_client && <div className="fst-cell-sub fst-num">{clientNumber(r.numero_client)}</div>}
                 </td>
                 <td>{entity ? <Tag tone={entity.tone}>{entity.label}</Tag> : <span className="fst-cell-muted">{r.entity || '—'}</span>}</td>
                 <td>

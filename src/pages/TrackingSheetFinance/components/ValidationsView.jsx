@@ -30,6 +30,7 @@ import { count, pct, plural } from '../statistics/model.js';
 import { ProgressRing } from '../statistics/parts.jsx';
 import { Avatar, Card, Empty, Num, Page, Pill, RefreshButton, Reveal, Segmented, Stat, Stats, TableBox, Tag, Th, Who } from './PageKit.jsx';
 import './FollowupTabs.css';
+import { clientNumber } from '../../../utils/clientNumber.js';
 
 const GREEN = '#6cc493';
 const RED = '#ee8f8a';
@@ -456,7 +457,7 @@ function RequestCard({ req, busy, confirm, onConfirm, note, onNote, onAct, onOpe
         <button type="button" className="fst-case-name" onClick={() => client.id && onOpenClient?.(client.id)} title="Ouvrir la fiche du client">
           {client.societe || `Client ${req.client_id}`}
         </button>
-        {client.numero_client && <span className="fst-case-num">n° {client.numero_client}</span>}
+        {client.numero_client && <span className="fst-case-num">{clientNumber(client.numero_client)}</span>}
         <Pill tone={st.tone}>{st.label}</Pill>
       </div>
       <div className="fup-facts">

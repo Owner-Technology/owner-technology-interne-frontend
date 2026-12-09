@@ -28,6 +28,7 @@ import { count, pct } from '../statistics/model.js';
 import { Fill, ProgressRing } from '../statistics/parts.jsx';
 import { Card, Empty, Num, OpenCue, Page, Pill, RefreshButton, Reveal, Stat, Stats, TableBox, Tag, Th, Who } from './PageKit.jsx';
 import './FollowupTabs.css';
+import { clientNumber } from '../../../utils/clientNumber.js';
 
 const SPRING = { type: 'spring', stiffness: 520, damping: 40 };
 const PAGE = 25;
@@ -254,7 +255,7 @@ export default function PromisesView({ scope, onOpenClient }) {
                     onClick={openable ? () => onOpenClient(p.client.id) : undefined} title={openable ? 'Ouvrir la fiche du client' : undefined}>
                     <td>
                       <div className="fst-cell-main">{p.client?.societe || '—'}<OpenCue /></div>
-                      {p.client?.numero_client && <div className="fst-cell-sub fst-num">n° {p.client.numero_client}</div>}
+                      {p.client?.numero_client && <div className="fst-cell-sub fst-num">{clientNumber(p.client.numero_client)}</div>}
                     </td>
                     <td className="is-nowrap fst-num">{dayLabel(p.created_at)}</td>
                     <td><Who name={p.created_by_name} /></td>
