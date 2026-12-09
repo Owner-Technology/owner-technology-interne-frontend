@@ -1,6 +1,7 @@
 // Boîte mail dans le CRM (dev 08/12/2026, CSM d'abord) : appels au serveur et mise en forme. Le serveur décide qui a une
 // boîte et laquelle (sa propre adresse, jamais un paramètre) : le front n'envoie aucune adresse de boîte.
 import apiClient from '../../services/apiClient';
+import { clientNumber } from '../../utils/clientNumber.js';
 
 export const MAIL_API = '/api/v1/mailbox';
 
@@ -60,7 +61,7 @@ export const mailFullTime = (ms) => (ms ? new Date(ms).toLocaleString('fr-FR', {
 
 export const personLabel = (p) => (p?.name || p?.email || '').trim();
 // « n°409 » ou « 409 » selon la fiche : un seul « n° » à l'écran.
-export const clientLabel = (numero) => `Client ${String(numero).startsWith('n°') ? numero : `n°${numero}`}`;
+export const clientLabel = (numero) => `Client ${clientNumber(numero)}`;
 export const clientPath = (numero) => `/ceo/optilex-board?client=${encodeURIComponent(numero)}`;
 
 export function sizeLabel(bytes) {

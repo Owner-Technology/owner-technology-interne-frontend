@@ -6,6 +6,7 @@ import { dayRangeLabel, monthLabel, monthShort, rangeFor, rangeLabel } from './p
 import { Avatar, Card, Collapse, Fill, Num, Pill, Segmented } from './parts.jsx';
 import { PeriodPicker } from './PeriodPicker.jsx';
 import { useStatistic } from './useStatistics.js';
+import { clientNumber } from '../../../utils/clientNumber.js';
 
 const SPANS = [{ key: 'month', label: 'Mois' }, { key: 'quarter', label: '3 mois' }, { key: 'year', label: 'Année' }];
 
@@ -33,7 +34,7 @@ function Client({ row, canOpen, onOpenClient }) {
       {openable
         ? <button type="button" className="fst-case-name" onClick={() => onOpenClient(row.client_id)} title="Ouvrir la fiche du client">{row.client || 'Sans nom'}</button>
         : <span className="fst-case-name">{row.client || 'Sans nom'}</span>}
-      {row.numero_client && <span className="fst-case-num">n° {row.numero_client}</span>}
+      {row.numero_client && <span className="fst-case-num">{clientNumber(row.numero_client)}</span>}
     </>
   );
 }

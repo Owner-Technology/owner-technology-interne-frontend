@@ -54,6 +54,7 @@ import { boardViewRole, isBoardReadGrantee } from "../utils/boardAccess";
 // Météo client : primitives partagées avec la météo d'onboarding (fiche d'intégration, parcours).
 import { METEO_BANDS, meteoBandOf, meteoStyle, METEO_MEANING, MeteoIcon } from "../components/meteo.jsx";
 import Pager from "../components/shared/Pager";
+import { clientNumber } from '../utils/clientNumber.js';
 
 // ── Charte sobre (navy + neutre, style Attio/Linear) ─────────────────────────
 const NAVY = "var(--o-ink)";
@@ -4882,7 +4883,7 @@ function FicheHeader({ row, full, onToggleFull, onClose, onStartOnboarding }) {
       </div>
       {/* L'état et le secteur se lisent dans « Informations client » (dev 08/12/2026 : « pas besoin de le répéter »). */}
       <div className="ob-fh-meta">
-        {num && <span className="ob-fh-chip">Client n° {num}</span>}
+        {num && <span className="ob-fh-chip">Client {clientNumber(num)}</span>}
       </div>
       <div className="ob-fh-tiles">
         <FicheTile i={0} reduce={reduce} label="Météo"
