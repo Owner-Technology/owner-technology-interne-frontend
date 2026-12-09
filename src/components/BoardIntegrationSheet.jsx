@@ -4,7 +4,9 @@ import { WEATHER, weatherPresentation, weatherRatingLabel } from '../utils/weath
 import { SALES_LEVELS, salesScore } from '../utils/salesAssessment';
 import './integrationWallet.css';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { Download, FileText, LoaderCircle } from 'lucide-react';
+// eslint-disable-next-line no-unused-vars
+import { AnimatePresence, motion as Motion, useReducedMotion } from 'framer-motion';
+import { Download, FileText, LoaderCircle, TriangleAlert } from 'lucide-react';
 import apiClient from '../services/apiClient';
 import EarlyDeclarationNote from './EarlyDeclarationNote';
 import ComplicatedClientNote from './ComplicatedClientNote';
@@ -31,7 +33,9 @@ export function OnboardingRatingForm({ numero, onSaved, controlRef }) {
 
 // `compact` (onglet Détails du board, dev 25/09) : une ligne statut + PDF. La météo
 // d'onboarding se saisit dans le parcours « Faire l'onboarding », plus ici.
-export default function BoardIntegrationSheet({ numero, onRated, compact = false }) {
+// `mini` (dev 08/12/2026 : « en plus petit, tout en haut, dans Informations client, en icône ») : la ligne de la fiche
+// dit l'état, le portefeuille est en icône au bout ; au clic il s'ouvre en bulle, tel qu'il était en bas de la fiche.
+export default function BoardIntegrationSheet({ numero, onRated, compact = false, mini = false }) {
   const [state, setState] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -79,34 +83,35 @@ export default function BoardIntegrationSheet({ numero, onRated, compact = false
     ? (state.final ? 'Fiche finalisée : périmètre, passage de relais du commercial et météo d’onboarding.' : state.message)
     : state ? state.message : error ? '' : 'Chargement de la fiche…';
   // Portefeuille de la fiche (refonte board) + la note « vente déclarée sans documents » de main (24ac545).
+  if (mini) return <IntegrationSheetMini state={state} error={error} busy={busy} pdf={pdf} onPdf={openPdf} />;
   if (compact) return <><IntegrationWallet state={state} error={error} busy={busy} pdf={pdf} onPdf={openPdf} /><ComplicatedClientNote flagged={state?.client_complique} compact/><EarlyDeclarationNote documents={state?.documents} compact/></>;
-  return <section aria-label="Fiche d’intégration" style={{ marginBottom:22, padding:16, border:'1px solid #ece9e4', borderRadius:12, background:'#f8faf9', color:'#1c1b19' }}>
+  return <section aria-label="Fiche d’intégration" style={{ marginBottom:22, padding:16, border:'1px solid var(--o-line-soft)', borderRadius:12, background:'#f8faf9', color:'var(--o-ink)' }}>
     <div style={{ display:'flex', gap:10, alignItems:'flex-start' }}>
       <FileText size={21} style={{ color:'#526b68', flexShrink:0, marginTop:2 }}/>
-      <div><h3 style={{ margin:0, fontSize:14 }}>Fiche d’intégration{state?.available && <span style={{ marginLeft:8, fontSize:11, fontWeight:500, padding:'2px 8px', borderRadius:999, background: state.final ? '#e3f4ea' : '#fde9da', color: state.final ? '#0b7a4b' : '#c2500e' }}>{state.final ? 'Finalisée' : 'À finaliser'}</span>}</h3>
-        <p style={{ margin:'5px 0 0', fontSize:12, lineHeight:1.5, color:'#8b867e' }}>{description}</p>
+      <div><h3 style={{ margin:0, fontSize:14 }}>Fiche d’intégration{state?.available && <span style={{ marginLeft:8, fontSize:11, fontWeight:500, padding:'2px 8px', borderRadius:999, background: state.final ? '#e3f4ea' : '#fde9da', color: state.final ? 'light-dark(#0b7a4b, var(--o-green-d))' : '#c2500e' }}>{state.final ? 'Finalisée' : 'À finaliser'}</span>}</h3>
+        <p style={{ margin:'5px 0 0', fontSize:12, lineHeight:1.5, color:'var(--o-ink-3)' }}>{description}</p>
       </div>
     </div>
     {state && <SalesEntryCard entry={state.sales_entry}/> }
     <ComplicatedClientNote flagged={state?.client_complique}/>
     <EarlyDeclarationNote documents={state?.documents}/>
     {state?.available && <>
-      <div style={{ margin:'10px 0 0', fontSize:11.5, lineHeight:1.6, color:'#8b867e' }}>
+      <div style={{ margin:'10px 0 0', fontSize:11.5, lineHeight:1.6, color:'var(--o-ink-3)' }}>
         <div>Partie commerciale : {state.author_name || 'commercial'}{state.updated_at ? ` · ${fmtDate(state.updated_at)}` : ''}</div>
         <div>Onboarding : {onboarding?.completed
           ? <>{onboarding.author_name || 'Client Success'}{onboarding.completed_at ? ` · ${fmtDate(onboarding.completed_at)}` : ''}{onboarding.weather ? ` · météo ${weatherRatingLabel(onboarding.weather,onboarding.weather_context)}` : ''}</>
-          : <span style={{ color:'#c2500e', fontWeight:500 }}>météo d’onboarding en attente</span>}</div>
+          : <span style={{ color:'light-dark(#c2500e, var(--o-peach-d))', fontWeight:500 }}>météo d’onboarding en attente</span>}</div>
       </div>
       {canRate && <OnboardingRatingForm numero={numero} onSaved={onRatingSaved} />}
       <div style={{ display:'flex', flexWrap:'wrap', gap:8, marginTop:12 }}>
         <button type="button" disabled={busy} onClick={openPdf} style={{ ...buttonStyle, background:'#253f3d', color:'#fff', border:'1px solid #253f3d', opacity:busy ? .65 : 1 }}>
           {busy ? <LoaderCircle size={15}/> : <FileText size={15}/>}{busy ? 'Préparation…' : state.final ? 'Voir le PDF' : 'Voir le PDF provisoire'}
         </button>
-        {pdf && <a href={pdf} download={`fiche-integration-${numero.replace(/[^0-9]/g, '')}.pdf`} style={{ ...buttonStyle, border:'1px solid #dce3e1', color:'#253f3d', background:'#fff' }}><Download size={15}/>Télécharger</a>}
+        {pdf && <a href={pdf} download={`fiche-integration-${numero.replace(/[^0-9]/g, '')}.pdf`} style={{ ...buttonStyle, border:'1px solid #dce3e1', color:'#253f3d', background:'var(--o-card)' }}><Download size={15}/>Télécharger</a>}
       </div>
       {pdf && <a href={pdf} target="_blank" rel="noopener noreferrer" style={{ display:'inline-block', fontSize:11, color:'#526b68', marginTop:9 }}>Ouvrir si le nouvel onglet a été bloqué</a>}
     </>}
-    {error && <p role="alert" style={{ margin:'10px 0 0', fontSize:12, color:'#c5221f' }}>{error}</p>}
+    {error && <p role="alert" style={{ margin:'10px 0 0', fontSize:12, color:'light-dark(#c5221f, var(--o-red-d))' }}>{error}</p>}
   </section>;
 }
 
@@ -211,5 +216,95 @@ function IntegrationWallet({ state, error, busy, pdf, onPdf }) {
       {pdf && <a className="iw-link" href={pdf} target="_blank" rel="noopener noreferrer">Ouvrir le PDF si le nouvel onglet a été bloqué</a>}
       {error && <p role="alert" className="iw-error">{error}</p>}
     </section>
+  );
+}
+
+// ── La fiche d'intégration en ligne de propriété (dev 08/12/2026) ─────────────────────────────────────────────────
+// L'état en mots (Finalisée / À finaliser, la date de la météo), le portefeuille en icône : trois cartes aux couleurs
+// des cartes du grand portefeuille, qui remontent au survol comme lui. Au clic, le portefeuille entier s'ouvre en
+// bulle sous l'icône (cartes, transmission commerciale, PDF) ; Échap ou un clic à côté le range. Vente sans documents : un
+// drapeau sur la ligne ; « Client compliqué » : une étiquette dessous ; le détail des deux dans la bulle.
+const EASE = [0.22, 1, 0.36, 1];   // courbe du style Owner
+function miniTones(state) {
+  const entry = state?.sales_entry;
+  const ob = state?.onboarding;
+  const entryTone = entry ? (entry.version === 1 ? LEVEL_TONE[entry.level] : 'mist') : 'mist';
+  const meteo = ob?.completed && ob.weather ? WEATHER[ob.weather]?.tile : WALLET_TONES.peach[0];
+  return [WALLET_TONES.sky[0], WALLET_TONES[entryTone][0], meteo];
+}
+// Vente déclarée avant réception des documents (dev 08/12/2026 : « juste un flag, un drapeau qui wave », sans fond) :
+// le drapeau seul, dont l'étoffe ondule en continu (la vague passe d'une forme à l'autre) ; immobile en mouvement réduit.
+// Le motif au survol, le détail dans la bulle.
+const FLAG_A = 'M5 4.5c2.6-1.6 5-1.6 7.4 0s4.8 1.6 6.6 0v8.6c-1.8 1.6-4.2 1.6-6.6 0S7.6 11.5 5 13.1';
+const FLAG_B = 'M5 4.5c2.6 1.6 5 1.6 7.4 0s4.8-1.6 6.6 0v8.6c-1.8-1.6-4.2-1.6-6.6 0S7.6 14.7 5 13.1';
+function EarlyFlag({ documents }) {
+  const reduce = useReducedMotion();
+  const label = `Vente déclarée avant réception des documents${documents.label ? ` · ${documents.label}` : ''}`;
+  return (
+    <span className="iwm-early" title={label} aria-label={label} role="img">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M5 21V3.5" />
+        <path d={FLAG_A} fill="currentColor" fillOpacity=".18">
+          {!reduce && <animate attributeName="d" dur="1.6s" repeatCount="indefinite" calcMode="spline" keyTimes="0;0.5;1"
+            keySplines="0.45 0 0.55 1;0.45 0 0.55 1" values={`${FLAG_A};${FLAG_B};${FLAG_A}`} />}
+        </path>
+      </svg>
+    </span>
+  );
+}
+function IntegrationSheetMini({ state, error, busy, pdf, onPdf }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  const reduce = useReducedMotion();
+  useEffect(() => {
+    if (!open) return undefined;
+    const down = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); } };
+    document.addEventListener('mousedown', down);
+    document.addEventListener('keydown', key, true);
+    return () => { document.removeEventListener('mousedown', down); document.removeEventListener('keydown', key, true); };
+  }, [open]);
+  if (!state) return error ? <span className="iwm-line is-error">{error}</span> : <span className="iwm-line"><span className="iwm-skel" /></span>;
+  if (!state.available) return <span className="iwm-line"><span className="iwm-none">{state.message || 'Pas encore de fiche'}</span></span>;
+  const ob = state.onboarding;
+  const tones = miniTones(state);
+  const label = state.final ? 'Voir la fiche d’intégration' : 'Voir la fiche d’intégration (provisoire)';
+  return (
+    <div className="iwm-wrap">
+      <div ref={ref} className="iwm-line">
+        <span className="iwm-state">
+          {/* Le drapeau passe avant l'état (dev 08/12/2026 : « il doit venir avant « à finaliser » »). */}
+          {state.documents?.early && <EarlyFlag documents={state.documents} />}
+          <b className={state.final ? 'is-ok' : 'is-todo'}>{state.final ? 'Finalisée' : 'À finaliser'}</b>
+          <span className="iwm-sub">{state.final
+            ? (ob?.completed_at ? `météo posée le ${fmtShort(ob.completed_at)}` : 'météo posée')
+            : 'météo d’onboarding en attente'}</span>
+        </span>
+        <button type="button" className={`iwm${open ? ' is-open' : ''}`} onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label={label} title={label}>
+          {tones.map((c, i) => <span key={i} className={`iwm-card is-c${i + 1}`} style={{ background: c }} />)}
+          <svg className="iwm-pocket" width="40" height="20" viewBox="0 0 40 20" aria-hidden="true">
+            <path d="M0 5Q0 1 4 1H8C12 1 13 5 17 5H23C27 5 28 1 32 1H36Q40 1 40 5V15Q40 20 35 20H5Q0 20 0 15Z" fill="#2b2927" />
+            <path d="M3 7.5Q3 4 6 4H8.5C11 4 12 7.5 16 7.5H24C28 7.5 29 4 31.5 4H34Q37 4 37 7.5V14.5Q37 17 34.5 17H5.5Q3 17 3 14.5Z" fill="none" stroke="#fff" strokeOpacity=".22" strokeDasharray="1.6 1.6" strokeWidth=".8" />
+          </svg>
+        </button>
+        <AnimatePresence>
+          {open && (
+            <Motion.div role="dialog" aria-label="Fiche d’intégration" className="iwm-pop"
+              initial={reduce ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={reduce ? { opacity: 0, transition: { duration: 0.12 } } : { opacity: 0, y: -4, scale: 0.98, transition: { duration: 0.14 } }}
+              transition={reduce ? { duration: 0.15 } : { duration: 0.28, ease: EASE }}>
+              <IntegrationWallet state={state} error={error} busy={busy} pdf={pdf} onPdf={onPdf} />
+              <ComplicatedClientNote flagged={state.client_complique} compact />
+              <EarlyDeclarationNote documents={state.documents} compact />
+            </Motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+      {state.client_complique && (
+        <div className="iwm-flags">
+          {state.client_complique && <span className="iwm-flag" title="Signalé par le commercial : lancement fiscal avec le responsable du pôle fiscal"><TriangleAlert size={13} />Client compliqué</span>}
+        </div>
+      )}
+    </div>
   );
 }

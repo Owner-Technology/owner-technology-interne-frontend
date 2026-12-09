@@ -38,8 +38,8 @@
 .stj-entry{border-color:#e8e3dc;border-radius:13px;padding:14px;background:#f9f8f6;color:#423f3b;transition:background .18s,transform .18s}
 .stj-entry:hover{background:#f3f1ed;transform:translateY(-1px)}
 .stj-entry>svg{color:inherit}.stj-entry strong{font-weight:500}.stj-entry small{font-size:11px;color:#7e786f;opacity:1}
-html.dark-mode .stj-entry{border-color:#2e2e2e;background:#262626;color:#f2f2f2}html.dark-mode .stj-entry:hover{background:#2e2e2e}html.dark-mode .stj-entry small{color:#8a8a8a}
-.stj-filter-button{font-weight:500}.stj-filter-button svg{color:inherit}.stj-filter-button small{opacity:1;color:#9d9890}
+html.dark-mode .stj-entry{border-color:var(--o-line);background:var(--o-hover);color:#f2f2f2}html.dark-mode .stj-entry:hover{background:#2e2e2e}html.dark-mode .stj-entry small{color:#8a8a8a}
+.stj-filter-button{font-weight:500}.stj-filter-button svg{color:inherit}.stj-filter-button small{opacity:1;color:var(--o-muted)}
 @media(prefers-reduced-motion:reduce){.stj-entry,.stj-entry:hover{transition:none;transform:none}}
 /* Raisons fréquentes de disqualification (12/11/2026) : un clic remplit le champ. */
 .stj-reasons{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px}.stj-reasons+.stj-note{margin-top:10px}

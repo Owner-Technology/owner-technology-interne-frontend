@@ -99,6 +99,8 @@ export const OUTCOME = {
   no_show: { label: 'No show', tone: 'red' },
   held: { label: 'Onboarding tenu', tone: 'green' },
   moved_before: { label: 'Déplacé avant le jour', tone: 'grey' },
+  // Depuis la qualification par le Client Success (20/11/2026) : déplacé sans qualification no show.
+  moved: { label: 'Déplacé', tone: 'grey' },
   unknown: { label: 'Déplacé, moment inconnu', tone: 'grey' },
   upcoming: { label: 'À venir', tone: 'blue' },
   rescheduling: { label: 'À recaler', tone: 'amber' },

@@ -7,21 +7,21 @@ import { MESSAGE_FILE_ACCEPT, MESSAGE_FILE_MAX, uploadMessageFile } from './Boar
 // l'appel sont demandés, tous deux facultatifs. Mêmes formats et limite que les pièces des messages du board ; déposés
 // par la route des pièces jointes du fil, puis portés par le message « Passage en cours de résiliation ». Même patron que la
 // décision financière d'une sortie (BoardFinanceExitDialog).
-const field = { display: 'flex', alignItems: 'center', gap: 10, width: '100%', boxSizing: 'border-box', padding: '10px 12px', border: '1px solid #e3ded6', borderRadius: 8, font: 'inherit', cursor: 'pointer', background: '#fff' };
-const button = { padding: '9px 16px', border: '1px solid #e3ded6', borderRadius: 10, font: 'inherit', fontSize: 13, fontWeight: 500, cursor: 'pointer', background: '#fff', color: '#2b2927' };
+const field = { display: 'flex', alignItems: 'center', gap: 10, width: '100%', boxSizing: 'border-box', padding: '10px 12px', border: '1px solid var(--o-line-soft)', borderRadius: 8, font: 'inherit', cursor: 'pointer', background: 'var(--o-card)' };
+const button = { padding: '9px 16px', border: '1px solid var(--o-line-soft)', borderRadius: 10, font: 'inherit', fontSize: 13, fontWeight: 500, cursor: 'pointer', background: 'var(--o-card)', color: 'var(--o-ink)' };
 const size = (b) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} Ko` : `${(b / 1024 / 1024).toFixed(1).replace('.', ',')} Mo`);
 
 function FilePick({ label, hint, file, onPick, disabled }) {
   const input = useRef(null);
   return <div style={{ marginTop: 16 }}>
-    <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, fontSize: 13, fontWeight: 500 }}>{label}<small style={{ color: '#8b867e', fontWeight: 400 }}>{hint}</small></div>
+    <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, fontSize: 13, fontWeight: 500 }}>{label}<small style={{ color: 'var(--o-ink-3)', fontWeight: 400 }}>{hint}</small></div>
     <button type="button" disabled={disabled} onClick={() => input.current?.click()} aria-label={`${label} (${hint})`}
       style={{ ...field, marginTop: 6, opacity: disabled ? 0.6 : 1, textAlign: 'left' }}>
       <Paperclip size={15} color="#8b867e" aria-hidden="true" />
-      <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: file ? '#2b2927' : '#8b867e', fontSize: 13 }}>
+      <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: file ? 'var(--o-ink)' : '#8b867e', fontSize: 13 }}>
         {file ? file.name : 'Choisir un fichier (PDF, image, e-mail, audio · 20 Mo au plus)'}
       </span>
-      {file && <small style={{ color: '#8b867e' }}>{size(file.size)}</small>}
+      {file && <small style={{ color: 'var(--o-ink-3)' }}>{size(file.size)}</small>}
     </button>
     <input ref={input} type="file" hidden accept={MESSAGE_FILE_ACCEPT} onChange={e => { onPick(e.target.files?.[0] || null); e.target.value = ''; }} />
   </div>;
@@ -60,18 +60,18 @@ export function BoardResiliationDialog({ numero, payload, onResolve }) {
   };
   return <div style={{ position: 'fixed', inset: 0, zIndex: 10100, background: '#2b292766', display: 'grid', placeItems: 'center', padding: 16 }}>
     <section role="dialog" aria-modal="true" aria-labelledby="resiliation-title" ref={dialog} tabIndex={-1} onKeyDown={keyDown}
-      style={{ background: '#fff', color: '#2b2927', borderRadius: 22, width: 'min(520px,100%)', maxHeight: '90vh', overflow: 'auto', padding: 24, boxSizing: 'border-box', font: '14px/1.5 Inter, system-ui, sans-serif', boxShadow: '0 20px 80px rgba(28,27,25,.14)' }}>
+      style={{ background: 'var(--o-card)', color: 'var(--o-ink)', borderRadius: 22, width: 'min(520px,100%)', maxHeight: '90vh', overflow: 'auto', padding: 24, boxSizing: 'border-box', font: '14px/1.5 Inter, system-ui, sans-serif', boxShadow: '0 20px 80px rgba(28,27,25,.14)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', gap: 16 }}>
         <div><h2 id="resiliation-title" style={{ margin: 0, fontSize: 20 }}>{payload.etat} · {numero}</h2>
-          <div style={{ color: '#8b867e', marginTop: 4, fontSize: 13 }}>Les pièces sont jointes au fil du client, le Client Success est prévenu.</div></div>
+          <div style={{ color: 'var(--o-ink-3)', marginTop: 4, fontSize: 13 }}>Les pièces sont jointes au fil du client, le Client Success est prévenu.</div></div>
         <button style={{ ...button, padding: 6, border: 0 }} aria-label="Fermer" disabled={saving} onClick={() => onResolve(null)}><X size={20}/></button>
       </div>
       <FilePick label="Joindre le mail de résiliation du client" hint="facultatif" file={mail} onPick={pick(setMail)} disabled={saving} />
       <FilePick label="Joindre l’appel" hint="facultatif" file={call} onPick={pick(setCall)} disabled={saving} />
-      {error && <p role="alert" style={{ color: '#c5221f', fontSize: 12.5, margin: '12px 0 0' }}>{error}</p>}
+      {error && <p role="alert" style={{ color: 'light-dark(#c5221f, var(--o-red-d))', fontSize: 12.5, margin: '12px 0 0' }}>{error}</p>}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 22 }}>
         <button style={button} disabled={saving} onClick={() => onResolve(null)}>Annuler</button>
-        <button disabled={saving} style={{ ...button, background: '#2b2927', borderColor: '#2b2927', color: '#fff', opacity: saving ? 0.45 : 1, cursor: saving ? 'default' : 'pointer' }} onClick={confirm}>
+        <button disabled={saving} style={{ ...button, background: 'var(--o-solid)', borderColor: '#2b2927', color: '#fff', opacity: saving ? 0.45 : 1, cursor: saving ? 'default' : 'pointer' }} onClick={confirm}>
           {saving ? 'Envoi des pièces…' : 'Passer en cours de résiliation'}
         </button>
       </div>

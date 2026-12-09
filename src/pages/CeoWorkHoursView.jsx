@@ -1,11 +1,11 @@
 // src/pages/CeoWorkHoursView.jsx
 //
-// Route /ceo/work-hours — embed <WorkHours embed /> dans le shell CEO/RH
+// Route /ceo/work-hours — « Heures et absences » (<TeamTime embed />) dans le shell CEO/RH
 // (sidebar shared + SharedNavbar conservés). Calque de CeoVariablesView.
 //
-// Objectif : que "Heures de travail" reste DANS le dashboard (la sidebar ne
-// disparaît jamais), comme Absence / Variables. La page standalone
-// /work-hours (menu déroulant) reste disponible et inchangée.
+// Objectif : que la page reste DANS le dashboard (la sidebar ne disparaît
+// jamais), comme Variables. La page standalone /work-hours (menu déroulant)
+// sert la même page. /ceo/conges y renvoie, vue Absences ouverte.
 //
 // Données RH (heures depuis les agendas Google) -> accès admin / ceo / hr,
 // strictement aligné sur GET /api/v1/hr/work-hours.
@@ -14,7 +14,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import apiClient from "../services/apiClient";
 import { navigateBackToDashboard } from "../utils/dashboardNavigation";
-import WorkHours from "./WorkHours.jsx";
+import TeamTime from "./TeamTime.jsx";
 import { SIDEBAR_SECTIONS, getColors } from "./CeoDashboard.jsx";
 import Sidebar from "../components/shared/Sidebar";
 import { getVisibleSections } from "../utils/sidebarPermissions";
@@ -70,11 +70,10 @@ export default function CeoWorkHoursView() {
   const C = useMemo(() => getColors(darkMode), [darkMode]);
   const visibleSections = useMemo(() => getVisibleSections(SIDEBAR_SECTIONS, userRole), [userRole]);
 
-  // Cliquer "Congés" depuis cette vue = no-op (déjà dessus).
+  // Cliquer « Heures et absences » depuis cette vue = no-op (déjà dessus).
   // Les autres onglets-route renvoient vers leur route dédiée (sinon page blanche).
   const handleSidebarTabClick = (tabId) => {
     if (tabId === "sequences") { navigate("/ceo/sequences"); return; }
-    if (tabId === "conges") { navigate("/ceo/conges"); return; }
     if (tabId === "work_hours") return;
     if (tabId === "variables") { navigate("/ceo/variables"); return; }
     if (tabId === "autoassign") { navigate("/ceo/auto-affectation"); return; }
@@ -112,9 +111,9 @@ export default function CeoWorkHoursView() {
       className="ceo-page"
       style={{
         display: "flex",
-        minHeight: "100vh",
-        // Fond bleuté d'avant en clair (retour du 2026-12-01) ; en sombre, le noir neutre de la page.
-        background: darkMode ? "#141414" : "#f7f8fa",
+        height: "100vh",
+        // La toile grège des pages Finance et Gestion des ads ; en sombre, le noir neutre.
+        background: darkMode ? "#141414" : "#f4f2ef",
         fontFamily: "Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif",
         WebkitFontSmoothing: "antialiased",
         MozOsxFontSmoothing: "grayscale",
@@ -133,13 +132,7 @@ export default function CeoWorkHoursView() {
         .ceo-side-scroll::-webkit-scrollbar-track { background: transparent; }
       `}</style>
 
-      <div style={{
-        position: "sticky",
-        top: 0,
-        alignSelf: "flex-start",
-        height: "100vh",
-        display: "flex",
-      }}>
+      <div style={{ height: "100vh", display: "flex", flexShrink: 0 }}>
         <Sidebar
           width={sideCollapsed ? 56 : 260}
           collapsed={sideCollapsed}
@@ -153,8 +146,8 @@ export default function CeoWorkHoursView() {
         />
       </div>
 
-      <div style={{ flex: 1, minWidth: 0, position: "relative", paddingTop: 16 }}>
-        <WorkHours embed />
+      <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", height: "100vh" }}>
+        <TeamTime embed />
       </div>
     </div>
   );

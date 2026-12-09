@@ -12,7 +12,7 @@
 .nisl-rise, .nisl-bump { display: flex; justify-content: center; transform-origin: 50% 0; }
 .nisl-bump { transform-origin: 50% 50%; }
 .nisl {
-  --nisl-ink: #1c1b19; --nisl-muted: #55514b; --nisl-red: #c5221f; --nisl-btn: rgba(255,255,255,.38); --nisl-btn-hover: rgba(255,255,255,.72);
+  --nisl-ink: var(--o-ink); --nisl-muted: var(--o-ink-2); --nisl-red: #c5221f; --nisl-btn: rgba(255,255,255,.38); --nisl-btn-hover: rgba(255,255,255,.72);
   position: relative; pointer-events: auto; overflow: hidden; color: var(--nisl-ink); isolation: isolate;
   box-shadow: 0 1px 2px rgba(40,32,24,.10), 0 16px 36px -12px rgba(40,32,24,.30);
 }
@@ -64,7 +64,7 @@
 }
 @media (prefers-reduced-transparency: reduce) {
   .nisl .nisl-lens, .nisl .nisl-core { display: none; }
-  .nisl-tint { background: #fcfbf9; } .nisl.is-dark .nisl-tint { background: #1f1f1f; }
+  .nisl-tint { background: #fcfbf9; } .nisl.is-dark .nisl-tint { background: var(--o-card); }
 }
 
 /* Au repos : une pastille, la cloche et le compteur (la cloche seule, plus discrète, quand tout est lu). */
@@ -106,10 +106,10 @@
 
 /* Déployée : la liste, la même que celle du menu (SidebarNotifications, styles de Sidebar.css). L'île lui donne ses
    couleurs : des fonds translucides, pour que le verre reste un verre, et une teinte plus dense, pour lire. */
-.nisl { --sb-bg: #fcfbf9; --sb-text: #1c1b19; --sb-muted: #6f6a63; --sb-secondary: #55514b; --sb-accent: #2b2927; --sb-border: rgba(28,27,25,.10);
+.nisl { --sb-bg: #fcfbf9; --sb-text: var(--o-ink); --sb-muted: #6f6a63; --sb-secondary: var(--o-ink-2); --sb-accent: #2b2927; --sb-border: rgba(28,27,25,.10);
   --sb-subtle: rgba(28,27,25,.06); --sb-hover: rgba(255,255,255,.55); --sb-red: #c5221f; --sb-red-bg: #fde6e6;
   --sb-tile: 0 1px 2px rgba(50,40,30,.07), 0 6px 14px -10px rgba(50,40,30,.22); }
-.nisl.is-dark { --sb-bg: #1f1f1f; --sb-text: #f2f1ef; --sb-muted: #a09b93; --sb-secondary: #cfcac2; --sb-accent: #ededed; --sb-border: rgba(255,255,255,.10);
+.nisl.is-dark { --sb-bg: var(--o-card); --sb-text: #f2f1ef; --sb-muted: #a09b93; --sb-secondary: #cfcac2; --sb-accent: #ededed; --sb-border: rgba(255,255,255,.10);
   --sb-subtle: rgba(255,255,255,.08); --sb-hover: rgba(255,255,255,.06); --sb-red: #f87171; --sb-red-bg: rgba(248,113,113,.14); }
 .nisl-panel { display: flex; flex-direction: column; width: min(440px, calc(100vw - var(--nisl-left, 0px) - 32px)); height: min(580px, calc(100vh - 32px));
   color: var(--sb-text); text-align: left; }

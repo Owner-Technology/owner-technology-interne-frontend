@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { isHoliday } from "../../utils/frenchHolidays.js";
 import {
   TYPES,
   DECLARABLE_TYPES,
@@ -7,6 +8,9 @@ import {
   duration,
   periodOnDay,
   nextDay,
+  absenceSpan,
+  daysWithin,
+  spanLabel,
 } from "./absenceDates.js";
 test("pas de congé vacances à la déclaration, mais les anciennes absences gardent leur libellé", () => {
   assert.deepEqual(Object.keys(DECLARABLE_TYPES), [
@@ -130,4 +134,78 @@ test("RH : planning nominatif distingue les demi-journées sans compter les dema
   const pm = { ...am, period: "pm", absence_type: "autre" };
   assert.equal(daySlots([am, pm], am.start_date).pm.absence_type, "autre");
   assert.equal(countDays([am, pm], am.start_date, am.end_date), 1);
+});
+
+// Décompte d'une absence (08/12/2026). Deux absences réelles de fin d'année, lues en base :
+//   A : lundi 21/12/2026 → dimanche 03/01/2027 ; B : lundi 21/12/2026 → lundi 04/01/2027, rythme lundi-vendredi.
+// Valeurs comptées à la main sur le calendrier : 21-25/12 (5) + 28/12-01/01 (5) = 10, moins les deux fériés (vendredi
+// 25/12 et vendredi 01/01 : « les jours fériés, c'est pas une absence », dev 08/12/2026) = 8 ; le lundi 04/01 en fait 9.
+const YEAR_END_A = { start_date: "2026-12-21", end_date: "2027-01-03", period: "full" };
+const YEAR_END_B = { start_date: "2026-12-21", end_date: "2027-01-04", period: "full" };
+test("une absence : un seul nombre de jours, et le jour de reprise", () => {
+  assert.deepEqual(absenceSpan(YEAR_END_A), { days: 8, resume: "2027-01-04" });
+  assert.deepEqual(absenceSpan(YEAR_END_B), { days: 9, resume: "2027-01-05" });
+});
+test("finir un vendredi, un samedi ou un dimanche : même nombre de jours, même reprise", () => {
+  for (const end of ["2027-01-01", "2027-01-02", "2027-01-03"])
+    assert.deepEqual(absenceSpan({ ...YEAR_END_A, end_date: end }), { days: 8, resume: "2027-01-04" }, end);
+});
+test("le nombre de jours suit le rythme de la personne, la reprise aussi", () => {
+  // Lundi, mardi, jeudi, vendredi : le mercredi ne compte pas (ni le vendredi 25, férié), une fin le mardi reprend le jeudi.
+  const span = absenceSpan({ start_date: "2026-12-21", end_date: "2026-12-29", period: "full" }, [1, 2, 4, 5]);
+  assert.deepEqual(span, { days: 5, resume: "2026-12-31" });
+});
+test("un férié n'est pas une absence, et on ne reprend pas un jour férié", () => {
+  // Jeudi 24/12/2026 seul : 1 jour ; le vendredi 25 est férié, la reprise passe au lundi 28.
+  assert.deepEqual(absenceSpan({ start_date: "2026-12-24", end_date: "2026-12-24", period: "full" }), { days: 1, resume: "2026-12-28" });
+  // Le seul vendredi 25/12 : aucun jour à compter.
+  assert.equal(spanLabel(absenceSpan({ start_date: "2026-12-25", end_date: "2026-12-25", period: "full" })), "Aucun jour travaillé sur ces dates");
+});
+test("fériés mobiles : lundi de Pâques, Ascension, lundi de Pentecôte (Pâques 2027 = dimanche 28 mars)", () => {
+  for (const day of ["2027-03-29", "2027-05-06", "2027-05-17", "2027-01-01", "2026-11-11"]) assert.ok(isHoliday(day), day);
+  for (const day of ["2027-03-28", "2027-05-07", "2026-12-24"]) assert.ok(!isHoliday(day), day);
+});
+test("demi-journée : une demi-journée, sans jour de reprise", () => {
+  assert.deepEqual(absenceSpan({ start_date: "2026-12-03", end_date: "2026-12-03", period: "am" }), { days: 0.5, resume: null });
+});
+test("à cheval sur deux mois : la part du mois se lit à part, le total ne change pas", () => {
+  assert.equal(daysWithin(YEAR_END_A, "2026-12-01", "2026-12-31"), 8);
+  assert.equal(daysWithin(YEAR_END_A, "2027-01-01", "2027-01-31"), 0);
+  assert.equal(absenceSpan(YEAR_END_A).days, 8);
+  assert.equal(spanLabel(absenceSpan(YEAR_END_A)), "8 jours · reprise lun. 4 janv.");
+  assert.equal(spanLabel({ days: 1, resume: "2026-12-10" }), "1 jour · reprise jeu. 10 déc.");
+  assert.equal(spanLabel({ days: 0.5, resume: null }), "0,5 jour");
+  assert.equal(spanLabel({ days: 0, resume: "2027-01-04" }), "Aucun jour travaillé sur ces dates");
+});
+
+// Jours off de l'année de travail (septembre → août) par personne (ligne « Équipe ») : cas réel, compté à la main.
+// 21/12/2026 → 04/01/2027 tient en entier dans 2026–2027 : 5 + 5 + lundi 4 − fériés 25/12 et 01/01 = 9 jours ; le 08/12,
+// seule la demi-journée du 12/11 est prise, 9 jours à venir.
+test("yearByPerson : jours off de l'année de travail, pris et à venir, par type, absence suivante", async () => {
+  const { yearByPerson } = await import("./teamYear.js");
+  const year = ["2026-09-01", "2027-08-31"];
+  const a = { kind: "absence", email: "A@x.fr", user_id: 1, start_date: "2026-12-21", end_date: "2027-01-04", period: "full", absence_type: "autre", working_days: [1, 2, 3, 4, 5] };
+  const b = { kind: "absence", email: "a@x.fr", user_id: 1, start_date: "2026-11-12", end_date: "2026-11-12", period: "am", absence_type: "maladie", working_days: [1, 2, 3, 4, 5] };
+  const pending = { kind: "request", status: "pending", email: "a@x.fr", user_id: 1, start_date: "2026-12-10", end_date: "2026-12-11", period: "full", working_days: [1, 2, 3, 4, 5] };
+  const me = yearByPerson([a, b, pending], ...year, "2026-12-08").get("a@x.fr");
+  assert.equal(me.total, 9.5);
+  assert.equal(me.taken, 0.5);
+  assert.equal(me.upcoming, 9);
+  assert.deepEqual(me.byType, [{ type: "maladie", days: 0.5 }, { type: "autre", days: 9 }]);
+  assert.equal(me.current, null);
+  assert.equal(me.next, a);
+  assert.equal(yearByPerson([a], ...year, "2026-12-24").get("a@x.fr").current, a);
+  // À cheval sur le 1er septembre : lun 24/08 → ven 04/09/2026. En 2026–2027, mardi 1er → vendredi 4 = 4 jours ; en 2025–2026, 6.
+  const summer = { kind: "absence", email: "a@x.fr", user_id: 1, start_date: "2026-08-24", end_date: "2026-09-04", period: "full", absence_type: "absence", working_days: [1, 2, 3, 4, 5] };
+  assert.equal(yearByPerson([summer], ...year, "2026-12-08").get("a@x.fr").total, 4);
+  assert.equal(yearByPerson([summer], "2025-09-01", "2026-08-31", "2026-12-08").get("a@x.fr").total, 6);
+});
+
+test("monthBars : une barre par absence, bornée au mois affiché", async () => {
+  const { monthBars } = await import("./absenceOverview.js");
+  const a = { kind: "absence", start_date: "2026-12-21", end_date: "2027-01-04", period: "full" };
+  const half = { kind: "absence", start_date: "2026-12-03", end_date: "2026-12-03", period: "am" };
+  const pending = { kind: "request", start_date: "2026-12-10", end_date: "2026-12-11", period: "full" };
+  assert.deepEqual(monthBars([a, half, pending], "2026-12-01", "2026-12-31").map(({ from, to, before, after }) => [from, to, before, after]), [[3, 3, false, false], [21, 31, false, true]]);
+  assert.deepEqual(monthBars([a], "2027-01-01", "2027-01-31").map(({ from, to, before, after }) => [from, to, before, after]), [[1, 4, true, false]]);
 });

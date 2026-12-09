@@ -35,7 +35,6 @@ const CeoPerfSalesView = lazy(() => import("./pages/CeoPerfSalesView.jsx"));
 const CeoAutoAssignView = lazy(() => import("./pages/CeoAutoAssignView.jsx"));
 const CeoSequencesView = lazy(() => import("./pages/CeoSequencesView.jsx"));
 const CeoVariablesView = lazy(() => import("./pages/CeoVariablesView.jsx"));
-const CeoCongesView = lazy(() => import("./pages/CeoCongesView.jsx"));
 const CeoCampaignsView = lazy(() => import("./pages/CeoCampaignsView.jsx"));
 const CeoOptilexBoardView = lazy(() => import("./pages/CeoOptilexBoardView.jsx"));
 const HrDashboard = lazy(() => import("./pages/HrDashboard.jsx"));
@@ -72,7 +71,7 @@ const LeadAssignmentLive = lazy(() => import("./pages/LeadAssignmentLive.jsx"));
 const TeamAbsences = lazy(() => import("./pages/TeamAbsences.jsx"));
 const SettersContribution = lazy(() => import("./pages/SettersContribution.jsx"));
 const OptilexRdvMonitoring = lazy(() => import("./pages/OptilexRdvMonitoring.jsx"));
-const WorkHours = lazy(() => import("./pages/WorkHours.jsx"));
+const TeamTime = lazy(() => import("./pages/TeamTime.jsx"));
 const CeoWorkHoursView = lazy(() => import("./pages/CeoWorkHoursView.jsx"));
 const ReactivityMonitor = lazy(() => import("./pages/ReactivityMonitor.jsx"));
 const OnboardingTest = lazy(() => import("./pages/OnboardingTest.jsx"));
@@ -230,14 +229,8 @@ function App() {
             </ProtectedRoute>
           }
         />
-        <Route
-          path="/ceo/conges"
-          element={
-            <ProtectedRoute allowedRoles={['admin', 'ceo', 'hr', 'finance_director']}>
-              <CeoCongesView />
-            </ProtectedRoute>
-          }
-        />
+        {/* Absences et Heures de travail ne font plus qu'une page (08/12/2026) : l'ancienne adresse ouvre la vue Absences. */}
+        <Route path="/ceo/conges" element={<Navigate to="/ceo/work-hours?vue=absences" replace />} />
         <Route
           path="/ceo/campaigns"
           element={
@@ -275,7 +268,7 @@ function App() {
           path="/work-hours"
           element={
             <ProtectedRoute allowedRoles={['admin', 'ceo', 'hr']}>
-              <WorkHours />
+              <TeamTime />
             </ProtectedRoute>
           }
         />
@@ -518,6 +511,16 @@ function App() {
   );
 }
 
+// Le thème mémorisé s'applique dès l'ouverture, quelle que soit la page : les couleurs de référence (src/styles/tokens.css)
+// suivent la classe dark-mode, que seul le bouton du menu posait jusqu'ici.
+function applySavedTheme() {
+  let dark = false;
+  try { dark = localStorage.getItem("darkMode") === "true"; } catch { /* stockage indisponible : thème clair */ }
+  document.documentElement.classList.toggle("dark-mode", dark);
+  document.body.classList.toggle("dark-mode", dark);
+}
+
 export function mountApp() {
+  applySavedTheme();
   ReactDOM.createRoot(document.getElementById("root")).render(<App />);
 }

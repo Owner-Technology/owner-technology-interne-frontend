@@ -1,18 +1,18 @@
 // Charte graphique Owner Technology — neutre, propre, 1 accent bleu sobre (style Attio / Linear).
 // Reutilisable sur tout le site : makeCharte(darkMode) -> tokens ; CHARTE_CAT -> couleurs categories.
 // Principe : beaucoup de blanc/gris, texte presque noir, boutons primaires sombres, accent bleu rare,
-// statuts en teintes douces. Fini les couleurs vives.
+// statuts en teintes douces. Fini les couleurs vives. Neutres : couleurs de référence (src/styles/tokens.css, 08/12/2026).
 
 export function makeCharte(dark) {
   return {
-    bg:           dark ? "#16181d" : "#ffffff",
-    surface:      dark ? "#0f1116" : "#f7f8fa",
-    surfaceAlt:   dark ? "#1b1e25" : "#fbfcfd",
-    border:       dark ? "#262a32" : "#ececef",
-    borderStrong: dark ? "#333843" : "#e0e2e8",
-    text:         dark ? "#eceef2" : "#1a1d23",
-    text2:        dark ? "#aab0bb" : "#565b66",
-    muted:        dark ? "#6b7280" : "#9aa0ab",
+    bg:           "var(--o-card)",
+    surface:      "var(--o-page)",
+    surfaceAlt:   "var(--o-hover)",
+    border:       "var(--o-line)",
+    borderStrong: "var(--o-line-strong)",
+    text:         "var(--o-ink)",
+    text2:        "var(--o-ink-2)",
+    muted:        "var(--o-muted)",
     accent:       "#2563eb",
     accentText:   dark ? "#7aa2f7" : "#2563eb",
     accentSoft:   dark ? "rgba(37,99,235,0.20)" : "rgba(37,99,235,0.08)",

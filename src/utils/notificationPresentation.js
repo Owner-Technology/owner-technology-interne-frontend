@@ -16,7 +16,7 @@ export function boardPathFor(role) {
 export const CLIENT_NOTIFICATION_TYPES = ['owner_rating_regression', 'optilex_contract_alert', 'optilex_client_sans_guid', 'onboarding_google_change',
   'optilex_resiliation_alert', 'optilex_client_repeche'];
 const SALES_SHEET_ROLES = ['sales', 'head_of_sales', 'head_of_sales_manager', 'admin'];
-const ABSENCE_ROLES = ['admin', 'ceo', 'hr'];   // mêmes rôles que CeoCongesView
+const ABSENCE_ROLES = ['admin', 'ceo', 'hr'];   // mêmes rôles que la page « Heures et absences » (TeamTime)
 const KPI_ROLES = ['admin', 'head_of_sales', 'head_of_sales_manager'];   // mêmes rôles que la vue KPIs de la sheet
 export function notificationTarget(notif, role) {
   if (CLIENT_NOTIFICATION_TYPES.includes(notif.type)) {
@@ -51,7 +51,7 @@ export function notificationTarget(notif, role) {
   // Alerte du pool (réactivité ou traitement) : la vue « Barrage répondeur » de la sheet des sales.
   if (notif.type === 'pool_lead') return SALES_SHEET_ROLES.includes(role) ? '/tracking-sheet?view=common_pool' : null;
   // Nouvelle absence (direction et RH) : la page des absences.
-  if (notif.type === 'absence_declared') return ABSENCE_ROLES.includes(role) ? '/ceo/conges' : null;
+  if (notif.type === 'absence_declared') return ABSENCE_ROLES.includes(role) ? '/ceo/work-hours?vue=absences' : null;
   // Lead transféré : la sheet du sales qui le reçoit (il arrive dans ses nouveaux leads).
   if (notif.type === 'lead_transferred') return SALES_SHEET_ROLES.includes(role) ? '/tracking-sheet' : null;
   // Bilan hebdo : les KPI de la sheet, ouverts aux heads of sales (et à l'admin).

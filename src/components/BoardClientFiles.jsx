@@ -12,6 +12,7 @@ import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
 import apiClient from "../services/apiClient.js";
 import { isReadOnlyViewer, READ_ONLY_PROPS } from "../utils/readOnlyRoles.js";
 import { isBoardReadGrantee } from "../utils/boardAccess.js";
+import RefIcon from "./shared/icons/RefIcon.jsx";
 import "./BoardClientFiles.css";
 
 const HISTORY_ROLES = ["admin", "ceo", "finance_director", "finance_team", "customer_success_manager"];
@@ -92,7 +93,7 @@ const FILE_TYPES = {
   email: { badge: "MAIL", color: "#2f6fde", label: "E-mail" },
   image: { badge: "IMG", color: "#1f9d6b", label: "Image" },
   audio: { badge: "AUDIO", color: "#7c4ddb", label: "Audio" },
-  file: { badge: "FICHIER", color: "#8b867e", label: "Fichier" },
+  file: { badge: "FICHIER", color: "var(--o-ink-3)", label: "Fichier" },
 };
 const typeOf = (item) => {
   if (item.kind === "email") return "email";
@@ -109,7 +110,6 @@ const I = {
   clip: <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48" />,
   mail: <><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" /></>,
   download: <><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" /><path d="M12 15V3" /></>,
-  trash: <><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" /></>,
   plus: <path d="M12 5v14M5 12h14" />,
   close: <path d="M18 6 6 18M6 6l12 12" />,
   in: <path d="M17 7 7 17M16 17H7V8" />,
@@ -496,7 +496,7 @@ export function BoardDocuments({ files, sharedWith = "la finance" }) {
                       </button>
                       <span className="bcf-doc-tools">
                         <button type="button" className="bcf-icon-btn" disabled={busy} onClick={() => download(item)} aria-label={`Télécharger ${title}`} title="Télécharger"><Ico d={I.download} /></button>
-                        {(item.can_remove || readOnly) && <button type="button" className="bcf-icon-btn is-danger" disabled={busy} onClick={() => setRemoveId(item.id)} aria-label={`Retirer ${title}`} title="Retirer" {...ro}><Ico d={I.trash} /></button>}
+                        {(item.can_remove || readOnly) && <button type="button" className="bcf-icon-btn is-danger" disabled={busy} onClick={() => setRemoveId(item.id)} aria-label={`Retirer ${title}`} title="Retirer" {...ro}><RefIcon name="trash" size={15} strokeWidth={1.6} /></button>}
                       </span>
                       <AnimatePresence>
                         {removeId === item.id && (
@@ -706,14 +706,14 @@ const F_FRONT = (() => {
 const GLASS_TONES = {
   night: { back: ["#55514b", "#2b2927"], base: "#4a4540", shadow: "rgba(28,27,25,.22)", frost: [["#ebe6f7", 0.52], ["#e3ded6", 0.3], ["#2b2927", 0.34]], ink: "#9d9890", line: "#e3ded6" },
   rose: { back: ["#f8b2d0", "#ea7fae"], base: "#f09cc1", shadow: "rgba(232,108,160,.4)", frost: [["#fff4f9", 0.62], ["#ffd6e8", 0.36], ["#f08fba", 0.42]], ink: "#e3a6c1", line: "#f3d6e3" },
-  empty: { back: ["#ece9e4", "#d8d3cb"], base: "#e3ded6", shadow: "rgba(43,41,39,.098)", frost: [["#ffffff", 0.7], ["#f7f5f2", 0.5], ["#e8e4de", 0.5]], ink: "#cfc9c0", line: "#e8e4de" },
+  empty: { back: ["#ece9e4", "#d8d3cb"], base: "#e3ded6", shadow: "rgba(43,41,39,.098)", frost: [["#ffffff", 0.7], ["#f7f5f2", 0.5], ["#e8e4de", 0.5]], ink: "var(--o-faint)", line: "#e8e4de" },
 };
-const leafStyle = (l) => ({ "--r": `${l.rot}deg`, "--hx": `${l.hx}px`, "--hy": `${l.hy}px`, "--hr": `${l.hr}deg` });
+const leafStyle = (l, k = 1) => ({ "--r": `${l.rot}deg`, "--hx": `${l.hx * k}px`, "--hy": `${l.hy * k}px`, "--hr": `${l.hr}deg` });
 
-function FolderBack({ tone, uid }) {
+function FolderBack({ tone, uid, k = 1 }) {
   const t = GLASS_TONES[tone];
   return (
-    <svg className="cf-svg" width={FOLDER_W} height={FOLDER_H} viewBox={`0 0 ${FOLDER_W} ${FOLDER_H}`} aria-hidden="true">
+    <svg className="cf-svg" width={FOLDER_W * k} height={FOLDER_H * k} viewBox={`0 0 ${FOLDER_W} ${FOLDER_H}`} aria-hidden="true">
       <defs>
         <linearGradient id={`fb-${uid}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={t.back[0]} /><stop offset="1" stopColor={t.back[1]} /></linearGradient>
         <filter id={`fs-${uid}`} x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7" /></filter>
@@ -726,10 +726,10 @@ function FolderBack({ tone, uid }) {
 }
 
 // La façade : le dos et les feuilles recopiés et floutés, découpés à sa forme, puis le givre et le liseré de lumière.
-function FolderFront({ tone, uid, leaves, out, signed }) {
+function FolderFront({ tone, uid, leaves, out, signed, k = 1 }) {
   const t = GLASS_TONES[tone];
   return (
-    <svg className="cf-svg cf-glass" width={FOLDER_W} height={FOLDER_H} viewBox={`0 0 ${FOLDER_W} ${FOLDER_H}`} aria-hidden="true">
+    <svg className="cf-svg cf-glass" width={FOLDER_W * k} height={FOLDER_H * k} viewBox={`0 0 ${FOLDER_W} ${FOLDER_H}`} aria-hidden="true">
       <defs>
         <clipPath id={`fc-${uid}`}><path d={F_FRONT} /></clipPath>
         <filter id={`fz-${uid}`} x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="4.5" /></filter>
@@ -761,6 +761,30 @@ function FolderFront({ tone, uid, leaves, out, signed }) {
       </g>
       <path d={F_FRONT} fill="none" stroke={`url(#fe-${uid})`} strokeWidth="1.2" />
     </svg>
+  );
+}
+
+// Le dossier dessiné (dos, trois feuilles, façade en verre) à l'échelle `k` : 1 dans les dossiers, plus petit en
+// icône au bout d'une ligne de contrat. Les SVG gardent leur viewBox, les feuilles HTML sont recalculées : aucune
+// transformation d'échelle, pour que la feuille qui s'envole vers le lecteur parte de sa vraie place.
+function FolderArt({ it, uid, out, k = 1 }) {
+  const tone = it.empty ? "empty" : (FOLDER_TONES[it.key] || FOLDER_TONES.owner).glass;
+  const t = GLASS_TONES[tone];
+  return (
+    <span className="cf-ic" style={k === 1 ? undefined : { width: FOLDER_W * k, height: FOLDER_H * k }}>
+      <FolderBack tone={tone} uid={uid} k={k} />
+      {!it.empty && F_LEAVES.map((l) => (
+        <span key={l.key} className={`cf-leaf cf-leaf-${l.key}`} style={{ ...leafStyle(l, k), left: l.x * k, top: l.y * k, width: l.w * k, height: l.h * k }}>
+          {l.key !== "a" ? <span className="cf-sheet"><SheetArt ink={t.ink} line={t.line} /></span>
+            : !out && (
+              <motion.span layoutId={`cf-sheet-${it.key}`} className="cf-sheet" transition={SHEET_SPRING} style={{ borderRadius: Math.max(1.5, 5 * k) }}>
+                <SheetArt signed={it.signed} ink={t.ink} line={t.line} />
+              </motion.span>
+            )}
+        </span>
+      ))}
+      <FolderFront tone={tone} uid={uid} leaves={!it.empty} out={out} signed={it.signed} k={k} />
+    </span>
   );
 }
 
@@ -838,26 +862,11 @@ export function ContractFolders({ contractId, items, group, source = null }) {
       <div className="cf-row">
         {items.map((it) => {
           const clickable = (!!contractId || !!source) && it.available;
-          const tone = it.empty ? "empty" : (FOLDER_TONES[it.key] || FOLDER_TONES.owner).glass;
-          const t = GLASS_TONES[tone];
           return (
             <button key={it.key} type="button" className={`cf${clickable ? " is-clickable" : ""}${it.empty ? " is-empty" : ""}`} disabled={!clickable}
               onClick={() => { setOpen(it.key); load(it.key); }} aria-label={clickable ? (it.openLabel || `Ouvrir la ${it.title}`) : it.title}
               onPointerEnter={() => { if (clickable) load(it.key); }} onFocus={() => { if (clickable) load(it.key); }}>
-              <span className="cf-ic">
-                <FolderBack tone={tone} uid={`${uid}${it.key}`} />
-                {!it.empty && F_LEAVES.map((l) => (
-                  <span key={l.key} className={`cf-leaf cf-leaf-${l.key}`} style={{ ...leafStyle(l), left: l.x, top: l.y, width: l.w, height: l.h }}>
-                    {l.key !== "a" ? <span className="cf-sheet"><SheetArt ink={t.ink} line={t.line} /></span>
-                      : open !== it.key && (
-                        <motion.span layoutId={`cf-sheet-${it.key}`} className="cf-sheet" transition={SHEET_SPRING} style={{ borderRadius: 5 }}>
-                          <SheetArt signed={it.signed} ink={t.ink} line={t.line} />
-                        </motion.span>
-                      )}
-                  </span>
-                ))}
-                <FolderFront tone={tone} uid={`${uid}${it.key}`} leaves={!it.empty} out={open === it.key} signed={it.signed} />
-              </span>
+              <FolderArt it={it} uid={`${uid}${it.key}`} out={open === it.key} />
               <span className="cf-meta">
                 <span className="cf-title">{it.title}</span>
                 <span className="cf-status">{it.status}</span>
@@ -874,33 +883,31 @@ export function ContractFolders({ contractId, items, group, source = null }) {
   );
 }
 
-// Miniature d'un contrat au bout de sa ligne dans les propriétés (dev 29/10/2026, réf. de liste avec miniatures) :
-// la page du contrat (signature et sceau quand il est signé) ; au clic elle s'envole et devient le lecteur PDF.
-export function ContractThumb({ contractId, it, group }) {
+// Le contrat au bout de sa ligne dans les propriétés (dev 08/12/2026 : « les icônes validées, le noir et le rose ») :
+// le même dossier qu'en grand, en petit ; au survol les feuilles montent, au clic la première devient le lecteur PDF.
+const THUMB_K = 0.2;   // 34 × 30 px : à la place du pictogramme de la ligne
+export function ContractThumb({ contractId, it, group, source = null }) {
   const objectUrl = useObjectUrls();
   const [open, setOpen] = useState(false);
   const [url, setUrl] = useState(null);
   const [error, setError] = useState("");
   const loading = useRef(false);
-  const clickable = !!contractId && it.available;
+  const clickable = (!!contractId || !!source) && it.available;
   const load = async () => {
     if (!clickable || url || loading.current) return;
     loading.current = true; setError("");
-    try { setUrl(objectUrl(await (await binary(`/api/v1/contracts/${contractId}/download/${it.key}`)).blob())); }
+    try { setUrl(objectUrl(await (await binary(source ? source(it.key) : `/api/v1/contracts/${contractId}/download/${it.key}`)).blob())); }
     catch (e) { setError(e.message || "PDF introuvable."); }
     finally { loading.current = false; }
   };
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   if (it.empty) return null;
   return (
     <LayoutGroup id={`contract-thumb-${group}-${it.key}`}>
       <button type="button" className={`ct${clickable ? " is-clickable" : ""}`} disabled={!clickable}
         onPointerEnter={load} onFocus={load} onClick={() => { setOpen(true); load(); }}
         aria-label={`Ouvrir la ${it.title}`} title={clickable ? `Ouvrir la ${it.title}` : it.title}>
-        {open ? <span className="ct-page is-ghost" /> : (
-          <motion.span layoutId={`cf-sheet-${it.key}`} className="ct-page" transition={SHEET_SPRING} style={{ borderRadius: 3 }}>
-            <SheetArt signed={it.signed} />
-          </motion.span>
-        )}
+        <FolderArt it={it} uid={`ct${uid}${it.key}`} out={open} k={THUMB_K} />
       </button>
       <AnimatePresence>
         {open && <ContractViewer key="viewer" it={it} url={url} error={error} onClose={() => setOpen(false)} />}

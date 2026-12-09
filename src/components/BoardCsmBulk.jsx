@@ -110,8 +110,8 @@ export const BULK_CSS = `
   .bk-dot{width:6px;height:6px;border-radius:50%;background:${BLUE}}
   .bk-csms{display:flex;align-items:center;gap:5px;min-width:0;max-width:100%;overflow-x:auto;scrollbar-width:none;padding:2px}
   .bk-csms::-webkit-scrollbar{display:none}
-  .bk-csm{display:inline-flex;align-items:center;gap:7px;flex-shrink:0;border:1px solid #e8e4de;background:#fff;color:#1c1b19;border-radius:999px;padding:3px 10px 3px 4px;font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;white-space:nowrap;transition:background .14s,border-color .14s,box-shadow .14s,opacity .14s}
-  .bk-csm:hover:not(:disabled){background:#f7f5f2;border-color:#d8d3cb}
+  .bk-csm{display:inline-flex;align-items:center;gap:7px;flex-shrink:0;border:1px solid var(--o-line-soft);background:var(--o-card);color:var(--o-ink);border-radius:999px;padding:3px 10px 3px 4px;font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;white-space:nowrap;transition:background .14s,border-color .14s,box-shadow .14s,opacity .14s}
+  .bk-csm:hover:not(:disabled){background:var(--o-hover);border-color:var(--o-line-strong)}
   .bk-csm:focus-visible,.bk-go:focus-visible,.bk-x:focus-visible{outline:2px solid ${BLUE};outline-offset:2px}
   .bk-csm.is-on{background:${BLUE_TILE};border-color:#9dbdf3;color:${BLUE_INK};box-shadow:0 0 0 3px rgba(37,99,235,.10)}
   .bk-csm.is-rest{padding:3px;opacity:.6}
@@ -126,7 +126,7 @@ export const BULK_CSS = `
   .bk-spin{width:12px;height:12px;border-radius:50%;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;animation:bkSpin .7s linear infinite}
   @keyframes bkSpin{to{transform:rotate(360deg)}}
   .bk-x{display:grid;place-items:center;width:22px;height:22px;border:0;border-radius:50%;background:transparent;color:#8a93a4;cursor:pointer;transition:background .14s,color .14s}
-  .bk-x:hover:not(:disabled){background:#dfe9fb;color:#1c1b19}
+  .bk-x:hover:not(:disabled){background:#dfe9fb;color:var(--o-ink)}
   .bk-done{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:${GREEN};padding-right:8px;white-space:nowrap}
   .bk-none{font-size:12.5px;color:#8a93a4;padding:4px 8px 4px 0}
   /* Avec le panneau, la barre d'outils passe à la ligne si la place manque (fenêtre étroite, mobile) : tag et panneau d'abord, recherche dessous. */

@@ -10,14 +10,14 @@
    Ceux de ps2 (--ink, --soft, --navy…) reçoivent les valeurs Owner, ceux du kit Finance (--ink-2, --hover, --track, --charcoal…) sont posés à côté pour que
    ses classes (fst-pill, fst-tag, fst-tabs…) s'affichent ici comme sur la page Finance. --muted reste à 4,5:1 au moins sur les cartes (lisibilité). */
 .ps2.pst, body:has(.pst-page) .ps2 {
-  --ink: #1c1b19; --soft: #55514b; --muted: #736e66; --line: #e8e4de; --line-2: #f1eee9;
-  --bg: #f4f2ef; --card: #ffffff; --navy: #2b2927; --blue: #2b2927; --blue-bg: #f4f2ee;
+  --ink: var(--o-ink); --soft: var(--o-ink-2); --muted: #736e66; --line: var(--o-line); --line-2: var(--o-line-soft);
+  --bg: var(--o-page); --card: var(--o-card); --navy: #2b2927; --blue: #2b2927; --blue-bg: #f4f2ee;
   --good: #0b7a4b; --good-strong: #1f9d57; --good-bg: #e2f6ea; --low: #c2500e; --low-strong: #c2500e; --low-bg: #fde9da;
-  --warn: #7a5a05; --warn-bg: #fbf1c2; --grey-bg: #f1eee9;
+  --warn: #7a5a05; --warn-bg: #fbf1c2; --grey-bg: var(--o-fill);
   --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; --mono: var(--sans);
-  --ink-2: #55514b; --faint: #c9c4bc; --line-soft: #f1eee9; --hover: #f4f2ee; --track: #ebe8e3; --rail: #dcd8d1; --bar: #e5e1db; --charcoal: #2b2927;
+  --ink-2: var(--o-ink-2); --faint: var(--o-faint); --line-soft: var(--o-line-soft); --hover: var(--o-hover); --track: var(--o-track); --rail: #dcd8d1; --bar: #e5e1db; --charcoal: #2b2927;
   --accent: #ff1f7a; --green: #1f9d57; --green-bg: #e3f6ea; --red: #d9544d; --red-bg: #fdeceb; --orange: #f08a24; --link: #1b6fd0;
-  --edge: #ece9e4; --sunk: #f7f5f2; --row: #faf9f7; --thumb: #faf9f8; --on-accent: #ffffff; --veil: rgba(28, 27, 25, .22);
+  --edge: var(--o-line); --sunk: var(--o-hover); --row: var(--o-hover); --thumb: #faf9f8; --on-accent: #ffffff; --veil: rgba(28, 27, 25, .22);
   --shadow-1: 0 1px 2px rgba(50, 40, 30, .05); --shadow-2: 0 1px 2px rgba(50, 40, 30, .06), 0 6px 16px -10px rgba(50, 40, 30, .18);
   --shadow-card: 0 1px 2px rgba(50, 40, 30, .03), 0 10px 30px -22px rgba(50, 40, 30, .16); --shadow-card-hi: 0 1px 2px rgba(50, 40, 30, .04), 0 18px 40px -24px rgba(50, 40, 30, .26);
   --shadow-menu: 0 14px 34px rgba(28, 27, 25, .10), 0 2px 6px rgba(28, 27, 25, .04); --shadow-sheet: 0 24px 60px rgba(28, 27, 25, .14);
@@ -26,13 +26,13 @@
   font-family: var(--sans); font-feature-settings: 'cv11', 'ss01';
 }
 .ps2.pst.is-dark, body:has(.pst-page) .ps2.is-dark {
-  --ink: #f2f2f2; --soft: #a3a3a3; --muted: #8f8f8f; --line: #2e2e2e; --line-2: #262626;
-  --bg: #141414; --card: #1f1f1f; --navy: #ededed; --blue: #ededed; --blue-bg: #262626;
+  --ink: #f2f2f2; --soft: #a3a3a3; --muted: #8f8f8f; --line: var(--o-line); --line-2: var(--o-line-soft);
+  --bg: var(--o-page); --card: var(--o-card); --navy: #ededed; --blue: #ededed; --blue-bg: #262626;
   --good: #7fd1a3; --good-strong: #5fbf8a; --good-bg: #1d3328; --low: #fdba8c; --low-strong: #fb923c; --low-bg: #3a2418;
-  --warn: #f5c56b; --warn-bg: #3a2f14; --grey-bg: #262626;
-  --ink-2: #a3a3a3; --faint: #5a5a5a; --line-soft: #262626; --hover: #262626; --track: #181818; --rail: #3a3a3a; --bar: #2e2e2e; --charcoal: #ededed;
+  --warn: #f5c56b; --warn-bg: #3a2f14; --grey-bg: var(--o-fill);
+  --ink-2: #a3a3a3; --faint: #5a5a5a; --line-soft: var(--o-line-soft); --hover: var(--o-hover); --track: var(--o-card); --rail: #3a3a3a; --bar: var(--o-track); --charcoal: #ededed;
   --green: #5fbf8a; --green-bg: #1d3328; --red: #f28b82; --red-bg: #3a1f1f;
-  --edge: #2e2e2e; --sunk: #262626; --row: #232323; --thumb: #343434; --on-accent: #141414; --veil: rgba(0, 0, 0, .6);
+  --edge: var(--o-line); --sunk: var(--o-fill); --row: #232323; --thumb: #343434; --on-accent: #141414; --veil: rgba(0, 0, 0, .6);
   --shadow-1: none; --shadow-2: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 18px -12px rgba(0, 0, 0, .6); --shadow-card: none; --shadow-card-hi: none;
   --shadow-menu: 0 14px 34px rgba(0, 0, 0, .5), 0 2px 6px rgba(0, 0, 0, .3); --shadow-sheet: 0 24px 60px rgba(0, 0, 0, .55); --shadow-thumb: 0 1px 2px rgba(0, 0, 0, .4);
 }
@@ -137,10 +137,10 @@ html body:has(.pst-page .ps2.is-dark) *:hover::-webkit-scrollbar-thumb { backgro
 /* Micro-libellé (surtitres des bulles et des panneaux) : Inter en petites capitales, plus de police machine. */
 .ps2.pst .ps2-mono, body:has(.pst-page) .ps2 .ps2-panel .ps2-mono { font-family: inherit; font-size: 10.5px; font-weight: 500; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
 /* Petite étiquette (période d'une carte) : beige à liseré, coins de 7 px. */
-.ps2.pst .ps2-chip-soft { height: 24px; padding: 0 8px; border: 1px solid #e3ded6; border-radius: 7px; background: var(--line-soft); color: var(--ink-2);
+.ps2.pst .ps2-chip-soft { height: 24px; padding: 0 8px; border: 1px solid var(--o-line); border-radius: 7px; background: var(--line-soft); color: var(--ink-2);
   font-family: inherit; font-size: 12px; letter-spacing: 0; font-variant-numeric: tabular-nums; }
 .ps2.pst.is-dark .ps2-chip-soft { border-color: #3a3a3a; }
-.ps2.pst .ps2-tag { height: 22px; line-height: 20px; padding: 0 7px; border: 1px solid #e3ded6; border-radius: 7px; background: var(--line-soft); color: var(--ink-2); font-size: 11.5px; font-weight: 450; }
+.ps2.pst .ps2-tag { height: 22px; line-height: 20px; padding: 0 7px; border: 1px solid var(--o-line); border-radius: 7px; background: var(--line-soft); color: var(--ink-2); font-size: 11.5px; font-weight: 450; }
 .ps2.pst.is-dark .ps2-tag { border-color: #3a3a3a; }
 
 /* ── Tableaux : la boîte arrondie, en-têtes en encre, filets doux, survol réchauffé (tableau des ventes de la page Finance) ───────────── */
@@ -276,8 +276,8 @@ html body:has(.pst-page .ps2.is-dark) *:hover::-webkit-scrollbar-thumb { backgro
 .pst-drow:hover { background: var(--row); }
 
 /* Les briques du kit Finance (pastilles, étiquettes, onglets) en mode sombre : la page Finance ne les dessine qu'en clair. */
-.ps2.pst.is-dark .fst-pill { background: #262626; color: var(--ink); border-color: #3a3a3a; box-shadow: none; }
-.ps2.pst.is-dark .fst-tag { --t-bg: #262626; --t-fg: #cfcfcf; --t-bd: #3a3a3a; }
+.ps2.pst.is-dark .fst-pill { background: var(--o-hover); color: var(--ink); border-color: #3a3a3a; box-shadow: none; }
+.ps2.pst.is-dark .fst-tag { --t-bg: var(--o-fill); --t-fg: #cfcfcf; --t-bd: #3a3a3a; }
 .ps2.pst.is-dark .fst-tag[data-tone="green"] { --t-bg: #1d3328; --t-fg: #7fd1a3; --t-bd: #2c4d3b; }
 .ps2.pst.is-dark .fst-tag[data-tone="red"] { --t-bg: #3a1f1f; --t-fg: #f28b82; --t-bd: #5a2d2a; }
 .ps2.pst.is-dark .fst-tag[data-tone="yellow"] { --t-bg: #3a2f14; --t-fg: #f5c56b; --t-bd: #5a4a1e; }
@@ -332,9 +332,9 @@ html body:has(.pst-page .ps2.is-dark) *:hover::-webkit-scrollbar-thumb { backgro
 .ps2-elig.is-in .ps2-elig-pips i.is-on { background: #6cc493; box-shadow: none; }
 .ps2-elig-state { grid-column: 3; grid-row: 1 / span 2; height: 22px; display: inline-flex; align-items: center; font-size: 12px; font-weight: 450; padding: 0 7px; border-radius: 7px;
   background: #e2f6ea; color: #0b7a4b; border: 1px solid #c3ebd3; }
-.ps2-elig-state.is-out { background: var(--line-soft); color: var(--ink-2); border-color: #e3ded6; }
+.ps2-elig-state.is-out { background: var(--line-soft); color: var(--ink-2); border-color: var(--o-line); }
 .ps2.is-dark .ps2-elig-state { background: #1d3328; color: #7fd1a3; border-color: #2c4d3b; }
-.ps2.is-dark .ps2-elig-state.is-out { background: #262626; color: #a3a3a3; border-color: #3a3a3a; }
+.ps2.is-dark .ps2-elig-state.is-out { background: var(--o-hover); color: #a3a3a3; border-color: #3a3a3a; }
 .ps2-elig:not(.is-in) .ps2-elig-name { color: var(--ink-2); }
 /* RDV posés par jour, setters (16/10/2026) */
 /* Période : la bascule à pouce blanc ; le jour choisi prend le même pouce. */
@@ -414,7 +414,7 @@ body:has(.pst-page) .ps2 .ps2-icon-btn:hover svg { transform: rotate(90deg); }
 body:has(.pst-page) .ps2 .ps2-icon-btn:active { transform: scale(.94); }
 body:has(.pst-page) .ps2 .ps2-hist-head h2 { font-size: 22px; font-weight: 500; letter-spacing: -.02em; }
 body:has(.pst-page) .ps2 .ps2-hist-sub { color: var(--muted); }
-body:has(.pst-page) .ps2 .ps2-hist-chips span { display: inline-block; height: 24px; line-height: 22px; padding: 0 8px; border-radius: 7px; background: var(--line-soft); color: var(--ink-2); border: 1px solid #e3ded6; white-space: nowrap; }
+body:has(.pst-page) .ps2 .ps2-hist-chips span { display: inline-block; height: 24px; line-height: 22px; padding: 0 8px; border-radius: 7px; background: var(--line-soft); color: var(--ink-2); border: 1px solid var(--o-line); white-space: nowrap; }
 body:has(.pst-page) .ps2.is-dark .ps2-hist-chips span { border-color: #3a3a3a; }
 body:has(.pst-page) .ps2 .ps2-hist-facts span { border: 1px solid var(--edge); border-radius: 14px; color: var(--muted); }
 body:has(.pst-page) .ps2 .ps2-hist-facts b { font-weight: 500; letter-spacing: -.02em; }

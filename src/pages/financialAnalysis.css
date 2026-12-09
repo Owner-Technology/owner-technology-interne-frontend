@@ -68,7 +68,7 @@
 .fa-kpi-how:hover, .fa-kpi-how:focus-visible { background: rgba(255, 255, 255, .18); }
 /* La règle, en bulle : elle apparaît au survol ou au clavier, par-dessus la page, sans rien pousser. */
 .fa-rule { position: absolute; z-index: 5; top: calc(100% + 10px); left: 0; width: 290px; display: block; padding: 12px 14px; border-radius: 16px;
-  background: #fff; color: var(--ink-2); font-size: 12.5px; font-weight: 400; line-height: 1.5; text-align: left; cursor: default;
+  background: var(--o-card); color: var(--ink-2); font-size: 12.5px; font-weight: 400; line-height: 1.5; text-align: left; cursor: default;
   box-shadow: 0 18px 40px -14px rgba(28, 27, 25, .28), 0 2px 6px rgba(28, 27, 25, .06);
   opacity: 0; transform: translateY(-4px); pointer-events: none; transition: opacity .18s var(--ease), transform .25s var(--ease); }
 .fa-rule b { font-weight: 500; color: var(--ink); }
@@ -131,7 +131,7 @@
   animation-delay: calc(min(var(--i, 0), 14) * 22ms); transition: background .18s var(--ease), transform .18s var(--ease); }
 .fa-root button.fa-nl-row:hover { background: rgba(255, 255, 255, .85); }
 .fa-root button.fa-nl-row:active { transform: scale(.995); }
-.fa-root .fa-nl-row[aria-pressed="true"] { background: #fff; box-shadow: 0 1px 2px rgba(50, 40, 30, .05), 0 12px 24px -20px rgba(50, 40, 30, .3); }
+.fa-root .fa-nl-row[aria-pressed="true"] { background: var(--o-card); box-shadow: 0 1px 2px rgba(50, 40, 30, .05), 0 12px 24px -20px rgba(50, 40, 30, .3); }
 .fa-nl-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fa-nl-open { display: grid; grid-template-columns: minmax(40px, 1fr) 40px; align-items: center; gap: 10px; }
 .fa-nl-open em { font-style: normal; text-align: right; color: var(--ink-2); }
@@ -193,24 +193,24 @@
 }
 
 /* Mode sombre : noirs et gris neutres, jamais de bleu nuit. */
-html.dark-mode .fa-root .fa-panel { background: rgba(255, 255, 255, .03); border-color: #262626; box-shadow: none; }
-html.dark-mode .fa-root .fa-kpi, html.dark-mode .fa-root .fa-dep-figures > div, html.dark-mode .fa-root .fa-gain { background: #1f1f1f; box-shadow: none; }
+html.dark-mode .fa-root .fa-panel { background: rgba(255, 255, 255, .03); border-color: var(--o-line-soft); box-shadow: none; }
+html.dark-mode .fa-root .fa-kpi, html.dark-mode .fa-root .fa-dep-figures > div, html.dark-mode .fa-root .fa-gain { background: var(--o-card); box-shadow: none; }
 html.dark-mode .fa-root .fa-kpi.is-main { background: #ededed; }
 html.dark-mode .fa-root .fa-kpi.is-main .fa-kpi-value { color: #141414; }
 html.dark-mode .fa-root .fa-kpi.is-main .fa-kpi-label, html.dark-mode .fa-root .fa-kpi.is-main .fa-kpi-formula { color: rgba(20, 20, 20, .62); }
 html.dark-mode .fa-root .fa-kpi-how { background: rgba(0, 0, 0, .08); color: #141414; }
-html.dark-mode .fa-root .fa-rule { background: #262626; color: #c9c9c9; box-shadow: 0 18px 40px -14px rgba(0, 0, 0, .6); }
+html.dark-mode .fa-root .fa-rule { background: var(--o-hover); color: #c9c9c9; box-shadow: 0 18px 40px -14px rgba(0, 0, 0, .6); }
 html.dark-mode .fa-root .fa-rule b { color: #f2f2f2; }
-html.dark-mode .fa-root .fa-month { background: #1f1f1f; border-color: #2e2e2e; }
+html.dark-mode .fa-root .fa-month { background: var(--o-card); border-color: var(--o-line); }
 html.dark-mode .fa-root .fa-month-today { background: #ededed; color: #141414; }
 html.dark-mode .fa-root .fa-niches { background: #1c1c1c; }
 html.dark-mode .fa-root .fa-niche-thumb { background: #343434; box-shadow: none; }
-html.dark-mode .fa-root .fa-mbar:hover .fa-mbar-track, html.dark-mode .fa-root button.fa-nl-row:hover, html.dark-mode .fa-root .fa-nl-row[aria-pressed="true"] { background: #262626; box-shadow: none; }
+html.dark-mode .fa-root .fa-mbar:hover .fa-mbar-track, html.dark-mode .fa-root button.fa-nl-row:hover, html.dark-mode .fa-root .fa-nl-row[aria-pressed="true"] { background: var(--o-hover); box-shadow: none; }
 html.dark-mode .fa-root .fa-mbar-track i { background: #3a3a3a; }
 html.dark-mode .fa-root .fa-mbar[aria-pressed="true"] .fa-mbar-track i, html.dark-mode .fa-root .fa-nl-track i { background: #ededed; }
 html.dark-mode .fa-root .fa-line { stroke: #ededed; }
 html.dark-mode .fa-root .fa-mark { fill: #1f1f1f; stroke: #ededed; }
-html.dark-mode .fa-root .fa-cursor circle { fill: #ededed; stroke: #1f1f1f; }
+html.dark-mode .fa-root .fa-cursor circle { fill: var(--o-ink); stroke: #1f1f1f; }
 html.dark-mode .fa-root .fa-tip { background: #ededed; color: #141414; }
 html.dark-mode .fa-root .fa-tip small { color: rgba(20, 20, 20, .6); }
-html.dark-mode .fa-skeleton i, html.dark-mode .fa-sk-row i { background: linear-gradient(90deg, #1c1c1c 25%, #262626 37%, #1c1c1c 63%); background-size: 400% 100%; }
+html.dark-mode .fa-skeleton i, html.dark-mode .fa-sk-row i { background: linear-gradient(90deg, #1c1c1c 25%, var(--o-hover) 37%, #1c1c1c 63%); background-size: 400% 100%; }

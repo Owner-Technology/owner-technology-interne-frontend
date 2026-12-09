@@ -3,7 +3,7 @@
   padding: 12px 16px;
   border: 1px solid #ebe7e0;
   border-radius: 12px;
-  background: #fff;
+  background: var(--o-card);
   color: #383531;
   display: flex;
   align-items: center;
@@ -223,7 +223,7 @@
 .ti-journey { display:flex; gap:0; list-style:none; padding:20px 28px; margin:0; color:#7c766e; font:500 12px/1.4 Inter,sans-serif; }
 .ti-journey li { display:flex; align-items:center; gap:9px; flex:1; position:relative; }
 .ti-journey li:not(:last-child)::after { content:""; height:1px; background:#e8e4dd; flex:1; margin:0 16px; }
-.ti-step-icon { display:grid; place-items:center; width:34px; height:34px; flex-shrink:0; border-radius:11px; border:1px solid #e8e4dd; background:#fff; transition:background .25s,border-color .25s; }
+.ti-step-icon { display:grid; place-items:center; width:34px; height:34px; flex-shrink:0; border-radius:11px; border:1px solid #e8e4dd; background:var(--o-card); transition:background .25s,border-color .25s; }
 .ti-journey .is-current { color:#383531; font-weight:500; }
 .ti-journey .is-current .ti-step-icon { background:#383531; color:#fff; border-color:#383531; box-shadow:0 3px 8px #38353118; }
 .ti-journey .is-complete .ti-step-icon { color:#58544e; background:#edf5f1; border-color:#e4dfd7; }
@@ -240,7 +240,7 @@
 .ti-contract-review dl > div + div { border-top:1px solid #f3f1ed; }
 .ti-contract-review dt { color:#7e786f; }
 .ti-contract-review dd { margin:0; font-weight:500; text-align:right; overflow-wrap:anywhere; }
-.ti-next-appointment { display:flex; align-items:center; text-align:left; gap:14px; background:#f5f3ef; border-radius:13px; padding:17px; color:#7a756d; font-size:12px; line-height:1.6; }
+.ti-next-appointment { display:flex; align-items:center; text-align:left; gap:14px; background:var(--o-page); border-radius:13px; padding:17px; color:#7a756d; font-size:12px; line-height:1.6; }
 .ti-next-appointment svg { flex-shrink:0; color:#69645d; }
 .ti-next-appointment strong { display:block; font-size:13px; color:#46433f; }
 .ti-review-actions { display:flex; justify-content:space-between; gap:12px; margin-top:28px; }
@@ -263,13 +263,13 @@
 .ti-band-field { border: 0; padding: 0; margin: 22px 0; text-align: left; }
 .ti-band-field legend, .ti-contact-fields label { color: #3b3935; font-size: 14px; font-weight:500; }
 .ti-band-options { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 12px; }
-.ti-band-options button { border: 1px solid #ebe7e0; background: #fff; color: #5d5953; border-radius: 10px; padding: 11px 6px; font: inherit; font-size: 14px; cursor: pointer; transition: background .18s ease, border-color .18s ease; }
+.ti-band-options button { border: 1px solid #ebe7e0; background: var(--o-card); color: #5d5953; border-radius: 10px; padding: 11px 6px; font: inherit; font-size: 14px; cursor: pointer; transition: background .18s ease, border-color .18s ease; }
 .ti-band-options button[aria-pressed="true"] { color: #fff; background: #3a3733; border-color: #3a3733; }
 .ti-band-options button:focus-visible, .ti-contact-fields input:focus-visible { outline: 3px solid #c7c2ba; outline-offset: 2px; }
 .ti-contact-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; text-align: left; }
 .ti-contact-fields label { display: flex; flex-direction: column; gap: 8px; }
 .ti-contact-fields small { font-weight: 400; display: contents; }
-.ti-contact-fields input { width: 100%; box-sizing: border-box; border: 1px solid #ebe7e0; border-radius: 10px; padding: 12px; font: inherit; font-weight: 400; background: #fff; color: #3a3733; }
+.ti-contact-fields input { width: 100%; box-sizing: border-box; border: 1px solid #ebe7e0; border-radius: 10px; padding: 12px; font: inherit; font-weight: 400; background: var(--o-card); color: #3a3733; }
 .ti-preparation .ti-signer-name { text-align: left; font-size: 13px; margin: 12px 0; }
 .ti-preparation .ti-setup-error { background: #fff3f1; color: #9b352c; padding: 12px 16px; border-radius: 10px; font-size: 14px; text-align: left; }
 .ti-back-setup { display: flex; align-items: center; gap: 8px; margin: 0 24px; border: 0; background: transparent; color: #5d5953; font: inherit; font-size: 13px; cursor: pointer; padding: 10px 0; }
@@ -296,7 +296,7 @@
 .ip-embedded .ip-panel { padding:20px; }
 .ip-embedded .ip-section-head { margin-bottom:20px; }
 .ip-embedded .ip-readiness { padding:16px; }
-.ip-embedded .ip-step-footer { position:sticky; bottom:-20px; z-index:2; padding:12px 0; margin-top:18px; background:#fff; }
+.ip-embedded .ip-step-footer { position:sticky; bottom:-20px; z-index:2; padding:12px 0; margin-top:18px; background:var(--o-card); }
 .ti-contract-review { padding:24px 22px; }
 .ti-contract-review h1 { font-size:25px; margin:10px 0; }
 .ti-review-icon { width:44px; height:44px; margin-bottom:12px; }
@@ -339,13 +339,13 @@
 }
 
 .ti-nda-edit { padding: 12px 24px; display: flex; justify-content: flex-end; }
-.ti-nda-edit button, .ti-recovery button { display: inline-flex; align-items: center; gap: 8px; border: 1px solid #d9d5d0; background: #fff; color: #3b3935; border-radius: 9px; padding: 10px 14px; font: inherit; font-size: 13px; cursor: pointer; }
+.ti-nda-edit button, .ti-recovery button { display: inline-flex; align-items: center; gap: 8px; border: 1px solid #d9d5d0; background: var(--o-card); color: #3b3935; border-radius: 9px; padding: 10px 14px; font: inherit; font-size: 13px; cursor: pointer; }
 .ti-nda-edit button:disabled { opacity: .5; cursor: default; }
 .ti-recovery { font: 14px/1.5 Inter, sans-serif; margin: 20px 24px; padding: 22px; background: #f8f6f4; border: 1px solid #d9d5d0; border-radius: 14px; color: #2b2926; }
 .ti-recovery h2 { margin: 0 0 10px; font-size: 20px; }
 .ti-recovery h3 { font-size: 15px; }
 .ti-recovery-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.ti-recovery-choices section { min-width: 0; padding: 16px; border-radius: 10px; background: #fff; overflow-wrap: anywhere; }
+.ti-recovery-choices section { min-width: 0; padding: 16px; border-radius: 10px; background: var(--o-card); overflow-wrap: anywhere; }
 .ti-recovery ul { padding-left: 18px; font-size: 13px; }
 .ti-recovery li { margin-bottom: 10px; }
 .ti-recovery small { display: block; margin-top: 4px; color: #625d56; }

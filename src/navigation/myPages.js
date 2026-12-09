@@ -41,7 +41,7 @@ export const MY_PAGES = [
   { id: "page:variables", tab: "variables", label: "Calcul des variables", path: "/ceo/variables", icon: I(Calculator), visible: roleIn("admin", "ceo") },
   { id: "page:variables-setters", label: "Contribution des setters", path: "/variables/setters", icon: I(HeartHandshake), visible: roleIn("admin", "ceo") },
   { id: "page:rh", label: "Dashboard RH", path: "/rh-dashboard", icon: I(UsersRound), visible: roleIn("admin", "ceo", "hr") },
-  { id: "page:work-hours", tab: "work_hours", label: "Heures de travail", path: "/work-hours", icon: I(Clock3), visible: roleIn("admin", "ceo", "hr") },
+  { id: "page:work-hours", tab: "work_hours", label: "Heures et absences", path: "/work-hours", icon: I(Clock3), visible: roleIn("admin", "ceo", "hr") },
 ];
 
 // `tab` : l'onglet du menu des tableaux de bord qui ouvre la même page ; le menu ne la répète pas dans « Mes pages »

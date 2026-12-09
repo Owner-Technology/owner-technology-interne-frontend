@@ -13,8 +13,8 @@
 .sx-page.is-bare { padding: 8px 0 28px; }
 
 .sx-root {
-  --ink: #1c1b19; --ink-2: #55514b; --muted: #67625b; --faint: #c9c4bc; --line: #e8e4de; --line-soft: #f1eee9; --edge: #ece9e4;
-  --bg: #f4f2ef; --card: #ffffff; --hover: #f4f2ee; --track: #ebe8e3; --charcoal: #2b2927; --on-ink: #ffffff; --marker: #fbf1b0;
+  --ink: var(--o-ink); --ink-2: var(--o-ink-2); --muted: #67625b; --faint: var(--o-faint); --line: var(--o-line); --line-soft: var(--o-line-soft); --edge: var(--o-line);
+  --bg: var(--o-page); --card: var(--o-card); --hover: var(--o-hover); --track: var(--o-track); --charcoal: #2b2927; --on-ink: #ffffff; --marker: #fbf1b0;
   --amber-bg: #fbf1c2; --amber-fg: #6e5104; --amber-bd: #f0e09a;
   --green-bg: #e2f6ea; --green-fg: #0a6d43; --green-bd: #c3ebd3;
   --blue-bg: #e4f0fd; --blue-fg: #175fb5; --blue-bd: #c9e0fa;
@@ -27,7 +27,7 @@
   display: flex; flex-direction: column; gap: 22px;
 }
 .sx-root.is-dark {
-  --ink: #ece9e4; --ink-2: #bdb8b0; --muted: #a29c94; --faint: #5a5650; --line: #34312d; --line-soft: #2c2a27; --edge: #34312d;
+  --ink: var(--o-ink); --ink-2: #bdb8b0; --muted: #a29c94; --faint: #5a5650; --line: #34312d; --line-soft: #2c2a27; --edge: #34312d;
   --bg: #1d1c1a; --card: #262421; --hover: #2e2c29; --track: #2e2c29; --charcoal: #ece9e4; --on-ink: #1d1c1a; --marker: #5a4a1e;
   --amber-bg: #3a2f14; --amber-fg: #f5c56b; --amber-bd: #5a4a1e;
   --green-bg: #1d3328; --green-fg: #7fd1a3; --green-bd: #2c4d3b;

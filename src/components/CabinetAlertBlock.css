@@ -1,7 +1,7 @@
 /* Barre « Convention Opti'Lex » en tête de fiche et bloc « Prévenir Lisa » (dev 29/10/2026 : « something little with
    a svg action »). Une ligne fine aux couleurs de la fiche ; seul le pictogramme prend la teinte de l'état (corail =
    expirée, pêche = non signée, ciel = planifiée). Les gestes jouent une fois à l'ouverture, puis au survol. */
-.ocv { --ocv-ink:#1b6fd0; display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; min-height:44px; padding:6px 6px 6px 12px; border:1px solid #f1eee9; border-radius:12px; background:#fff; animation:ocvIn .45s cubic-bezier(.16,1,.3,1) backwards; }
+.ocv { --ocv-ink:#1b6fd0; display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; min-height:44px; padding:6px 6px 6px 12px; border:1px solid var(--o-line-soft); border-radius:12px; background:var(--o-card); animation:ocvIn .45s cubic-bezier(.16,1,.3,1) backwards; }
 .ocv.is-coral { --ocv-ink:#c2493b; border-color:#f4dcd7; background:#fffaf9; }
 .ocv.is-peach { --ocv-ink:#b45d14; }
 .ocv.is-sky { --ocv-ink:#1b6fd0; }
@@ -11,45 +11,45 @@
 .ocv.is-coral .ocv-ic::after { content:""; position:absolute; inset:0; border-radius:50%; animation:ocvPing 1.1s cubic-bezier(.16,1,.3,1) .45s 2 backwards; pointer-events:none; }
 @keyframes ocvPing { 0% { box-shadow:0 0 0 0 color-mix(in srgb, var(--ocv-ink) 35%, transparent); } 100% { box-shadow:0 0 0 10px transparent; } }
 .ocv-tx { display:flex; flex-direction:column; flex:1 1 220px; min-width:0; line-height:1.3; }
-.ocv-tx strong { font-size:13px; font-weight:500; color:#1c1b19; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ocv-tx strong { font-size:13px; font-weight:500; color:var(--o-ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .ocv.is-coral .ocv-tx strong { color:var(--ocv-ink); }
-.ocv-tx small { font-size:11.5px; color:#8b867e; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ocv-tx small { font-size:11.5px; color:var(--o-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .ocv-actions { display:flex; align-items:center; gap:6px; flex-shrink:0; margin-left:auto; }
 .ocv-anchor { position:relative; display:inline-flex; align-items:center; gap:8px; }
-.ocv-btn { display:inline-flex; align-items:center; gap:6px; height:30px; padding:0 11px; border:1px solid #e8e4de; border-radius:9px; background:#fff; font:inherit; font-size:12.5px; font-weight:500; color:#1c1b19; cursor:pointer; white-space:nowrap; transition:border-color .15s, background .15s; }
-.ocv-btn svg { color:#6b665f; transition:transform .35s cubic-bezier(.34,1.56,.64,1), color .15s; }
-.ocv-btn:hover:not(:disabled), .ocv-btn[aria-expanded="true"] { border-color:#e3ded6; background:#faf9f7; }
-.ocv-btn:hover:not(:disabled) svg, .ocv-btn[aria-expanded="true"] svg { color:#1c1b19; transform:translate(2px, -2px) rotate(-8deg); }
+.ocv-btn { display:inline-flex; align-items:center; gap:6px; height:30px; padding:0 11px; border:1px solid var(--o-line); border-radius:9px; background:var(--o-card); font:inherit; font-size:12.5px; font-weight:500; color:var(--o-ink); cursor:pointer; white-space:nowrap; transition:border-color .15s, background .15s; }
+.ocv-btn svg { color:var(--o-ink-2); transition:transform .35s cubic-bezier(.34,1.56,.64,1), color .15s; }
+.ocv-btn:hover:not(:disabled), .ocv-btn[aria-expanded="true"] { border-color:var(--o-line); background:var(--o-hover); }
+.ocv-btn:hover:not(:disabled) svg, .ocv-btn[aria-expanded="true"] svg { color:var(--o-ink); transform:translate(2px, -2px) rotate(-8deg); }
 /* Confirmation et réussite gardent leur fond sous le curseur : le survol général (fond clair) est plus précis que la
    classe seule, et rendait « Confirmer » blanc sur blanc juste après le clic sur « Renouveler ». */
 .ocv-btn.is-confirm, .ocv-btn.is-confirm:hover:not(:disabled) { border-color:#c5221f; background:#c5221f; color:#fff; }
 .ocv-btn.is-confirm:hover:not(:disabled) { border-color:#a81d1a; background:#a81d1a; }
 .ocv-btn.is-confirm svg, .ocv-btn.is-confirm:hover:not(:disabled) svg { color:#fff; }
-.ocv-btn.is-done, .ocv-btn.is-done:hover:not(:disabled) { border-color:#e2f6ea; background:#e2f6ea; color:#0b7a4b; }
-.ocv-btn.is-done svg, .ocv-btn.is-done:hover:not(:disabled) svg { color:#0b7a4b; }
+.ocv-btn.is-done, .ocv-btn.is-done:hover:not(:disabled) { border-color:#e2f6ea; background:light-dark(#e2f6ea, var(--o-green-bg-d)); color:light-dark(#0b7a4b, var(--o-green-d)); }
+.ocv-btn.is-done svg, .ocv-btn.is-done:hover:not(:disabled) svg { color:light-dark(#0b7a4b, var(--o-green-d)); }
 .ocv-btn:disabled { cursor:default; }
 /* Lisa déjà prévenue : une coche ronde, le détail (date, auteur, canaux) au survol. */
-.ocv-last { display:grid; place-items:center; width:22px; height:22px; border-radius:50%; background:#e2f6ea; color:#0b7a4b; cursor:help; }
+.ocv-last { display:grid; place-items:center; width:22px; height:22px; border-radius:50%; background:light-dark(#e2f6ea, var(--o-green-bg-d)); color:light-dark(#0b7a4b, var(--o-green-d)); cursor:help; }
 .ocv-last.is-partial { background:#fdf3e4; color:#a4581d; }
 .ocv-last svg { width:12px; height:12px; }
 /* Petite fenêtre « Prévenir Lisa », sous le bouton. */
-.ocv-pop { position:absolute; top:calc(100% + 8px); right:0; z-index:30; width:330px; padding:16px; border:1px solid #ece9e4; border-radius:20px; background:#fff; box-shadow:0 14px 34px rgba(28,27,25,.10), 0 2px 6px rgba(43,41,39,.042); transform-origin:top right; }
-.ocv-pop-rule { margin:0 0 10px; font-size:12px; line-height:1.45; color:#8b867e; }
+.ocv-pop { position:absolute; top:calc(100% + 8px); right:0; z-index:30; width:330px; padding:16px; border:1px solid var(--o-line); border-radius:20px; background:var(--o-card); box-shadow:0 14px 34px rgba(28,27,25,.10), 0 2px 6px rgba(43,41,39,.042); transform-origin:top right; }
+.ocv-pop-rule { margin:0 0 10px; font-size:12px; line-height:1.45; color:var(--o-muted); }
 .ocv-kinds { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
-.ocv-kind { display:inline-flex; align-items:center; gap:5px; height:28px; padding:0 10px 0 8px; border:1px solid #e8e4de; border-radius:999px; background:#fff; font:inherit; font-size:12px; font-weight:500; color:#1c1b19; cursor:pointer; transition:background .15s, border-color .15s, color .15s; }
-.ocv-kind svg { color:#8b867e; transition:transform .3s cubic-bezier(.34,1.56,.64,1), color .15s; }
-.ocv-kind:hover svg { color:#1c1b19; transform:rotate(-8deg) scale(1.1); }
-.ocv-kind.is-on { border-color:#1c1b19; background:#2b2927; color:#fff; }
+.ocv-kind { display:inline-flex; align-items:center; gap:5px; height:28px; padding:0 10px 0 8px; border:1px solid var(--o-line); border-radius:999px; background:var(--o-card); font:inherit; font-size:12px; font-weight:500; color:var(--o-ink); cursor:pointer; transition:background .15s, border-color .15s, color .15s; }
+.ocv-kind svg { color:var(--o-muted); transition:transform .3s cubic-bezier(.34,1.56,.64,1), color .15s; }
+.ocv-kind:hover svg { color:var(--o-ink); transform:rotate(-8deg) scale(1.1); }
+.ocv-kind.is-on { border-color:var(--o-ink); background:var(--o-solid); color:#fff; }
 .ocv-kind.is-on svg { color:#fff; }
-.ocv-input { display:block; box-sizing:border-box; width:100%; height:34px; padding:0 11px; border:1px solid #e8e4de; border-radius:10px; background:#fff; font:inherit; font-size:12.5px; color:#1c1b19; outline:0; transition:border-color .15s, box-shadow .15s; }
-.ocv-input::placeholder { color:#a8a39b; }
-.ocv-input:focus { border-color:#d8d3cb; box-shadow:0 0 0 3px rgba(43,41,39,.05); }
-.ocv-error { margin:8px 0 0; font-size:12px; color:#c5221f; }
+.ocv-input { display:block; box-sizing:border-box; width:100%; height:34px; padding:0 11px; border:1px solid var(--o-line); border-radius:10px; background:var(--o-card); font:inherit; font-size:12.5px; color:var(--o-ink); outline:0; transition:border-color .15s, box-shadow .15s; }
+.ocv-input::placeholder { color:var(--o-muted); }
+.ocv-input:focus { border-color:var(--o-line); box-shadow:0 0 0 3px rgba(43,41,39,.05); }
+.ocv-error { margin:8px 0 0; font-size:12px; color:light-dark(#c5221f, var(--o-red-d)); }
 .ocv-pop-actions { display:flex; justify-content:flex-end; gap:6px; margin-top:12px; }
-.ocv-ghost { height:32px; padding:0 12px; border:1px solid #e8e4de; border-radius:9px; background:#fff; font:inherit; font-size:12.5px; font-weight:500; color:#1c1b19; cursor:pointer; }
-.ocv-send { display:inline-flex; align-items:center; gap:6px; height:32px; padding:0 13px; border:0; border-radius:9px; background:#2b2927; font:inherit; font-size:12.5px; font-weight:500; color:#fff; cursor:pointer; }
+.ocv-ghost { height:32px; padding:0 12px; border:1px solid var(--o-line); border-radius:9px; background:var(--o-card); font:inherit; font-size:12.5px; font-weight:500; color:var(--o-ink); cursor:pointer; }
+.ocv-send { display:inline-flex; align-items:center; gap:6px; height:32px; padding:0 13px; border:0; border-radius:9px; background:var(--o-solid); font:inherit; font-size:12.5px; font-weight:500; color:#fff; cursor:pointer; }
 .ocv-send svg { transition:transform .35s cubic-bezier(.34,1.56,.64,1); }
-.ocv-send:hover:not(:disabled) { background:#2b2927; }
+.ocv-send:hover:not(:disabled) { background:var(--o-solid); }
 .ocv-send:hover:not(:disabled) svg { transform:translate(2px, -2px) rotate(-6deg); }
 .ocv-send:disabled { opacity:.6; cursor:progress; }
 
@@ -79,36 +79,36 @@ button:hover:not(:disabled) .mail-ic { animation:cabWiggle .9s ease-in-out infin
 @keyframes cabWiggle { 0%, 100% { transform:translateX(0); } 25% { transform:translateX(-2.5px); } 75% { transform:translateX(2.5px); } }
 
 /* Prévenir Lisa : motif en puces, un mot, l'envoi ; puis ce qui est parti, par canal. */
-.cab-rule { margin:0 0 10px; font-size:12px; line-height:1.5; color:#8b867e; }
+.cab-rule { margin:0 0 10px; font-size:12px; line-height:1.5; color:var(--o-muted); }
 .cab-kinds { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
-.cab-kind { display:inline-flex; align-items:center; gap:6px; padding:6px 12px 6px 9px; border:1px solid rgba(43,41,39,.07); border-radius:999px; background:#fff; font:inherit; font-size:12.5px; font-weight:500; color:#1c1b19; cursor:pointer; transition:background .15s, border-color .15s, color .15s; }
-.cab-kind svg { color:#8b867e; transition:transform .3s cubic-bezier(.34,1.56,.64,1), color .15s; }
-.cab-kind:hover svg { color:#1c1b19; transform:translateY(-1px) rotate(-8deg) scale(1.1); }
-.cab-kind.is-on { border-color:#1c1b19; background:#2b2927; color:#fff; }
+.cab-kind { display:inline-flex; align-items:center; gap:6px; padding:6px 12px 6px 9px; border:1px solid rgba(43,41,39,.07); border-radius:999px; background:var(--o-card); font:inherit; font-size:12.5px; font-weight:500; color:var(--o-ink); cursor:pointer; transition:background .15s, border-color .15s, color .15s; }
+.cab-kind svg { color:var(--o-muted); transition:transform .3s cubic-bezier(.34,1.56,.64,1), color .15s; }
+.cab-kind:hover svg { color:var(--o-ink); transform:translateY(-1px) rotate(-8deg) scale(1.1); }
+.cab-kind.is-on { border-color:var(--o-ink); background:var(--o-solid); color:#fff; }
 .cab-kind.is-on svg { color:#fff; }
-.cab-msg { display:block; box-sizing:border-box; width:100%; min-height:58px; padding:10px 12px; border:1px solid rgba(43,41,39,.07); border-radius:12px; background:#fff; font:inherit; font-size:13px; line-height:1.5; color:#1c1b19; resize:vertical; outline:0; transition:border-color .15s, box-shadow .15s; }
-.cab-msg::placeholder { color:#a8a39b; }
-.cab-msg:focus { border-color:#d8d3cb; box-shadow:0 0 0 3px rgba(43,41,39,.05); }
+.cab-msg { display:block; box-sizing:border-box; width:100%; min-height:58px; padding:10px 12px; border:1px solid rgba(43,41,39,.07); border-radius:12px; background:var(--o-card); font:inherit; font-size:13px; line-height:1.5; color:var(--o-ink); resize:vertical; outline:0; transition:border-color .15s, box-shadow .15s; }
+.cab-msg::placeholder { color:var(--o-muted); }
+.cab-msg:focus { border-color:var(--o-line); box-shadow:0 0 0 3px rgba(43,41,39,.05); }
 .cab-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:10px; }
-.cab-go { display:inline-flex; align-items:center; gap:8px; padding:9px 16px; border:0; border-radius:11px; background:#2b2927; font:inherit; font-size:13px; font-weight:500; color:#fff; cursor:pointer; transition:background .15s; }
+.cab-go { display:inline-flex; align-items:center; gap:8px; padding:9px 16px; border:0; border-radius:11px; background:var(--o-solid); font:inherit; font-size:13px; font-weight:500; color:#fff; cursor:pointer; transition:background .15s; }
 .cab-go svg { transition:transform .35s cubic-bezier(.34,1.56,.64,1); }
-.cab-go:hover:not(:disabled) { background:#2b2927; }
+.cab-go:hover:not(:disabled) { background:var(--o-solid); }
 .cab-go:hover:not(:disabled) svg { transform:translate(2px, -2px) rotate(-6deg); }
 .cab-go.is-confirm { background:#c5221f; }
 .cab-go.is-confirm:hover:not(:disabled) { background:#9a1d14; }
-.cab-go.is-done { background:#e2f6ea; color:#0b7a4b; }
+.cab-go.is-done { background:light-dark(#e2f6ea, var(--o-green-bg-d)); color:light-dark(#0b7a4b, var(--o-green-d)); }
 .cab-go:disabled { cursor:default; }
-.cab-ghost { padding:9px 14px; border:1px solid rgba(43,41,39,.084); border-radius:11px; background:#fff; font:inherit; font-size:13px; font-weight:500; color:#1c1b19; cursor:pointer; }
-.cab-error { margin:8px 0 0; font-size:12px; color:#c5221f; }
-.cab-done { margin-top:12px; padding:10px 12px; border-radius:12px; background:#eef7f1; font-size:12px; line-height:1.5; color:#55514b; }
+.cab-ghost { padding:9px 14px; border:1px solid rgba(43,41,39,.084); border-radius:11px; background:var(--o-card); font:inherit; font-size:13px; font-weight:500; color:var(--o-ink); cursor:pointer; }
+.cab-error { margin:8px 0 0; font-size:12px; color:light-dark(#c5221f, var(--o-red-d)); }
+.cab-done { margin-top:12px; padding:10px 12px; border-radius:12px; background:#eef7f1; font-size:12px; line-height:1.5; color:var(--o-ink-2); }
 .cab-done.is-partial { background:#fdf6ec; }
-.cab-done strong { display:flex; align-items:center; gap:6px; font-size:12.5px; color:#0b7a4b; }
+.cab-done strong { display:flex; align-items:center; gap:6px; font-size:12.5px; color:light-dark(#0b7a4b, var(--o-green-d)); }
 .cab-done.is-partial strong { color:#a4581d; }
 .cab-ch { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:6px 0 2px; }
-.cab-ch-kind { color:#8b867e; }
-.cab-ch-pill { padding:1px 8px; border-radius:999px; background:#fff; font-size:11.5px; font-weight:500; }
-.cab-ch-pill.is-ok { color:#0b7a4b; }
-.cab-ch-pill.is-ko { color:#c5221f; }
-.cab-done small { font-size:11.5px; color:#8b867e; }
-.cab-done b { font-weight:500; color:#1c1b19; }
+.cab-ch-kind { color:var(--o-muted); }
+.cab-ch-pill { padding:1px 8px; border-radius:999px; background:var(--o-card); font-size:11.5px; font-weight:500; }
+.cab-ch-pill.is-ok { color:light-dark(#0b7a4b, var(--o-green-d)); }
+.cab-ch-pill.is-ko { color:light-dark(#c5221f, var(--o-red-d)); }
+.cab-done small { font-size:11.5px; color:var(--o-muted); }
+.cab-done b { font-weight:500; color:var(--o-ink); }
 @media (prefers-reduced-motion:reduce) { .ocv, .ocv *, .cab *, .cg * { animation:none!important; transition:none!important; } }

@@ -8,8 +8,10 @@ import { RECEIVABLES_ROLES, ReceivablesValue } from '../components/BoardReceivab
 import { Panel, Stat, Tag } from '../components/DashParts.jsx';
 import { AirportKPI } from '../components/AirportCounter.jsx';
 import { ContactMore, RankTag, useContactEntries, WhatsAppTag } from '../components/BoardContactLine.jsx';
+import ContactPeople from '../components/BoardContactPeople.jsx';
+import RefIcon from '../components/shared/icons/RefIcon.jsx';
 import { Barcode, OnboardedPass, OnboardedSeal } from '../components/OnboardingPass.jsx';
-import WeatherCaseComposer, { WeatherQualification, WeatherScaleGuide } from '../components/WeatherCaseComposer';
+import WeatherCaseComposer, { WeatherQualification } from '../components/WeatherCaseComposer';
 import { WEATHER, weatherPresentation, weatherFilter, weatherRatingLabel } from '../utils/weatherCase';
 import { departementLabel } from '../utils/departements';
 import AppointmentConfirmation from "../components/booking/AppointmentConfirmation";
@@ -40,10 +42,13 @@ import { Fragment, createContext, memo, useContext, useState, useEffect, useLayo
 import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router-dom";
 import { pinIntoView } from "../utils/pinIntoView.js";
-import { sharedEmailOptions } from "../utils/boardContacts.js";
+import { emailChoices } from "../utils/boardContacts.js";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { CalendarCheck, CircleDashed, CloudSun, FileSignature, Maximize2, Minimize2, Scale, Store, UserRound } from "lucide-react";
+import { CircleDashed, CloudSun, FileSignature, Maximize2, Minimize2, Scale, Store, UserRound } from "lucide-react";
 import apiClient from "../services/apiClient";
+import BoardStatistics, { StatisticsPeriod } from "../components/boardStatistics/BoardStatistics.jsx";
+import useStatisticsPeriod from "../components/boardStatistics/useStatisticsPeriod.js";
+import { Segmented } from "./TrackingSheetFinance/statistics/parts.jsx";
 import { isReadOnlyViewer, READ_ONLY_PROPS, READ_ONLY_TITLE } from "../utils/readOnlyRoles";
 import { boardViewRole, isBoardReadGrantee } from "../utils/boardAccess";
 // Météo client : primitives partagées avec la météo d'onboarding (fiche d'intégration, parcours).
@@ -51,31 +56,31 @@ import { METEO_BANDS, meteoBandOf, meteoStyle, METEO_MEANING, MeteoIcon } from "
 import Pager from "../components/shared/Pager";
 
 // ── Charte sobre (navy + neutre, style Attio/Linear) ─────────────────────────
-const NAVY = "#1c1b19";
-const CHARCOAL = "#2b2927"; // fonds pleins (bouton principal, case cochée) : charbon, l'encre reste au texte
-const BORDER = "#ece9e4";
-const MUTED = "#8b867e";
-const TEXT = "#1c1b19";
-const BG = "#f4f2ef";
-const CARD = "#ffffff";
+const NAVY = "var(--o-ink)";
+const CHARCOAL = "var(--o-solid)"; // fonds pleins (bouton principal, case cochée) : charbon, l'encre reste au texte
+const BORDER = "var(--o-line-soft)";
+const MUTED = "var(--o-ink-3)";
+const TEXT = "var(--o-ink)";
+const BG = "var(--o-page)";   // toile blanche de la référence Notion (08/12/2026)
+const CARD = "var(--o-card)";
 const GREEN = "#0b7a4b";
 
 export const ETAT_STYLE = {
-  "Signé":            { bg: "#e2f6ea", fg: "#0b7a4b", dot: "#34a36e", bd: "#c3ebd3" },
-  "Résiliation":      { bg: "#fde6e6", fg: "#c5221f", dot: "#e0504c", bd: "#f8cccc" },
-  "Rétractation":     { bg: "#fde9da", fg: "#c2500e", dot: "#e08a2e", bd: "#f8d4ba" },
-  "Self-Résiliation": { bg: "#fde6e6", fg: "#c5221f", dot: "#e0504c", bd: "#f8cccc" },
-  "Pause":            { bg: "#f1eee9", fg: "#4a4540", dot: "#a8a39b", bd: "#e3ded6" },
-  "Liquidation":      { bg: "#f6e4e1", fg: "#7a271a", dot: "#a3382a", bd: "#ecd0cb" },
-  "En cours de liquidation": { bg: "#fbf1c2", fg: "#7a5a05", dot: "#c79a1a", bd: "#f0e09a" },
-  "Renouvellement client":   { bg: "#eae9fb", fg: "#4a3fc4", dot: "#6c62d8", bd: "#d6d4f6" },
-  "Attente Opti'Lex": { bg: "#fbf1c2", fg: "#7a5a05", dot: "#c79a1a", bd: "#f0e09a" },
-  "En cours":         { bg: "#e4f0fd", fg: "#1b6fd0", dot: "#3b82d6", bd: "#c9e0fa" },
-  "En cours de résiliation":  { bg: "#fde6e6", fg: "#c5221f", dot: "#e0504c", bd: "#f8cccc" },
-  "En cours de rétractation": { bg: "#fde9da", fg: "#c2500e", dot: "#e08a2e", bd: "#f8d4ba" },
-  "En attente":       { bg: "#f1eee9", fg: "#4a4540", dot: "#a8a39b", bd: "#e3ded6" },
-  "Sans suite":       { bg: "#f1eee9", fg: "#4a4540", dot: "#c9c4bc", bd: "#e3ded6" },
-  "Inactifs":         { bg: "#fde9da", fg: "#c2500e", dot: "#e08a2e", bd: "#f8d4ba" },
+  "Signé":            { bg: "light-dark(#e2f6ea, var(--o-green-bg-d))", fg: "light-dark(#0b7a4b, var(--o-green-d))", dot: "#34a36e", bd: "light-dark(#c3ebd3, var(--o-green-bd-d))" },
+  "Résiliation":      { bg: "light-dark(#fde6e6, var(--o-red-bg-d))", fg: "light-dark(#c5221f, var(--o-red-d))", dot: "#e0504c", bd: "light-dark(#f8cccc, var(--o-red-bd-d))" },
+  "Rétractation":     { bg: "light-dark(#fde9da, var(--o-peach-bg-d))", fg: "light-dark(#c2500e, var(--o-peach-d))", dot: "#e08a2e", bd: "light-dark(#f8d4ba, var(--o-peach-bd-d))" },
+  "Self-Résiliation": { bg: "light-dark(#fde6e6, var(--o-red-bg-d))", fg: "light-dark(#c5221f, var(--o-red-d))", dot: "#e0504c", bd: "light-dark(#f8cccc, var(--o-red-bd-d))" },
+  "Pause":            { bg: "var(--o-fill)", fg: "var(--o-ink-2)", dot: "#898785", bd: "var(--o-line-soft)" },
+  "Liquidation":      { bg: "light-dark(#f6e4e1, var(--o-red-bg-d))", fg: "light-dark(#7a271a, var(--o-red-d))", dot: "#a3382a", bd: "light-dark(#ecd0cb, var(--o-red-bd-d))" },
+  "En cours de liquidation": { bg: "light-dark(#fbf1c2, var(--o-yellow-bg-d))", fg: "light-dark(#7a5a05, var(--o-yellow-d))", dot: "#c79a1a", bd: "light-dark(#f0e09a, var(--o-yellow-bd-d))" },
+  "Renouvellement client":   { bg: "light-dark(#eae9fb, var(--o-lilac-bg-d))", fg: "light-dark(#4a3fc4, var(--o-lilac-d))", dot: "#6c62d8", bd: "light-dark(#d6d4f6, var(--o-lilac-bd-d))" },
+  "Attente Opti'Lex": { bg: "light-dark(#fbf1c2, var(--o-yellow-bg-d))", fg: "light-dark(#7a5a05, var(--o-yellow-d))", dot: "#c79a1a", bd: "light-dark(#f0e09a, var(--o-yellow-bd-d))" },
+  "En cours":         { bg: "light-dark(#e4f0fd, var(--o-blue-bg-d))", fg: "light-dark(#1b6fd0, var(--o-blue-d))", dot: "#3b82d6", bd: "light-dark(#c9e0fa, var(--o-blue-bd-d))" },
+  "En cours de résiliation":  { bg: "light-dark(#fde6e6, var(--o-red-bg-d))", fg: "light-dark(#c5221f, var(--o-red-d))", dot: "#e0504c", bd: "light-dark(#f8cccc, var(--o-red-bd-d))" },
+  "En cours de rétractation": { bg: "light-dark(#fde9da, var(--o-peach-bg-d))", fg: "light-dark(#c2500e, var(--o-peach-d))", dot: "#e08a2e", bd: "light-dark(#f8d4ba, var(--o-peach-bd-d))" },
+  "En attente":       { bg: "var(--o-fill)", fg: "var(--o-ink-2)", dot: "#898785", bd: "var(--o-line-soft)" },
+  "Sans suite":       { bg: "var(--o-fill)", fg: "var(--o-ink-2)", dot: "#c9c4bc", bd: "var(--o-line-soft)" },
+  "Inactifs":         { bg: "light-dark(#fde9da, var(--o-peach-bg-d))", fg: "light-dark(#c2500e, var(--o-peach-d))", dot: "#e08a2e", bd: "light-dark(#f8d4ba, var(--o-peach-bd-d))" },
 };
 // Onglets PRIMAIRES = les plus actionnables (toujours visibles). Le reste vit dans un
 // filtre multi-sélection "Filtre" pour désencombrer la barre.
@@ -88,6 +93,7 @@ export const ETAT_STYLE = {
 // Dev 2026-10-27 : l'onglet « RDV intégration à venir » (et son sous-filtre « En retard ») n'est plus utile,
 // il sort de la barre ; « En cours de liquidation » y entre à sa place. L'alerte et le badge « En retard »
 // d'une ligne restent (boardPredicates).
+const VIEWS = [{ key: "board", label: "Board" }, { key: "stats", label: "Statistiques" }];
 const PRIMARY_TABS = ["Tous", "Signé", "Attente Opti'Lex", "En cours de résiliation", "En cours de rétractation", "En cours de liquidation"];
 const SECONDARY_CATS = ["Résiliation", "Rétractation", "Self-Résiliation", "Liquidation", "Pause", "Renouvellement client", "Inactifs", "En cours", "En attente", "Sans suite"];
 // Onglets à logique de tri PROPRE (pas le tri "entré le plus récemment dans l'état") : tout le
@@ -227,11 +233,11 @@ const UNPAID_MONTHS = 2;
 const isUnpaid = (r) => (r.finance_overdue_months || 0) >= UNPAID_MONTHS;
 // Puces de la ligne « Alertes » : pièce marquée d'un point d'exclamation, mallette en sommeil, pause.
 const ALERT_FILTERS = [
-  { cat: "Impayés", key: "unpaid", label: "Impayés +2 mois", hint: "Clients en retard de paiement depuis plus de 2 mois (chiffres de la page Finance)", tile: "#ffe2dc", ink: "#bf4436",
+  { cat: "Impayés", key: "unpaid", label: "Impayés +2 mois", hint: "Clients en retard de paiement depuis plus de 2 mois (chiffres de la page Finance)", tile: "light-dark(#ffe2dc, var(--o-red-bg-d))", ink: "light-dark(#bf4436, var(--o-red-d))",
     icon: <><circle cx="12" cy="12" r="9" fill="currentColor" fillOpacity=".14" /><path className="al-bang" d="M12 7.5v5.5M12 16.5h.01" /></> },
-  { cat: "Inactifs", key: "idle", label: "Sans mission +2 mois", hint: "Le cabinet a déjà travaillé pour ce client, mais plus aucune mission depuis 60 jours", tile: "#ffe9cf", ink: "#b45d14",
+  { cat: "Inactifs", key: "idle", label: "Sans mission +2 mois", hint: "Le cabinet a déjà travaillé pour ce client, mais plus aucune mission depuis 60 jours", tile: "light-dark(#ffe9cf, var(--o-peach-bg-d))", ink: "light-dark(#b45d14, var(--o-peach-d))",
     icon: <><rect x="3" y="8" width="13" height="11" rx="2.4" fill="currentColor" fillOpacity=".14" /><path d="M7 8V6.5A1.5 1.5 0 0 1 8.5 5h2A1.5 1.5 0 0 1 12 6.5V8" /><path className="al-z" d="M17 4h4l-4 4.5h4" strokeWidth="1.7" /></> },
-  { cat: "Pause", key: "pause", label: "En pause", hint: "Clients dont l'état est « Pause »", tile: "#e4f0fd", ink: "#1b6fd0",
+  { cat: "Pause", key: "pause", label: "En pause", hint: "Clients dont l'état est « Pause »", tile: "light-dark(#e4f0fd, var(--o-blue-bg-d))", ink: "light-dark(#1b6fd0, var(--o-blue-d))",
     icon: <><circle cx="12" cy="12" r="9" fill="currentColor" fillOpacity=".14" /><path d="M10 9v6M14 9v6" /></> },
 ];
 const anniversaryDaysLeft = (r) => {
@@ -305,6 +311,14 @@ function takeComments(numero) {
 // l'a, sinon la société. Beaucoup de vieux clients n'ont que la société (pas de contrat lié).
 const companyName = (r) => r.crm_societe || r.societe_sheet || null;
 const primaryName = (r) => ov(r, "contact_name_ovr", "contact_name") || r.crm_societe || r.societe_sheet || "—";
+// Le client tel qu'il est dans les coordonnées (dev 08/12/2026) : « Prénom NOM » du NDA, comme l'export CSV ;
+// à défaut, le nom connu de la fiche.
+const coordName = (r) => [r.client_first_name, r.client_last_name].filter(Boolean).join(" ") || primaryName(r);
+// Même nom à la casse et aux accents près (« ODYSSEE TIXIER » et « Odyssée TIXIER ») : on ne l'écrit qu'une fois.
+const sameName = (a, b) => {
+  const k = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+  return k(a) === k(b);
+};
 const rowSubtitle = (r) => {
   const parts = [];
   const comp = companyName(r);
@@ -419,7 +433,7 @@ const VIEW_SLIDE = {
 };
 const VIEW_FADE = { enter: { opacity: 0 }, center: { opacity: 1, transition: { duration: 0.15 } }, exit: { opacity: 0, transition: { duration: 0.1 } } };
 
-const ROW_TD = { padding: "12px 14px", fontSize: 13, color: TEXT, borderTop: "1px solid #f1eee9", verticalAlign: "middle", whiteSpace: "nowrap" };
+const ROW_TD = { padding: "12px 14px", fontSize: 13, color: TEXT, borderTop: "1px solid var(--o-line-soft)", verticalAlign: "middle", whiteSpace: "nowrap" };
 
 // ── Secteur d'activité (dev 28/10/2026) ─────────────────────────────────────
 // Type d'entreprise du NDA (client_data.business_type), déduit du code NAF trouvé sur Pappers.
@@ -436,8 +450,8 @@ const sectorKey = (r) => r.secteur_activite || "none";
 // Une icône dessinée par secteur de la liste du NDA, en deux tons : trait marine, volumes en bleu
 // Owner pâle ; seuls la croix de l'ambulance et celle de la pharmacie gardent leur couleur.
 // Secteur inconnu : l'immeuble de « Générales ».
-const SECTEUR_INK = "#4a4540";
-const SECTEUR_FILL = "#ebe8e3";
+const SECTEUR_INK = "var(--o-ink-2)";
+const SECTEUR_FILL = "var(--o-fill)";
 const SECTEUR_ICONS = {
   "Ambulance": (f) => <>
     <rect x="2.5" y="7" width="11" height="10" rx="1.6" fill={f} />
@@ -581,7 +595,7 @@ function TabIcon({ tab, on }) {
   const draw = TAB_ICONS[tab];
   if (!draw) return null;
   const s = ETAT_STYLE[tab];
-  const ink = s ? s.fg : on ? "#1c1b19" : "#55514b";
+  const ink = s ? s.fg : on ? "var(--o-ink)" : "#55514b";
   const tint = s ? `${s.dot}38` : "#55514b26";
   return (
     <svg className="ob-tab-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden
@@ -614,8 +628,8 @@ const byDateSort = (accessor, dir) => (a, b) => {
 function SortArrow({ dir }) {
   return (
     <svg width="9" height="13" viewBox="0 0 10 14" style={{ flexShrink: 0, marginLeft: 2 }} aria-hidden>
-      <path d="M5 1 L9 5.5 L1 5.5 Z" fill={dir === "asc" ? NAVY : "#d8d3cb"} />
-      <path d="M5 13 L1 8.5 L9 8.5 Z" fill={dir === "desc" ? NAVY : "#d8d3cb"} />
+      <path d="M5 1 L9 5.5 L1 5.5 Z" fill={dir === "asc" ? NAVY : "var(--o-faint)"} />
+      <path d="M5 13 L1 8.5 L9 8.5 Z" fill={dir === "desc" ? NAVY : "var(--o-faint)"} />
     </svg>
   );
 }
@@ -742,7 +756,7 @@ export function EtatIcon({ etat, size = 14 }) {
 // `withIcon` : pastille à icône SVG du board (Signé, en cours, sorti…) ; sans, l'ancien point de couleur,
 // que la page Finance réutilise telle quelle. `pop` change à chaque nouvel état : l'icône rebondit une fois.
 export function EtatBadge({ etat, withIcon = false, pop = 0 }) {
-  const s = ETAT_STYLE[etat] || { bg: "#f1eee9", fg: "#4a4540", dot: "#c9c4bc", bd: "#e3ded6" };
+  const s = ETAT_STYLE[etat] || { bg: "var(--o-fill)", fg: "var(--o-ink-2)", dot: "#c9c4bc", bd: "var(--o-line-soft)" };
   if (withIcon) {
     return (
       <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "3px 9px 3px 6px", borderRadius: 7, background: s.bg, border: `1px solid ${s.bd || "transparent"}`, color: s.fg, fontSize: 12.5, fontWeight: 500, whiteSpace: "nowrap" }}>
@@ -823,9 +837,9 @@ function EtatPicker({ etat, onPick, disabled }) {
               return (
                 <button key={label} type="button" onClick={() => { setOpen(false); if (!sel) pick(opt); }}
                   style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", textAlign: "left", border: "none",
-                    background: sel ? "#f7f5f2" : "transparent", borderRadius: 7, padding: "8px 10px", cursor: "pointer",
+                    background: sel ? "var(--o-hover)" : "transparent", borderRadius: 7, padding: "8px 10px", cursor: "pointer",
                     fontSize: 12.5, fontWeight: 500, color: opt ? TEXT : MUTED, fontFamily: "inherit", whiteSpace: "nowrap" }}
-                  onMouseEnter={(e) => { if (!sel) e.currentTarget.style.background = "#f7f5f2"; }}
+                  onMouseEnter={(e) => { if (!sel) e.currentTarget.style.background = "var(--o-hover)"; }}
                   onMouseLeave={(e) => { if (!sel) e.currentTarget.style.background = "transparent"; }}>
                   {opt ? <EtatIcon etat={opt} size={13} /> : <StatusGlyph kind="dashed" color={MUTED} size={13} />}
                   {label}
@@ -851,8 +865,8 @@ function EtatPicker({ etat, onPick, disabled }) {
 function MeteoBadge({ score, context, showLabel = true, inline = false }) {
   const s = weatherPresentation(score, context);
   if (!s) return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: 8, color: "#c9c4bc", fontSize: 12.5, fontWeight: 500, whiteSpace: "nowrap" }}>
-      <span className="ob-meteo-tile" style={{ width: 26, height: 26, borderRadius: 8, border: "1.5px dashed #d8d3cb", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 13, color: "#d8d3cb", flexShrink: 0, boxSizing: "border-box" }}>?</span>
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 8, color: "var(--o-faint)", fontSize: 12.5, fontWeight: 500, whiteSpace: "nowrap" }}>
+      <span className="ob-meteo-tile" style={{ width: 26, height: 26, borderRadius: 8, border: "1.5px dashed var(--o-line-strong)", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 13, color: "var(--o-faint)", flexShrink: 0, boxSizing: "border-box" }}>?</span>
       {showLabel && "À noter"}
     </span>
   );
@@ -977,17 +991,17 @@ function FilterMenu({ label = "Filtre", cats, counts, selected, onToggle, onClea
           <div ref={menuRef} style={{ position: "fixed", ...(pos.up ? { bottom: window.innerHeight - pos.top } : { top: pos.top }), left: pos.left, zIndex: 10051, background: CARD, border: `1px solid ${BORDER}`, borderRadius: 14, boxShadow: "0 14px 34px rgba(28,27,25,.10), 0 2px 6px rgba(28,27,25,.04)", padding: 5, minWidth: 236, maxHeight: FILTER_MENU_H, overflowY: "auto", fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif", animation: "obMenuIn 0.15s cubic-bezier(0.16,1,0.3,1) both", transformOrigin: pos.up ? "bottom left" : "top left" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "6px 8px 8px" }}>
               <span style={{ fontSize: 11, fontWeight: 500, color: MUTED, textTransform: "uppercase", letterSpacing: "0.04em" }}>Filtrer par état</span>
-              {active && <button type="button" onClick={onClear} style={{ border: "none", background: "transparent", color: "#55514b", fontSize: 11.5, fontWeight: 500, cursor: "pointer", fontFamily: "inherit", padding: 0 }}>Tout effacer</button>}
+              {active && <button type="button" onClick={onClear} style={{ border: "none", background: "transparent", color: "var(--o-ink-2)", fontSize: 11.5, fontWeight: 500, cursor: "pointer", fontFamily: "inherit", padding: 0 }}>Tout effacer</button>}
             </div>
             {cats.map((cat) => {
               const on = selected.includes(cat);
               const n = counts[cat] || 0;
               return (
                 <button key={cat} type="button" onClick={() => onToggle(cat)}
-                  style={{ display: "flex", alignItems: "center", gap: 9, width: "100%", textAlign: "left", border: "none", background: on ? "#f7f5f2" : "transparent", borderRadius: 7, padding: "8px 10px", cursor: "pointer", fontSize: 12.5, fontWeight: 500, color: TEXT, fontFamily: "inherit", whiteSpace: "nowrap" }}
-                  onMouseEnter={(e) => { if (!on) e.currentTarget.style.background = "#f7f5f2"; }}
+                  style={{ display: "flex", alignItems: "center", gap: 9, width: "100%", textAlign: "left", border: "none", background: on ? "var(--o-hover)" : "transparent", borderRadius: 7, padding: "8px 10px", cursor: "pointer", fontSize: 12.5, fontWeight: 500, color: TEXT, fontFamily: "inherit", whiteSpace: "nowrap" }}
+                  onMouseEnter={(e) => { if (!on) e.currentTarget.style.background = "var(--o-hover)"; }}
                   onMouseLeave={(e) => { if (!on) e.currentTarget.style.background = "transparent"; }}>
-                  <span style={{ width: 15, height: 15, borderRadius: 4, border: `1.5px solid ${on ? CHARCOAL : "#d8d3cb"}`, background: on ? CHARCOAL : "transparent", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "background 0.14s, border-color 0.14s" }}>
+                  <span style={{ width: 15, height: 15, borderRadius: 4, border: `1.5px solid ${on ? CHARCOAL : "var(--o-line-strong)"}`, background: on ? CHARCOAL : "transparent", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "background 0.14s, border-color 0.14s" }}>
                     {on && (
                       <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M20 6 9 17l-5-5" />
@@ -1063,7 +1077,7 @@ function ChecklistMenu({ label, title, icon, items, selected, onToggle, onClear,
           <div ref={menuRef} style={{ position: "fixed", ...(pos.up ? { bottom: window.innerHeight - pos.top } : { top: pos.top }), left: pos.left, zIndex: 10051, background: CARD, border: `1px solid ${BORDER}`, borderRadius: 14, boxShadow: "0 14px 34px rgba(28,27,25,.10), 0 2px 6px rgba(28,27,25,.04)", padding: 5, minWidth: searchable ? 280 : 236, fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif", animation: "obMenuIn 0.15s cubic-bezier(0.16,1,0.3,1) both", transformOrigin: pos.up ? "bottom left" : "top left" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "6px 8px 8px" }}>
               <span style={{ fontSize: 11, fontWeight: 500, color: MUTED, textTransform: "uppercase", letterSpacing: "0.04em" }}>{title}</span>
-              {active && <button type="button" onClick={onClear} style={{ border: "none", background: "transparent", color: "#55514b", fontSize: 11.5, fontWeight: 500, cursor: "pointer", fontFamily: "inherit", padding: 0 }}>Tout effacer</button>}
+              {active && <button type="button" onClick={onClear} style={{ border: "none", background: "transparent", color: "var(--o-ink-2)", fontSize: 11.5, fontWeight: 500, cursor: "pointer", fontFamily: "inherit", padding: 0 }}>Tout effacer</button>}
             </div>
             {searchable && (
               <input value={find} onChange={(e) => setFind(e.target.value)} autoFocus placeholder="Rechercher…" className="ob-menu-find" />
@@ -1073,10 +1087,10 @@ function ChecklistMenu({ label, title, icon, items, selected, onToggle, onClear,
               const on = selected.includes(it.key);
               return (
                 <button key={it.key} type="button" onClick={() => onToggle(it.key)}
-                  style={{ display: "flex", alignItems: "center", gap: 9, width: "100%", textAlign: "left", border: "none", background: on ? "#f7f5f2" : "transparent", borderRadius: 7, padding: it.sub ? "6px 10px 6px 34px" : "8px 10px", cursor: "pointer", fontSize: it.sub ? 12 : 12.5, fontWeight: it.sub ? 500 : 500, color: it.sub ? MUTED : TEXT, fontFamily: "inherit", whiteSpace: "nowrap" }}
-                  onMouseEnter={(e) => { if (!on) e.currentTarget.style.background = "#f7f5f2"; }}
+                  style={{ display: "flex", alignItems: "center", gap: 9, width: "100%", textAlign: "left", border: "none", background: on ? "var(--o-hover)" : "transparent", borderRadius: 7, padding: it.sub ? "6px 10px 6px 34px" : "8px 10px", cursor: "pointer", fontSize: it.sub ? 12 : 12.5, fontWeight: it.sub ? 500 : 500, color: it.sub ? MUTED : TEXT, fontFamily: "inherit", whiteSpace: "nowrap" }}
+                  onMouseEnter={(e) => { if (!on) e.currentTarget.style.background = "var(--o-hover)"; }}
                   onMouseLeave={(e) => { if (!on) e.currentTarget.style.background = "transparent"; }}>
-                  <span style={{ width: 15, height: 15, borderRadius: 4, border: `1.5px solid ${on ? CHARCOAL : "#d8d3cb"}`, background: on ? CHARCOAL : "transparent", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "background 0.14s, border-color 0.14s" }}>
+                  <span style={{ width: 15, height: 15, borderRadius: 4, border: `1.5px solid ${on ? CHARCOAL : "var(--o-line-strong)"}`, background: on ? CHARCOAL : "transparent", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "background 0.14s, border-color 0.14s" }}>
                     {on && (
                       <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M20 6 9 17l-5-5" />
@@ -1144,10 +1158,10 @@ function SigDateFilter({ from, to, onChange, months = [], target = "signature", 
           <div style={{ position: "fixed", ...(pos.up ? { bottom: window.innerHeight - pos.top } : { top: pos.top }), left: pos.left, zIndex: 10051, background: CARD, border: `1px solid ${BORDER}`, borderRadius: 14, boxShadow: "0 14px 34px rgba(28,27,25,.10), 0 2px 6px rgba(28,27,25,.04)", padding: 12, width: 250, fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif", animation: "obMenuIn 0.15s cubic-bezier(0.16,1,0.3,1) both", transformOrigin: pos.up ? "bottom left" : "top left" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
               <span style={{ fontSize: 11, fontWeight: 500, color: MUTED, textTransform: "uppercase", letterSpacing: "0.04em" }}>{isOnb ? "Onboarding entre" : "Signé le"}</span>
-              {active && <button type="button" onClick={() => onChange({ from: "", to: "" })} style={{ border: "none", background: "transparent", color: "#55514b", fontSize: 11.5, fontWeight: 500, cursor: "pointer", fontFamily: "inherit", padding: 0 }}>Effacer</button>}
+              {active && <button type="button" onClick={() => onChange({ from: "", to: "" })} style={{ border: "none", background: "transparent", color: "var(--o-ink-2)", fontSize: 11.5, fontWeight: 500, cursor: "pointer", fontFamily: "inherit", padding: 0 }}>Effacer</button>}
             </div>
             {/* Cible du filtre : période de SIGNATURE (défaut) ou d'ONBOARDING. */}
-            <div style={{ display: "flex", gap: 4, marginBottom: 10, padding: 3, background: "#f7f5f2", borderRadius: 8 }}>
+            <div style={{ display: "flex", gap: 4, marginBottom: 10, padding: 3, background: "var(--o-hover)", borderRadius: 8 }}>
               {[["signature", "Signature"], ["onboarding", "Onboarding"]].map(([val, lbl]) => (
                 <button key={val} type="button" onClick={() => onTarget?.(val)}
                   style={{ flex: 1, padding: "5px 0", borderRadius: 6, border: "none", cursor: "pointer", fontFamily: "inherit",
@@ -1211,7 +1225,7 @@ const SEC_ICONS = {
 function SecTitle({ icon, children, style, hint }) {
   const title = (
     <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, fontWeight: 500, color: NAVY, letterSpacing: "-.005em", marginBottom: 10, ...(hint ? { marginBottom: 0 } : style) }}>
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#a8a39b" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>{SEC_ICONS[icon]}</svg>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--o-icon)" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>{SEC_ICONS[icon]}</svg>
       {children}
     </div>
   );
@@ -1235,11 +1249,11 @@ function sigInfo(status, sentAt, signedAt, scheduledAt) {
   // Pas de contrat lié mais une date de signature (fiche client interne, remplie à la
   // déclaration de vente) : le client est signé, on l'affiche au lieu d'un "—" trompeur.
   if (!status && signedAt) return { label: "Signé", sub: fmt(signedAt), color: GREEN, kind: "done" };
-  if (status === "ongoing") return { label: "Envoyé", sub: fmt(sentAt) + " · en attente", color: "#c2500e", kind: "half" };
-  if (status === "scheduled") return { label: "Planifié", sub: fmt(scheduledAt), color: "#6b665f", kind: "dashed" };
-  if (status === "expired") return { label: "Expiré", sub: "", color: "#c5221f", kind: "cross" };
-  if (status === "canceled") return { label: "Annulé", sub: "", color: "#c5221f", kind: "cross" };
-  if (status === "failed") return { label: "Échec", sub: "", color: "#c5221f", kind: "cross" };
+  if (status === "ongoing") return { label: "Envoyé", sub: fmt(sentAt) + " · en attente", color: "light-dark(#c2500e, var(--o-peach-d))", kind: "half" };
+  if (status === "scheduled") return { label: "Planifié", sub: fmt(scheduledAt), color: "var(--o-ink-2)", kind: "dashed" };
+  if (status === "expired") return { label: "Expiré", sub: "", color: "light-dark(#c5221f, var(--o-red-d))", kind: "cross" };
+  if (status === "canceled") return { label: "Annulé", sub: "", color: "light-dark(#c5221f, var(--o-red-d))", kind: "cross" };
+  if (status === "failed") return { label: "Échec", sub: "", color: "light-dark(#c5221f, var(--o-red-d))", kind: "cross" };
   return null;
 }
 function SigCell({ status, sentAt, signedAt, scheduledAt, grouped }) {
@@ -1256,7 +1270,7 @@ function SigCell({ status, sentAt, signedAt, scheduledAt, grouped }) {
       </div>
     );
   }
-  if (!i) return <span style={{ color: "#d8d3cb" }}>—</span>;
+  if (!i) return <span style={{ color: "var(--o-faint)" }}>—</span>;
   // Expirée : pastille corail et sablier qui se secoue à l'apparition, pour la repérer d'un coup d'œil (29/10/2026).
   if (status === "expired") {
     return (
@@ -1326,16 +1340,16 @@ const BoardRow = memo(function BoardRow({ r, rk, isSel, newIdx, noShow, renewal,
               {r.rdv_onboarding_done && <span className="ob-pass is-icon" title={passTitle(r)}><OnboardedPass size={16} /></span>}
               {isInactif(r) && (
                 <span title="Aucune mission suivie par le cabinet depuis 60 jours"
-                  style={{ flexShrink: 0, fontSize: 10, fontWeight: 500, color: "#c2500e", background: "#fde9da", padding: "1px 7px", borderRadius: 10, whiteSpace: "nowrap" }}>
+                  style={{ flexShrink: 0, fontSize: 10, fontWeight: 500, color: "light-dark(#c2500e, var(--o-peach-d))", background: "light-dark(#fde9da, var(--o-peach-bg-d))", padding: "1px 7px", borderRadius: 10, whiteSpace: "nowrap" }}>
                   Inactif{r.days_since_last_mission != null ? ` · ${r.days_since_last_mission} j` : ""}
                 </span>
               )}
               {renewal && (() => {
                 const days = anniversaryDaysLeft(r);
                 if (days == null) return null;
-                const tone = days <= 30 ? { fg: "#c5221f", bg: "#fde6e6", dot: "#e0504c" }
-                  : days <= 90 ? { fg: "#c2500e", bg: "#fde9da", dot: "#e08a2e" }
-                  : { fg: "#4a3fc4", bg: "#eae9fb", dot: "#6c62d8" };
+                const tone = days <= 30 ? { fg: "light-dark(#c5221f, var(--o-red-d))", bg: "light-dark(#fde6e6, var(--o-red-bg-d))", dot: "#e0504c" }
+                  : days <= 90 ? { fg: "light-dark(#c2500e, var(--o-peach-d))", bg: "light-dark(#fde9da, var(--o-peach-bg-d))", dot: "#e08a2e" }
+                  : { fg: "light-dark(#4a3fc4, var(--o-lilac-d))", bg: "light-dark(#eae9fb, var(--o-lilac-bg-d))", dot: "#6c62d8" };
                 return (
                   <span title={`Anniversaire du contrat dans ${days} jour${days > 1 ? "s" : ""}`}
                     style={{ flexShrink: 0, display: "inline-flex", alignItems: "center", gap: 4, fontSize: 10, fontWeight: 500, color: tone.fg, background: tone.bg, padding: "1px 7px", borderRadius: 10, whiteSpace: "nowrap" }}>
@@ -1352,7 +1366,7 @@ const BoardRow = memo(function BoardRow({ r, rk, isSel, newIdx, noShow, renewal,
           </div>
         </div>
       </td>
-      <td style={{ ...td, color: r.secteur_activite ? TEXT : "#d8d3cb" }}>
+      <td style={{ ...td, color: r.secteur_activite ? TEXT : "var(--o-faint)" }}>
         {r.secteur_activite ? (
           <div className="ob-sector" title={`Secteur d'activité : ${secteurLabel(r.secteur_activite)}`}>
             <SectorIcon secteur={r.secteur_activite} size={20} />
@@ -1371,7 +1385,7 @@ const BoardRow = memo(function BoardRow({ r, rk, isSel, newIdx, noShow, renewal,
         <EtatPicker etat={displayEtat(r)} disabled={!r.numero_client || readOnly}
           onPick={(v) => { const saving = changeEtat(r.numero_client, { etat: v }); if (ETAT_DATE_CONFIG[v]) onSelect(rk); return saving; }} />
         {isEtatPending(r) && r.etat_date && (
-          <div style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 10.5, fontWeight: 500, color: "#c2500e", marginTop: 5, lineHeight: 1.3 }}
+          <div style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 10.5, fontWeight: 500, color: "light-dark(#c2500e, var(--o-peach-d))", marginTop: 5, lineHeight: 1.3 }}
             title={`${r.etat_manuel} prévue le ${fmt(r.etat_date)} — pas encore effective, le client reste actif jusqu'à cette date`}>
             <StatusGlyph kind="clock" color="#c2500e" size={11} />{r.etat_manuel} · prévu {fmt(r.etat_date)}
           </div>
@@ -1379,7 +1393,7 @@ const BoardRow = memo(function BoardRow({ r, rk, isSel, newIdx, noShow, renewal,
         {(() => {
           const h = etatHint(r);
           return h ? (
-            <div style={{ fontSize: 10.5, fontWeight: 500, color: h.urgent ? "#c2500e" : "#a8a39b", marginTop: 3 }}>{h.text}</div>
+            <div style={{ fontSize: 10.5, fontWeight: 500, color: h.urgent ? "light-dark(#c2500e, var(--o-peach-d))" : "#898785", marginTop: 3 }}>{h.text}</div>
           ) : null;
         })()}
       </td>
@@ -1406,11 +1420,11 @@ const BoardRow = memo(function BoardRow({ r, rk, isSel, newIdx, noShow, renewal,
           return (noShow || recaler || toConfirm) ? (
             <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 3 }}>
               {toConfirm && (
-                <div title="Onboarding à confirmer : en attente de qualification par le Client Success (fiche du client)" style={{ display: "inline-block", padding: "2px 7px", borderRadius: 999, background: "#eae9fb", color: "#4a3fc4", fontSize: 10.5, fontWeight: 500 }}>À confirmer</div>
+                <div title="Onboarding à confirmer : en attente de qualification par le Client Success (fiche du client)" style={{ display: "inline-block", padding: "2px 7px", borderRadius: 999, background: "light-dark(#eae9fb, var(--o-lilac-bg-d))", color: "light-dark(#4a3fc4, var(--o-lilac-d))", fontSize: 10.5, fontWeight: 500 }}>À confirmer</div>
               )}
               {noShow && <OnboardingNoShowBadge date={r.rdv_onboarding_date_manual || r.rdv_onboarding_date} />}
               {recaler && (
-                <div title={r.onboarding_reschedule_note || "Onboarding à recaler, sans date"} style={{ display: "inline-block", padding: "2px 7px", borderRadius: 999, background: "#fde9da", color: "#c2500e", fontSize: 10.5, fontWeight: 500 }}>À recaler</div>
+                <div title={r.onboarding_reschedule_note || "Onboarding à recaler, sans date"} style={{ display: "inline-block", padding: "2px 7px", borderRadius: 999, background: "light-dark(#fde9da, var(--o-peach-bg-d))", color: "light-dark(#c2500e, var(--o-peach-d))", fontSize: 10.5, fontWeight: 500 }}>À recaler</div>
               )}
             </div>
           ) : null;
@@ -1440,6 +1454,14 @@ export default function OptilexBoard({ embed = false }) {
   const [readOnly] = useState(isBoardReadOnly);
   const requestedClient = searchParams.get('client');
   const requestedFocus = searchParams.get('focus');
+  // Onglets de la page (comme Gestion des ads) : le tableau des clients, ou leurs statistiques (?vue=statistiques).
+  const pageView = searchParams.get('vue') === 'statistiques' ? 'stats' : 'board';
+  const setPageView = useCallback((next) => setSearchParams((p) => {
+    const q = new URLSearchParams(p);
+    if (next === 'stats') q.set('vue', 'statistiques'); else q.delete('vue');
+    return q;
+  }, { replace: true }), [setSearchParams]);
+  const statsPeriod = useStatisticsPeriod();
   const [rows, setRows] = useState(() => memo?.rows || []);
   const [loading, setLoading] = useState(!memo);
   const [etatFilter, setEtatFilter] = useState("Signé");   // onglet primaire actif (défaut Signé, décision dev 2026-08-25)
@@ -1758,7 +1780,9 @@ export default function OptilexBoard({ embed = false }) {
     return [...set].sort().reverse();
   }, [rows]);
 
-  const patch = useCallback(async (numero, changes) => {
+  // `throwOnError` (fenêtre « Faire l'onboarding ») : l'appelant apprend l'échec, pour garder la saisie et ne pas
+  // annoncer « enregistré » à tort ; les autres appelants gardent le bandeau d'erreur du board seul.
+  const patch = useCallback(async (numero, changes, { throwOnError = false } = {}) => {
     if (!numero) return; // contrat pré-client : pas de jalons éditables
     if (isBoardReadOnly()) return; // rôles en lecture seule : aucun contrôle ne mène ici, garde-fou
     mutSeq.current += 1;
@@ -1777,6 +1801,7 @@ export default function OptilexBoard({ embed = false }) {
       console.error("patch failed", e);
       if (snapshot) setRows((prev) => prev.map((r) => (r.numero_client === numero ? snapshot : r)));
       flagSaveError(e);
+      if (throwOnError) throw e;
     }
   }, [flagSaveError]);
 
@@ -2048,9 +2073,9 @@ export default function OptilexBoard({ embed = false }) {
 
   // En-tête léger (le filet du bas est une ombre : une bordure ne suit pas un en-tête collant) ; sa hauteur
   // fixe est celle que l'ascenseur saute (.ob-table-wrap).
-  const th = { textAlign: "left", padding: "0 14px", height: 40, boxSizing: "border-box", fontSize: 13, fontWeight: 500, color: "#55514b", whiteSpace: "nowrap", position: "sticky", top: 0, background: CARD, boxShadow: "inset 0 -1px 0 #e8e4de", zIndex: 1 };
+  const th = { textAlign: "left", padding: "0 14px", height: 40, boxSizing: "border-box", fontSize: 13, fontWeight: 500, color: "var(--o-ink-2)", whiteSpace: "nowrap", position: "sticky", top: 0, background: CARD, boxShadow: "inset 0 -1px 0 var(--o-line-soft)", zIndex: 1 };
   const thIn = { display: "inline-flex", alignItems: "center", gap: 7 };
-  const thIc = { size: 14, color: "#a8a39b", strokeWidth: 1.75, "aria-hidden": true };
+  const thIc = { size: 14, color: "var(--o-icon)", strokeWidth: 1.75, "aria-hidden": true };
   const td = ROW_TD;
 
   return (
@@ -2059,6 +2084,8 @@ export default function OptilexBoard({ embed = false }) {
       <style>{CSM_CSS}</style>
       <style>{BULK_CSS}</style>
       <style>{`
+        .ob-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:14px;min-height:40px}
+        .ob-views{margin:0 0 18px}
         .ob-alert-chip .ob-chip-ic{color:var(--al-ink)}
         .ob-alert-chip.is-on{background:var(--al-tile);border-color:transparent;color:var(--al-ink)}
         .ob-alert-chip.is-on .ob-n{color:var(--al-ink)}
@@ -2070,55 +2097,55 @@ export default function OptilexBoard({ embed = false }) {
         @keyframes obAlZ{0%,100%{transform:none;opacity:1}50%{transform:translate(1px,-2px) scale(1.15);opacity:.5}}
         /* Agenda du client (même mise en page que les autres fenêtres de la fiche). */
         .ag-modal{position:relative;display:flex;flex-direction:column;width:min(680px,100%);max-height:86vh;overflow:hidden;border-radius:22px;background:${CARD};box-shadow:0 24px 70px rgba(28,27,25,.14),0 2px 6px rgba(43,41,39,.042)}
-        .ag-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px 22px 16px 26px;border-bottom:1px solid #f4f2ee}
+        .ag-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px 22px 16px 26px;border-bottom:1px solid var(--o-line-soft)}
         .ag-head h3{margin:0;font-size:17px;font-weight:500;letter-spacing:-.01em;color:${NAVY}}
         .ag-head p{margin:2px 0 0;font-size:12.5px;color:${MUTED};overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         .ag-close{display:grid;place-items:center;width:32px;height:32px;border:0;background:transparent;padding:0;color:${MUTED};cursor:pointer}
         .ag-close svg{transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
         .ag-close:hover{color:${NAVY}}
         .ag-close:hover svg{transform:rotate(90deg)}
-        .ag-body{overflow-y:auto;padding:16px 18px 18px;background:#f4f2ef}
+        .ag-body{overflow-y:auto;padding:16px 18px 18px;background:var(--o-fill)}
         .ag-day{font-size:13px;text-transform:capitalize}
         .ag-list{display:flex;flex-direction:column;gap:6px}
-        .ag-item{display:flex;align-items:center;gap:12px;min-height:52px;padding:6px 12px 6px 6px;border:1px solid #f1eee9;border-radius:14px;background:#faf9f7;animation:obAgIn .4s cubic-bezier(.16,1,.3,1) backwards;animation-delay:calc(.15s + var(--ag-i) * .04s);transition:border-color .15s,background .15s}
-        .ag-item:hover{border-color:#e8e4de;background:#fff}
+        .ag-item{display:flex;align-items:center;gap:12px;min-height:52px;padding:6px 12px 6px 6px;border:1px solid var(--o-line-soft);border-radius:14px;background:var(--o-fill);animation:obAgIn .4s cubic-bezier(.16,1,.3,1) backwards;animation-delay:calc(.15s + var(--ag-i) * .04s);transition:border-color .15s,background .15s}
+        .ag-item:hover{border-color:var(--o-line-soft);background:var(--o-card)}
         @keyframes obAgIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-        .ag-time{display:grid;place-items:center;flex-shrink:0;width:58px;height:40px;border-radius:10px;background:#f4f2ee;font-size:13.5px;font-weight:500;font-variant-numeric:tabular-nums;color:${NAVY}}
+        .ag-time{display:grid;place-items:center;flex-shrink:0;width:58px;height:40px;border-radius:10px;background:var(--o-fill);font-size:13.5px;font-weight:500;font-variant-numeric:tabular-nums;color:${NAVY}}
         .ag-bar{flex-shrink:0;width:3px;align-self:stretch;margin:4px 0;border-radius:2px;background:var(--ag-tone)}
         .ag-tx{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0}
         .ag-tx strong{font-size:13.5px;font-weight:500;color:${NAVY};overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         .ag-tx small{font-size:12px;color:${MUTED};overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-        .ag-item.is-cancelled .ag-time,.ag-item.is-cancelled .ag-tx strong{color:#a8a39b}
+        .ag-item.is-cancelled .ag-time,.ag-item.is-cancelled .ag-tx strong{color:var(--o-icon)}
         .ag-item.is-cancelled .ag-tx strong{text-decoration:line-through}
         .ob-contact{gap:8px}
         /* Menus longs (Département, Secteur) : recherche en tête. */
-        .ob-menu-find{box-sizing:border-box;width:calc(100% - 12px);margin:0 6px 6px;padding:8px 10px;border:1px solid #e8e4de;border-radius:9px;font:inherit;font-size:12.5px;color:${TEXT};outline:0}
-        .ob-menu-find:focus{border-color:#d8d3cb;box-shadow:0 0 0 3px rgba(43,41,39,.05)}
+        .ob-menu-find{box-sizing:border-box;width:calc(100% - 12px);margin:0 6px 6px;padding:8px 10px;border:1px solid var(--o-line-soft);border-radius:9px;font:inherit;font-size:12.5px;color:${TEXT};outline:0}
+        .ob-menu-find:focus{border-color:var(--o-line-strong);box-shadow:0 0 0 3px rgba(43,41,39,.05)}
         /* Secteur corrigé à la main dans la fiche. */
         .ob-sector-pick{position:relative;display:inline-flex;min-width:0}
         .ob-sector-btn{display:inline-flex;align-items:center;min-width:0;margin:-4px -8px;padding:4px 8px;border:0;border-radius:8px;background:transparent;font:inherit;color:inherit;cursor:pointer;text-align:left}
-        .ob-sector-btn:hover{background:#f7f5f2}
-        .ob-sector-pop{position:absolute;top:calc(100% + 8px);left:-8px;z-index:40;width:280px;padding:8px;border:1px solid #ece9e4;border-radius:16px;background:${CARD};box-shadow:0 14px 34px rgba(28,27,25,.10),0 2px 6px rgba(28,27,25,.04)}
-        .ob-sector-pop input{box-sizing:border-box;width:100%;margin-bottom:6px;padding:8px 10px;border:1px solid #e8e4de;border-radius:9px;font:inherit;font-size:12.5px;color:${TEXT};outline:0}
-        .ob-sector-pop input:focus{border-color:#d8d3cb;box-shadow:0 0 0 3px rgba(43,41,39,.05)}
+        .ob-sector-btn:hover{background:var(--o-hover)}
+        .ob-sector-pop{position:absolute;top:calc(100% + 8px);left:-8px;z-index:40;width:280px;padding:8px;border:1px solid var(--o-line-soft);border-radius:16px;background:${CARD};box-shadow:0 14px 34px rgba(28,27,25,.10),0 2px 6px rgba(28,27,25,.04)}
+        .ob-sector-pop input{box-sizing:border-box;width:100%;margin-bottom:6px;padding:8px 10px;border:1px solid var(--o-line-soft);border-radius:9px;font:inherit;font-size:12.5px;color:${TEXT};outline:0}
+        .ob-sector-pop input:focus{border-color:var(--o-line-strong);box-shadow:0 0 0 3px rgba(43,41,39,.05)}
         .ob-sector-list{max-height:260px;overflow-y:auto}
         .ob-sector-list button{display:flex;align-items:center;gap:9px;width:100%;padding:7px 8px;border:0;border-radius:7px;background:transparent;font:inherit;font-size:12.5px;font-weight:500;color:${TEXT};text-align:left;cursor:pointer}
-        .ob-sector-list button:hover,.ob-sector-list button.is-on{background:#f7f5f2}
+        .ob-sector-list button:hover,.ob-sector-list button.is-on{background:var(--o-hover)}
         /* Témoignage : petite fenêtre « un mot pour Morgane ». */
         .tm-anchor{position:relative;display:inline-flex}
-        .tm-pop{position:absolute;top:calc(100% + 8px);right:0;z-index:40;width:330px;padding:16px;border:1px solid #ece9e4;border-radius:20px;background:${CARD};box-shadow:0 14px 34px rgba(28,27,25,.10),0 2px 6px rgba(28,27,25,.04);transform-origin:top right;font-weight:500}
+        .tm-pop{position:absolute;top:calc(100% + 8px);right:0;z-index:40;width:330px;padding:16px;border:1px solid var(--o-line-soft);border-radius:20px;background:${CARD};box-shadow:0 14px 34px rgba(28,27,25,.10),0 2px 6px rgba(28,27,25,.04);transform-origin:top right;font-weight:500}
         .tm-head{display:flex;align-items:flex-start;gap:10px;margin-bottom:10px}
         .tm-head>div{display:flex;flex-direction:column;gap:2px}
         .tm-head strong{font-size:13.5px;font-weight:500;color:${NAVY}}
-        .tm-head small{font-size:12px;line-height:1.45;color:#8b867e}
-        .tm-ic{display:grid;place-items:center;flex-shrink:0;width:34px;height:34px;border-radius:10px;background:#fde9da;color:#c2500e}
-        .tm-pop textarea{box-sizing:border-box;width:100%;padding:10px 12px;border:1px solid #e8e4de;border-radius:12px;font:inherit;font-size:13px;line-height:1.5;color:${TEXT};resize:vertical;outline:0;transition:border-color .15s,box-shadow .15s}
-        .tm-pop textarea:focus{border-color:#d8d3cb;box-shadow:0 0 0 3px rgba(43,41,39,.05)}
-        .tm-error{margin:8px 0 0;font-size:12px;color:#c5221f}
+        .tm-head small{font-size:12px;line-height:1.45;color:var(--o-ink-3)}
+        .tm-ic{display:grid;place-items:center;flex-shrink:0;width:34px;height:34px;border-radius:10px;background:light-dark(#fde9da, var(--o-peach-bg-d));color:light-dark(#c2500e, var(--o-peach-d))}
+        .tm-pop textarea{box-sizing:border-box;width:100%;padding:10px 12px;border:1px solid var(--o-line-soft);border-radius:12px;font:inherit;font-size:13px;line-height:1.5;color:${TEXT};resize:vertical;outline:0;transition:border-color .15s,box-shadow .15s}
+        .tm-pop textarea:focus{border-color:var(--o-line-strong);box-shadow:0 0 0 3px rgba(43,41,39,.05)}
+        .tm-error{margin:8px 0 0;font-size:12px;color:light-dark(#c5221f, var(--o-red-d))}
         .tm-actions{display:flex;justify-content:flex-end;gap:6px;margin-top:10px}
         .tm-ghost,.tm-go{flex-shrink:0;white-space:nowrap}
-        .tm-ghost{height:32px;padding:0 12px;border:1px solid #e8e4de;border-radius:9px;background:${CARD};font:inherit;font-size:12.5px;font-weight:500;color:${TEXT};cursor:pointer}
-        .tm-go{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 13px;border:0;border-radius:9px;background:#2b2927;font:inherit;font-size:12.5px;font-weight:500;color:#fff;cursor:pointer}
+        .tm-ghost{height:32px;padding:0 12px;border:1px solid var(--o-line-soft);border-radius:9px;background:${CARD};font:inherit;font-size:12.5px;font-weight:500;color:${TEXT};cursor:pointer}
+        .tm-go{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 13px;border:0;border-radius:9px;background:var(--o-solid);font:inherit;font-size:12.5px;font-weight:500;color:#fff;cursor:pointer}
         .tm-go svg{transition:transform .35s cubic-bezier(.34,1.56,.64,1)}
         .tm-go:hover:not(:disabled) svg{transform:translate(2px,-2px) rotate(-6deg)}
         .tm-go:disabled{opacity:.6;cursor:progress}
@@ -2129,32 +2156,31 @@ export default function OptilexBoard({ embed = false }) {
         .ob-contact .bcl-more{opacity:.0;transition:opacity .15s,border-color .15s,color .15s}
         .ob-prop:hover .ob-contact .bcl-more,.ob-contact .bcl-more[aria-expanded="true"],.ob-contact .bcl-more:focus-visible{opacity:1}
         @media (hover:none){.ob-contact .bcl-more{opacity:1}}
-        .ob-exp{display:inline-flex;align-items:center;gap:5px;padding:2px 9px 2px 6px;border-radius:999px;background:#ffe2dc;color:#bf4436;font-size:12px;font-weight:500}
+        .ob-exp{display:inline-flex;align-items:center;gap:5px;padding:2px 9px 2px 6px;border-radius:999px;background:light-dark(#ffe2dc, var(--o-red-bg-d));color:light-dark(#bf4436, var(--o-red-d));font-size:12px;font-weight:500}
         .ob-dp-convention{margin-bottom:18px}
-        .ob-dp-wallet{margin:4px 0 0}
         @keyframes obMenuIn{from{opacity:0;transform:scale(0.96)}to{opacity:1;transform:none}}
         @keyframes obRowIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
         @keyframes obFadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
         @keyframes obShimmer{from{background-position:200% 0}to{background-position:-200% 0}}
-        .ob-sk{background:linear-gradient(90deg,#f4f2ee 25%,#f7f5f2 50%,#f4f2ee 75%);background-size:200% 100%;animation:obShimmer 1.4s ease-in-out infinite;display:inline-block;flex-shrink:0}
-        .ob-chev{display:inline-flex;color:#cfc9c0;transition:transform .18s ease,color .18s ease}
-        tr:hover .ob-chev{transform:translateX(3px);color:#1c1b19}
+        .ob-sk{background:linear-gradient(90deg,var(--o-fill) 25%,var(--o-hover) 50%,var(--o-fill) 75%);background-size:200% 100%;animation:obShimmer 1.4s ease-in-out infinite;display:inline-block;flex-shrink:0}
+        .ob-chev{display:inline-flex;color:var(--o-faint);transition:transform .18s ease,color .18s ease}
+        tr:hover .ob-chev{transform:translateX(3px);color:var(--o-ink)}
         .ob-sec{animation:obFadeUp .32s cubic-bezier(0.16,1,0.3,1) both}
         /* Fiche client (dev 10/11/2026) : le gabarit de la fiche Finance. Carte blanche flottante à dix pixels du
            bord, en-tête (qui, où il en est, trois repères), propriétés en lignes fines, onglets qui restent collés. */
-        .ob-detail-panel{position:fixed;top:10px;right:10px;z-index:9999;display:flex;flex-direction:column;width:clamp(600px,42vw,720px);max-width:calc(100vw - 20px);height:calc(100dvh - 20px);overflow:hidden;border:1px solid #ece9e4;border-radius:22px;background:${CARD};box-shadow:0 0 0 5px rgba(255,255,255,.5),-24px 0 60px rgba(43,41,39,.13),0 10px 30px rgba(43,41,39,.08);font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;transition:width .34s cubic-bezier(.22,1,.36,1),height .34s cubic-bezier(.22,1,.36,1),top .34s cubic-bezier(.22,1,.36,1),right .34s cubic-bezier(.22,1,.36,1),border-radius .34s cubic-bezier(.22,1,.36,1)}
+        .ob-detail-panel{position:fixed;top:10px;right:10px;z-index:9999;display:flex;flex-direction:column;width:clamp(600px,42vw,720px);max-width:calc(100vw - 20px);height:calc(100dvh - 20px);overflow:hidden;border:1px solid var(--o-line-soft);border-radius:22px;background:${CARD};box-shadow:0 0 0 5px light-dark(rgba(255,255,255,.5), rgba(255,255,255,.05)),-24px 0 60px rgba(43,41,39,.13),0 10px 30px rgba(43,41,39,.08);font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;transition:width .34s cubic-bezier(.22,1,.36,1),height .34s cubic-bezier(.22,1,.36,1),top .34s cubic-bezier(.22,1,.36,1),right .34s cubic-bezier(.22,1,.36,1),border-radius .34s cubic-bezier(.22,1,.36,1)}
         .ob-detail-panel.is-full{top:0;right:0;width:100vw;max-width:100vw;height:100dvh;border-color:transparent;border-radius:0;box-shadow:none}
         @media (max-width:680px){.ob-detail-panel{top:0;right:0;width:100vw;max-width:100vw;height:100dvh;border-color:transparent;border-radius:0}}
         @media (prefers-reduced-motion:reduce){.ob-detail-panel{transition:none}}
         .ob-dp-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
         .ob-dp-scroll::-webkit-scrollbar{width:12px;height:12px}
         .ob-dp-scroll::-webkit-scrollbar-track{background:transparent;margin:16px 0}
-        .ob-dp-scroll::-webkit-scrollbar-thumb{background-color:#e3ded6;border:4px solid transparent;border-radius:999px;background-clip:padding-box}
-        .ob-dp-scroll:hover::-webkit-scrollbar-thumb{background-color:#cfc9c0}
-        .ob-dp-scroll::-webkit-scrollbar-thumb:hover{background-color:#a8a39b}
-        @supports not selector(::-webkit-scrollbar){.ob-dp-scroll{scrollbar-width:thin;scrollbar-color:#d8d3cb transparent}}
+        .ob-dp-scroll::-webkit-scrollbar-thumb{background-color:var(--o-line-soft);border:4px solid transparent;border-radius:999px;background-clip:padding-box}
+        .ob-dp-scroll:hover::-webkit-scrollbar-thumb{background-color:var(--o-line-strong)}
+        .ob-dp-scroll::-webkit-scrollbar-thumb:hover{background-color:var(--o-icon)}
+        @supports not selector(::-webkit-scrollbar){.ob-dp-scroll{scrollbar-width:thin;scrollbar-color:var(--o-line-strong) transparent}}
         /* Croix ronde posée sur le voile, à gauche du panneau ; dans le panneau en petit écran, dans l'en-tête en plein écran. */
-        .ob-dp-close{position:fixed;top:24px;right:calc(clamp(600px,42vw,720px) + 22px);z-index:9999;display:grid;place-items:center;width:38px;height:38px;padding:0;border:1px solid #ece9e4;border-radius:50%;background:${CARD};color:#4a4540;box-shadow:0 8px 22px rgba(43,41,39,.16),0 1px 3px rgba(43,41,39,.08);cursor:pointer;transition:color .15s ease,box-shadow .2s ease}
+        .ob-dp-close{position:fixed;top:24px;right:calc(clamp(600px,42vw,720px) + 22px);z-index:9999;display:grid;place-items:center;width:38px;height:38px;padding:0;border:1px solid var(--o-line-soft);border-radius:50%;background:${CARD};color:var(--o-ink-2);box-shadow:0 8px 22px rgba(43,41,39,.16),0 1px 3px rgba(43,41,39,.08);cursor:pointer;transition:color .15s ease,box-shadow .2s ease}
         .ob-dp-close:hover{color:${NAVY};box-shadow:0 10px 28px rgba(43,41,39,.22),0 1px 3px rgba(43,41,39,.1)}
         .ob-dp-close.is-hidden{display:none}
         .ob-dp-close svg{transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
@@ -2164,30 +2190,41 @@ export default function OptilexBoard({ embed = false }) {
         .ob-fh{margin-bottom:24px}
         .ob-fh-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
         .ob-fh-id{display:flex;align-items:center;gap:14px;min-width:0}
-        .ob-fh-name{margin:0;font-size:22px;font-weight:500;line-height:1.25;letter-spacing:-.02em;color:${TEXT};display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+        /* Nom sur une ligne, coupé avant de passer à la ligne (dev 08/12/2026 : « le cut avant pour que ce soit plus esthétique ») ; le nom entier au survol. */
+        .ob-fh-name{margin:0;font-size:22px;font-weight:500;line-height:1.25;letter-spacing:-.02em;color:${TEXT};overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         .ob-fh-sub{margin-top:2px;font-size:13.5px;color:${MUTED};overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-        .ob-fh-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
-        .ob-fh-ring{display:grid;place-items:center;width:34px;height:34px;padding:0;border:1px solid #e8e4de;border-radius:50%;background:${CARD};color:${MUTED};box-shadow:0 1px 2px rgba(43,41,39,.06);cursor:pointer;transition:color .15s,border-color .15s,transform .15s}
-        .ob-fh-ring:hover{color:${NAVY};border-color:#d8d3cb}
+        .ob-fh-actions{display:flex;align-items:flex-start;gap:6px;flex-shrink:0}
+        .ob-fh-stack{display:flex;flex-direction:column;align-items:stretch;gap:6px}
+        /* Les deux boutons de l'en-tête, plus petits (dev 08/12/2026) : 30 px de haut, texte 12 px, icônes 14 px. */
+        .ob-fh-stack .brm-btn{justify-content:flex-start;width:100%;height:30px;padding:0 10px 0 8px;gap:6px;border-radius:9px;font-size:12px}
+        .ob-fh-stack .brm-btn-ic svg{width:14px;height:14px}
+        .ob-fh-go{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px 0 8px;border:0;border-radius:9px;background:var(--o-solid);color:#fff;font:500 12px/1 'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 4px 12px rgba(43,41,39,.12);transition:background .15s}
+        .ob-fh-go:hover{background:var(--o-solid)}
+        .ob-fh-go:focus-visible{outline:2px solid var(--o-ink);outline-offset:2px}
+        .ob-fh-go-ic{flex-shrink:0}
+        @media (hover:hover) and (pointer:fine){.ob-fh-go:hover .ob-fh-go-ic{animation:obLift .9s cubic-bezier(.45,0,.55,1)}}
+        @media (prefers-reduced-motion:reduce){.ob-fh-go:hover .ob-fh-go-ic{animation:none}}
+        .ob-fh-ring{display:grid;place-items:center;width:34px;height:34px;padding:0;border:1px solid var(--o-line-soft);border-radius:50%;background:${CARD};color:${MUTED};box-shadow:0 1px 2px rgba(43,41,39,.06);cursor:pointer;transition:color .15s,border-color .15s,transform .15s}
+        .ob-fh-ring:hover{color:${NAVY};border-color:var(--o-line-strong)}
         .ob-fh-ring:active{transform:scale(.9)}
         .ob-fh-ring svg{transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
         .ob-fh-ring:hover svg{transform:scale(1.14)}
         .ob-fh-ring.is-close:hover svg{transform:rotate(90deg)}
         .ob-fh-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:14px}
-        .ob-fh-chip{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 9px;border:1px solid #e3ded6;border-radius:7px;background:#f1eee9;color:#4a4540;font-size:12.5px;font-weight:500;white-space:nowrap}
+        .ob-fh-chip{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 9px;border:1px solid var(--o-line-soft);border-radius:7px;background:var(--o-fill);color:var(--o-ink-2);font-size:12.5px;font-weight:500;white-space:nowrap}
         .ob-fh-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px}
         .ob-fh-tile{display:flex;flex-direction:column;gap:6px;min-width:0;padding:14px 14px 13px;border:1px solid ${BORDER};border-radius:16px;background:${CARD};transition:border-color .18s,box-shadow .18s}
-        .ob-fh-tile:hover{border-color:#e3ded6;box-shadow:0 6px 18px rgba(43,41,39,.07)}
+        .ob-fh-tile:hover{border-color:var(--o-line-soft);box-shadow:0 6px 18px rgba(43,41,39,.07)}
         .ob-fh-tile-k{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;color:${MUTED}}
-        .ob-fh-tile-k svg{flex-shrink:0;color:#b3aea6;transition:transform .32s cubic-bezier(.34,1.56,.64,1),color .18s}
+        .ob-fh-tile-k svg{flex-shrink:0;width:17px;height:17px;color:var(--o-faint);transition:transform .32s cubic-bezier(.34,1.56,.64,1),color .18s}
         .ob-fh-tile:hover .ob-fh-tile-k svg{transform:translateY(-1px) scale(1.12);color:${NAVY}}
         .ob-fh-tile-v{font-size:20px;font-weight:500;line-height:1.2;letter-spacing:-.015em;color:${TEXT};font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
         .ob-fh-tile-n{font-size:12px;color:${MUTED};white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
         @media (max-width:680px){.ob-fh-top{padding-right:40px}.ob-fh-actions{display:none}}
         @media (max-width:520px){.ob-fh-tiles{grid-template-columns:1fr}}
         .ob-sec-hint{margin:3px 0 0;font-size:12.5px;font-weight:400;line-height:1.45;color:${MUTED}}
-        .ob-dp-close-sr{position:absolute;top:10px;right:12px;z-index:3;padding:6px 10px;border:0;border-radius:8px;background:#2b2927;color:#fff;font:inherit;font-size:12px;font-weight:500;cursor:pointer;opacity:0;pointer-events:none}
-        .ob-dp-close-sr:focus-visible{opacity:1;pointer-events:auto;outline:2px solid #d8d3cb;outline-offset:2px}
+        .ob-dp-close-sr{position:absolute;top:10px;right:12px;z-index:3;padding:6px 10px;border:0;border-radius:8px;background:var(--o-solid);color:#fff;font:inherit;font-size:12px;font-weight:500;cursor:pointer;opacity:0;pointer-events:none}
+        .ob-dp-close-sr:focus-visible{opacity:1;pointer-events:auto;outline:2px solid var(--o-line-strong);outline-offset:2px}
         .ob-dp-body{--dp-x:28px;--dp-y:26px;padding:var(--dp-y) var(--dp-x) 56px}
         .ob-detail-panel.is-full .ob-dp-body{--dp-x:40px;--dp-y:34px;max-width:1240px;margin:0 auto;padding-bottom:72px}
         /* Plein écran large : la fiche à gauche, le suivi (onglets) à droite. */
@@ -2199,10 +2236,10 @@ export default function OptilexBoard({ embed = false }) {
         .ob-props{display:flex;flex-direction:column}
         .ob-props{gap:2px}
         .ob-props-group{display:flex;flex-direction:column;gap:2px}
-        .ob-props-group+.ob-props-group{margin-top:12px;padding-top:12px;border-top:1px solid #f1eee9}
-        .ob-props-title{padding:2px 0 6px;font-size:10.5px;font-weight:500;color:#a8a39b;text-transform:uppercase;letter-spacing:.09em}
-        .ob-prop{display:grid;grid-template-columns:130px minmax(0,1fr);align-items:center;column-gap:16px;min-height:40px;margin:0 -10px;padding:4px 10px;border-radius:10px;transition:background .15s}
-        .ob-prop:hover{background:#f7f5f2}
+        .ob-props-group+.ob-props-group{margin-top:12px;padding-top:12px;border-top:1px solid var(--o-line-soft)}
+        .ob-props-title{padding:2px 0 6px;font-size:10.5px;font-weight:500;color:var(--o-icon);text-transform:uppercase;letter-spacing:.09em}
+        .ob-prop{display:grid;grid-template-columns:152px minmax(0,1fr);align-items:center;column-gap:16px;min-height:40px;margin:0 -10px;padding:4px 10px;border-radius:10px;transition:background .15s}
+        .ob-prop:hover{background:var(--o-hover)}
         .ob-prop-vline{display:flex;align-items:center;gap:4px;min-width:0}
         .ob-prop-vline>:first-child{min-width:0}
         /* Ligne qui peut grandir (dates d'effet sous l'état) : contenu en haut, mais marges égales en haut et en bas,
@@ -2210,13 +2247,13 @@ export default function OptilexBoard({ embed = false }) {
         .ob-prop.is-top{align-items:start;padding-top:8px;padding-bottom:8px}
         .ob-prop-k{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:400;color:${MUTED};white-space:nowrap}
         .ob-prop.is-wrap .ob-prop-k{white-space:normal;line-height:1.25}
-        .ob-prop-k svg{flex-shrink:0;color:#b3aea6;transition:transform .32s cubic-bezier(.34,1.56,.64,1),color .18s}
-        .ob-prop:hover .ob-prop-k svg{transform:translateY(-1px) scale(1.12);color:${NAVY}}
+        .ob-prop-k>svg{flex-shrink:0;color:var(--o-faint);transition:transform .32s cubic-bezier(.34,1.56,.64,1),color .18s}
+        .ob-prop:hover .ob-prop-k>svg{transform:translateY(-1px) scale(1.12);color:${NAVY}}
         .ob-prop-v{min-width:0;font-size:13.5px;font-weight:500;color:${TEXT};overflow-wrap:anywhere}
         .ob-pv-line{display:inline-flex;align-items:center;gap:7px;flex-wrap:wrap;max-width:100%}
         .ob-pv-sub{font-size:12px;font-weight:500;color:${MUTED}}
-        .ob-pv-none{font-weight:500;color:#c9c4bc}
-        .ob-pv-more{margin-left:8px;padding:0;border:0;background:none;font:inherit;font-size:12px;font-weight:500;color:#8b867e;cursor:pointer;text-decoration:underline;text-underline-offset:2px}.ob-pv-more:hover{color:#1c1b19}
+        .ob-pv-none{font-weight:500;color:var(--o-faint)}
+        .ob-pv-more{margin-left:8px;padding:0;border:0;background:none;font:inherit;font-size:12px;font-weight:500;color:var(--o-ink-3);cursor:pointer;text-decoration:underline;text-underline-offset:2px}.ob-pv-more:hover{color:var(--o-ink)}
         .ob-pv-text{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         .ob-contract-line{display:flex;align-items:center;gap:12px;min-width:0}
 
@@ -2224,11 +2261,11 @@ export default function OptilexBoard({ embed = false }) {
         .ob-prop-edit svg{transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
         .ob-prop-edit:hover{color:${NAVY}}
         .ob-prop-edit:hover svg{transform:rotate(-12deg) translateY(-1px)}
-        .ob-prog{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px 0 8px;border-radius:999px;border:1px solid ${BORDER};background:${CARD};color:#55514b;font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;transition:background .18s,border-color .18s,color .18s}
+        .ob-prog{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px 0 8px;border-radius:999px;border:1px solid ${BORDER};background:${CARD};color:var(--o-ink-2);font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;transition:background .18s,border-color .18s,color .18s}
         .ob-prog:disabled{cursor:default}
-        .ob-prog:not(:disabled):hover{border-color:#e3ded6;color:var(--pg-ink)}
+        .ob-prog:not(:disabled):hover{border-color:var(--o-line-soft);color:var(--pg-ink)}
         .ob-prog.is-on{border-color:transparent;background:var(--pg-tile);color:var(--pg-ink)}
-        .ob-prog-ic{display:grid;place-items:center;color:#a8a39b;transition:color .18s}
+        .ob-prog-ic{display:grid;place-items:center;color:var(--o-icon);transition:color .18s}
         .ob-prog:not(:disabled):hover .ob-prog-ic,.ob-prog.is-on .ob-prog-ic{color:var(--pg-ink)}
         .ob-prog.is-on .ob-prog-ic{animation:obPgPop .5s cubic-bezier(.34,1.56,.64,1)}
         @keyframes obPgPop{0%{transform:scale(.5) rotate(-20deg)}60%{transform:scale(1.25) rotate(6deg)}100%{transform:none}}
@@ -2247,25 +2284,25 @@ export default function OptilexBoard({ embed = false }) {
         .ob-detail-panel.is-full .ob-tabs{gap:28px;margin-bottom:24px}
         .ob-tabs::-webkit-scrollbar{display:none}
         .ob-tab{position:relative;display:inline-flex;align-items:center;gap:7px;border:0;background:transparent;padding:10px 0 12px;font:inherit;font-size:13.5px;font-weight:500;color:${MUTED};cursor:pointer;white-space:nowrap;transition:color .16s}
-        .ob-tab:hover{color:#4a4540}
+        .ob-tab:hover{color:var(--o-ink-2)}
         .ob-tab.is-on{color:${NAVY}}
-        .ob-tab-n{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#f1eee9;color:#4a4540;font-size:11px;font-weight:500;font-variant-numeric:tabular-nums;transition:background .16s,color .16s}
-        .ob-tab.is-on .ob-tab-n{background:#2b2927;color:#fff}
+        .ob-tab-n{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--o-fill);color:var(--o-ink-2);font-size:11px;font-weight:500;font-variant-numeric:tabular-nums;transition:background .16s,color .16s}
+        .ob-tab.is-on .ob-tab-n{background:var(--o-solid);color:#fff}
         .ob-tab-line{position:absolute;left:0;right:0;bottom:-1px;height:2px;border-radius:2px;background:${NAVY}}
         .ob-tabpanel{animation:obPanelIn .26s cubic-bezier(.16,1,.3,1) both}
         @keyframes obPanelIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
         .ob-steps{border:1px solid ${BORDER};border-radius:12px;overflow:hidden}
         .ob-step{display:flex;align-items:center;gap:12px;padding:11px 14px}
         .ob-step+.ob-step{border-top:1px solid ${BORDER}}
-        .ob-step-ic{flex-shrink:0;color:#cfc9c0}
+        .ob-step-ic{flex-shrink:0;color:var(--o-faint)}
         .ob-step.is-done .ob-step-ic{color:${GREEN}}
         .ob-step-t{font-size:13px;font-weight:500;color:${MUTED}}
         .ob-step.is-done .ob-step-t{color:${NAVY}}
         .ob-step-s{margin-top:1px;font-size:11.5px;color:${MUTED}}
-        .ob-step-r{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500;color:#cfc9c0;white-space:nowrap}
+        .ob-step-r{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500;color:var(--o-faint);white-space:nowrap}
         .ob-step.is-done .ob-step-r{color:${GREEN}}
         /* Passe « Onboardé » : se penche et brille au survol. */
-        .ob-pass{display:inline-flex;align-items:center;gap:5px;flex-shrink:0;vertical-align:middle;margin-left:10px;padding:3px 9px 3px 6px;border-radius:999px;background:#e2f6ea;color:${GREEN};font-size:12px;font-weight:500;letter-spacing:0;cursor:default}
+        .ob-pass{display:inline-flex;align-items:center;gap:5px;flex-shrink:0;vertical-align:middle;margin-left:10px;padding:3px 9px 3px 6px;border-radius:999px;background:light-dark(#e2f6ea, var(--o-green-bg-d));color:${GREEN};font-size:12px;font-weight:500;letter-spacing:0;cursor:default}
         .ob-pass.is-icon{margin-left:0;padding:0;background:transparent}
         .ob-pass-svg{display:block;overflow:visible;transition:transform .4s cubic-bezier(.34,1.56,.64,1)}
         .ob-pass:hover .ob-pass-svg,.ob-row:hover .ob-pass .ob-pass-svg{transform:rotate(-10deg) translateY(-1px) scale(1.1)}
@@ -2279,25 +2316,24 @@ export default function OptilexBoard({ embed = false }) {
         .ob-tk{position:relative;border-radius:22px}
         .ob-tk-shape{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
         .ob-tk-top{position:relative;padding:20px 24px 22px}
-        .ob-tk-line{display:flex;align-items:center;gap:7px;font-size:10px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:#8b867e}
-        .ob-tk-o{flex-shrink:0;width:8px;height:8px;border:1.4px solid #8b867e;border-radius:50%}
-        .ob-tk-o.is-full{background:#8b867e}
-        .ob-tk-dots{flex:1;height:0;border-top:1.6px dotted #a8a39b}
+        .ob-tk-line{display:flex;align-items:center;gap:7px;font-size:10px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--o-ink-3)}
+        .ob-tk-o{flex-shrink:0;width:8px;height:8px;border:1.4px solid var(--o-line-strong);border-radius:50%}
+        .ob-tk-o.is-full{background:var(--o-faint)}
+        .ob-tk-dots{flex:1;height:0;border-top:1.6px dotted var(--o-icon)}
         .ob-tk-rocket{flex-shrink:0;display:block;color:${NAVY};transition:transform .4s cubic-bezier(.34,1.56,.64,1)}
         .ob-tk:hover .ob-tk-rocket{transform:translateX(4px)}
         .ob-tk-flame{transform-box:fill-box;transform-origin:100% 50%}
         .ob-tk:hover .ob-tk-flame{animation:obFlame .3s ease-in-out infinite alternate}
-        @keyframes obFlame{from{transform:scaleX(.65)}to{transform:scaleX(1.2)}}
+        @keyframes obFlame{from{transform:scaleX(.6)}to{transform:scaleX(1.25)}}
         .ob-tk.is-done .ob-tk-rocket{color:${GREEN}}
-        .ob-tk.is-done .ob-tk-flame{display:none}
         .ob-tk-codes{display:grid;grid-template-columns:1fr auto 1fr;align-items:start;gap:12px;margin-top:10px}
         .ob-tk-codes>div{display:flex;flex-direction:column;min-width:0}
         .ob-tk-codes>div.is-right{align-items:flex-end;text-align:right}
         .ob-tk-code-big{font-size:34px;line-height:1.05;font-weight:500;letter-spacing:-.02em;color:${NAVY};white-space:nowrap}
-        .ob-tk-city{margin-top:6px;font-size:12px;line-height:1.35;color:#8b867e}
+        .ob-tk-city{margin-top:6px;font-size:12px;line-height:1.35;color:var(--o-ink-3)}
         .ob-tk-mid{display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:4px}
         .ob-tk-dur{font-size:11px;font-weight:500;color:${TEXT};white-space:nowrap}
-        .ob-tk-status{display:inline-flex;align-items:center;gap:5px;padding:4px 11px;border-radius:999px;background:#2b2927;color:#fff;font-size:11px;font-weight:500;white-space:nowrap;cursor:default}
+        .ob-tk-status{display:inline-flex;align-items:center;gap:5px;padding:4px 11px;border-radius:999px;background:var(--o-solid);color:#fff;font-size:11px;font-weight:500;white-space:nowrap;cursor:default}
         .ob-tk-status svg{transition:transform .35s cubic-bezier(.34,1.56,.64,1)}
         .ob-tk-status:hover svg{transform:rotate(-8deg) scale(1.14)}
         .ob-tk-flag{transform-box:fill-box;transform-origin:0 100%}
@@ -2305,113 +2341,117 @@ export default function OptilexBoard({ embed = false }) {
         .ob-tk-status:hover .ob-tk-flag{animation:obFlag .55s ease-in-out 2}
         .ob-tk-status.is-warn{background:#c2500e}
         .ob-tk-status.is-done{background:${GREEN}}
-        .ob-tk-status.is-idle{background:#8b867e}
+        .ob-tk-status.is-idle{background:var(--o-faint)}
         .ob-tk-times{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
         .ob-tk-times>div{display:flex;flex-direction:column}
         .ob-tk-times>div.is-right{align-items:flex-end;text-align:right}
         .ob-tk-times strong{font-size:15px;font-weight:500;color:${NAVY}}
-        .ob-tk-times span{margin-top:2px;font-size:11px;color:#8b867e}
-        .ob-tk-band{display:grid;grid-template-columns:1.3fr 1fr 1fr .9fr;gap:10px;margin-top:18px;padding:12px 16px;border-radius:12px;background:#c9e0fa}
-        .ob-tk.is-done .ob-tk-band{background:#bfe3cd}
+        .ob-tk-times span{margin-top:2px;font-size:11px;color:var(--o-ink-3)}
+        .ob-tk-band{display:grid;grid-template-columns:1.3fr 1fr 1fr .9fr;gap:10px;margin-top:18px;padding:12px 16px;border-radius:12px;background:light-dark(#c9e0fa, var(--o-blue-bd-d))}
+        .ob-tk.is-done .ob-tk-band{background:light-dark(#bfe3cd, var(--o-green-bd-d))}
         .ob-tk-band>div{display:flex;flex-direction:column;gap:3px;min-width:0}
-        .ob-tk-band span{font-size:11px;font-weight:500;color:#4a4540}
+        .ob-tk-band span{font-size:11px;font-weight:500;color:var(--o-ink-2)}
         .ob-tk-band strong{display:flex;align-items:center;gap:6px;min-height:22px;font-size:15px;font-weight:500;color:${NAVY};white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
         .ob-tk-band a{display:inline-flex;align-items:center;gap:3px;color:${NAVY};text-decoration:none}
         .ob-tk-band a svg{transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
         .ob-tk-band a:hover svg{transform:translate(1px,-1px) scale(1.1)}
         .ob-tk-band .ob-copy.has-text{font-size:15px;font-weight:500;color:${NAVY}}
-        .ob-tk-band .ob-copy.has-text .ob-copy-ic{opacity:1;color:#4a4540}
-        .ob-tk-legs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}
-        .ob-tk-leg{display:flex;flex-direction:column;gap:3px;min-width:0}
-        .ob-tk-leg:nth-child(2){align-items:center;text-align:center}
-        .ob-tk-leg:nth-child(3){align-items:flex-end;text-align:right}
-        .ob-tk-leg>span:first-child{font-size:11px;color:#8b867e}
-        .ob-tk-leg strong{display:flex;align-items:center;gap:5px;font-size:14px;font-weight:500;color:${NAVY};font-variant-numeric:tabular-nums;white-space:nowrap}
-        .ob-tk-leg strong.is-none{font-weight:500;color:#c9c4bc}
-        .ob-tk-legact{display:flex;flex-wrap:wrap;gap:2px 10px}
-        .ob-tk-leg:nth-child(2) .ob-tk-legact{justify-content:center}
-        .ob-tk-leg:nth-child(3) .ob-tk-legact{justify-content:flex-end}
+        .ob-tk-band .ob-copy.has-text .ob-copy-ic{opacity:1;color:var(--o-ink-2)}
+        .ob-tk-legs{margin-top:18px;border-top:1px solid var(--o-line-soft)}
+        .ob-tk-leg{display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px;padding:10px 0}
+        .ob-tk-leg+.ob-tk-leg{border-top:1px solid var(--o-line-soft)}
+        .ob-tk-leg:last-child{padding-bottom:0}
+        .ob-tk-legwhat{display:flex;flex-direction:column;gap:2px;min-width:0}
+        .ob-tk-legwhat>span{font-size:11px;color:var(--o-ink-3)}
+        .ob-tk-legwhat strong{display:flex;align-items:center;gap:5px;font-size:14px;font-weight:500;color:${NAVY};font-variant-numeric:tabular-nums;white-space:nowrap}
+        .ob-tk-legwhat strong.is-none{font-weight:400;color:var(--o-ink-3)}
+        .ob-tk-legact{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:4px 16px;margin-left:auto}
         .ob-tk-legact .ob-tk-link{white-space:nowrap}
-        .ob-tk-link{border:0;background:transparent;padding:0;font:inherit;font-size:12px;font-weight:500;color:#55514b;cursor:pointer}
+        .ob-tk-legact .ob-copy.has-text{gap:2px;color:var(--o-ink-2);white-space:nowrap}
+        .ob-tk-legact .ob-copy.has-text .ob-copy-ic{opacity:1;margin-right:-2px}
+        .ob-tk-legact .ob-copy.has-text:hover{color:${NAVY}}
+        .ob-tk-legact .ob-copy:focus-visible,.ob-tk-legact .ob-tk-link:focus-visible{outline:2px solid var(--o-ink-2);outline-offset:3px;border-radius:4px}
+        .ob-tk-link{border:0;background:transparent;padding:0;font:inherit;font-size:12px;font-weight:500;color:var(--o-ink-2);cursor:pointer}
         .ob-tk-link:hover{text-decoration:underline}
-        .ob-tk-link.is-danger{color:#c5221f}
+        .ob-tk-link.is-danger{color:light-dark(#c5221f, var(--o-red-d))}
         .ob-tk-stubwrap{position:relative;z-index:3;transform-origin:30% 0}
         .ob-tk-stubshape{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
         .ob-tk-perf{position:relative;height:0}
         .ob-tk-scissors{position:absolute;top:-12px;z-index:2;overflow:visible;filter:drop-shadow(0 2px 3px rgba(43,41,39,.175))}
-        .ob-tk-cutline{position:absolute;left:30px;right:30px;top:-1px;height:2px;background:#2b2927;transform-origin:left center}
-        .ob-tk-seal{display:block;width:88px;height:88px;margin:-14px auto -6px;pointer-events:none;mix-blend-mode:multiply}
+        .ob-tk-cutline{position:absolute;left:30px;right:30px;top:-1px;height:2px;background:var(--o-solid);transform-origin:left center}
+        .ob-tk-seal{display:block;width:96px;height:96px;margin:-6px auto -6px;pointer-events:none;mix-blend-mode:multiply}
+        html.dark-mode .ob-tk-seal{mix-blend-mode:screen}
         .ob-seal{display:block;opacity:.9}
         .ob-tk-after{display:flex;align-items:center;flex-wrap:wrap;gap:12px 18px;margin:14px 6px 0}
         .ob-tk-after .ob-tk-link{display:inline-flex;align-items:center;gap:6px}
-        .ob-tk-perf::after{content:"";position:absolute;left:30px;right:30px;top:-1px;border-top:2px dotted #c9c4bc}
+        .ob-tk-perf::after{content:"";position:absolute;left:30px;right:30px;top:-1px;border-top:2px dotted var(--o-line-strong)}
         .ob-tk-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-top:12px}
         .ob-tk-stub{position:relative;padding:22px 24px 20px}
         .ob-tk-stubrow{display:flex;align-items:center;justify-content:space-between;gap:18px}
         .ob-tk-stubrow.is-solo{justify-content:flex-end}
         .ob-tk-stubact{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
         .ob-tk-codebox{position:relative;display:flex;flex-direction:column;align-items:center;gap:5px;flex-shrink:1;min-width:0}
-        .ob-tk-barcode{display:block;width:230px;max-width:100%;height:52px;color:#1c1b19}
-        .ob-tk-num{font-size:10px;letter-spacing:.3em;color:#8b867e;font-variant-numeric:tabular-nums}
+        .ob-tk-barcode{display:block;width:230px;max-width:100%;height:52px;color:var(--o-ink)}
+        .ob-tk-num{font-size:10px;letter-spacing:.3em;color:var(--o-ink-3);font-variant-numeric:tabular-nums}
         .ob-tk-cta-ic{flex-shrink:0}
         @keyframes obLift{0%,100%{transform:none}40%{transform:translateY(-2px) rotate(-8deg)}75%{transform:translateY(.5px)}}
         .ob-tk-cta:hover .ob-tk-cta-ic{animation:obLift .9s cubic-bezier(.45,0,.55,1)}
-        .ob-tk-cta{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border:0;border-radius:11px;background:#2b2927;color:#fff;font:inherit;font-size:13.5px;font-weight:500;cursor:pointer;box-shadow:0 6px 16px rgba(43,41,39,.126)}
+        .ob-tk-cta{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border:0;border-radius:11px;background:var(--o-solid);color:#fff;font:inherit;font-size:13.5px;font-weight:500;cursor:pointer;box-shadow:0 6px 16px rgba(43,41,39,.126)}
         .ob-tk-chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 4px;border:1px solid ${BORDER};border-radius:999px;background:${CARD};font:inherit;font-size:12px;font-weight:500;color:${NAVY};cursor:pointer;transition:border-color .15s}
-        .ob-tk-chip:hover{border-color:#e3ded6}
+        .ob-tk-chip:hover{border-color:var(--o-line-soft)}
         .ob-tk-chip:disabled{cursor:default;color:${MUTED};border-color:${BORDER}}
         .ob-tk-resched{display:inline-flex;align-items:center;gap:6px;padding:4px 11px 4px 8px;border:1px solid ${BORDER};border-radius:999px;background:${CARD};font:inherit;font-size:12px;font-weight:500;color:${NAVY};cursor:pointer;transition:border-color .15s,background-color .15s,transform .15s}
-        .ob-tk-resched svg{flex-shrink:0;color:#55514b}
+        .ob-tk-resched svg{flex-shrink:0;color:var(--o-ink-2)}
         .ob-tk-resched-hand{transform-origin:16px 16px;transition:transform .7s cubic-bezier(.34,1.56,.64,1)}
-        .ob-tk-resched:hover{border-color:#e3ded6;background:#faf9f7}
+        .ob-tk-resched:hover{border-color:var(--o-line-soft);background:var(--o-fill)}
         .ob-tk-resched:hover .ob-tk-resched-hand{transform:rotate(360deg)}
         .ob-tk-resched:active{transform:scale(.97)}
-        .ob-tk-resched:focus-visible{outline:2px solid #55514b;outline-offset:2px}
+        .ob-tk-resched:focus-visible{outline:2px solid var(--o-ink-2);outline-offset:2px}
         @media (prefers-reduced-motion: reduce){.ob-tk-resched,.ob-tk-resched-hand{transition:none}.ob-tk-resched:hover .ob-tk-resched-hand{transform:none}}
         .ob-tk-manual{display:block;margin-top:14px;border:0;background:transparent;padding:0;font:inherit;font-size:12px;color:${MUTED};text-decoration:underline;cursor:pointer}
         .ob-tk-manualform{margin-top:12px;padding:12px;border:1px solid ${BORDER};border-radius:10px;background:${CARD};color:${TEXT}}
         .ob-tk-manualform label{display:block;font-size:12px;font-weight:500;color:${TEXT}}
         .ob-tk-manualform input{display:block;margin-top:6px;padding:7px 10px;border:1px solid ${BORDER};border-radius:8px;background:${CARD};font:inherit;font-size:13px;color:${TEXT}}
-        .ob-dp-empty{padding:18px;border-radius:12px;border:1px dashed #e3ded6;font-size:12.5px;line-height:1.5;color:${MUTED};text-align:center}
+        .ob-dp-empty{padding:18px;border-radius:12px;border:1px dashed var(--o-line-soft);font-size:12.5px;line-height:1.5;color:${MUTED};text-align:center}
         /* Copie rapide : l'icône apparaît au survol de la ligne ; une bulle confirme. */
-        .ob-copy{position:relative;display:inline-flex;align-items:center;gap:6px;flex-shrink:0;border:0;background:transparent;padding:0;font:inherit;color:#a8a39b;cursor:pointer;transition:color .15s}
+        .ob-copy{position:relative;display:inline-flex;align-items:center;gap:6px;flex-shrink:0;border:0;background:transparent;padding:0;font:inherit;color:var(--o-icon);cursor:pointer;transition:color .15s}
         .ob-copy-ic{display:grid;place-items:center;width:24px;height:24px;transition:transform .3s cubic-bezier(.34,1.56,.64,1),opacity .15s}
         .ob-copy:not(.has-text) .ob-copy-ic{opacity:0}
         .ob-prop:hover .ob-copy .ob-copy-ic,.ob-copy:focus-visible .ob-copy-ic,.ob-copy.is-done .ob-copy-ic{opacity:1}
         .ob-copy:hover{color:${NAVY}}
         .ob-copy:hover .ob-copy-ic{transform:translateY(-1px) scale(1.12)}
         .ob-copy.is-done,.ob-copy.is-done:hover{color:${GREEN}}
-        .ob-copy.is-fail{color:#c5221f}
+        .ob-copy.is-fail{color:light-dark(#c5221f, var(--o-red-d))}
         .ob-copy.has-text{color:${TEXT};font-size:12px;font-weight:500}
         .ob-copy.has-text .ob-copy-ic{width:18px;height:18px;opacity:0}
         .ob-copy.has-text:hover .ob-copy-ic,.ob-copy.has-text.is-done .ob-copy-ic{opacity:1}
-        .ob-copy-tip{position:absolute;left:50%;bottom:calc(100% + 6px);z-index:5;padding:3px 8px;border-radius:6px;background:#2b2927;color:#fff;font-size:11px;font-weight:500;white-space:nowrap;pointer-events:none}
+        .ob-copy-tip{position:absolute;left:50%;bottom:calc(100% + 6px);z-index:5;padding:3px 8px;border-radius:6px;background:var(--o-solid);color:#fff;font-size:11px;font-weight:500;white-space:nowrap;pointer-events:none}
         @media (hover:none){.ob-copy .ob-copy-ic{opacity:1!important}}
         /* Fil d'échanges : zone de saisie avec sa barre, messages aérés, menu « ⋯ », réponses en fil. */
         .ob-composer{border:1px solid ${BORDER};border-radius:12px;background:${CARD};transition:border-color .16s,box-shadow .16s}
-        .ob-composer:focus-within{border-color:#d8d3cb;box-shadow:0 0 0 3px rgba(43,41,39,.05)}
+        .ob-composer:focus-within{border-color:var(--o-line-strong);box-shadow:0 0 0 3px rgba(43,41,39,.05)}
         .ob-composer-ta{display:block;width:100%;min-height:58px;border:0;outline:0;resize:none;background:transparent;padding:12px 14px 8px;font:inherit;font-size:13.5px;line-height:1.55;color:${TEXT}}
-        .ob-composer-ta::placeholder{color:#a8a39b}
-        .ob-composer-bar{display:flex;align-items:center;gap:8px;padding:8px 10px 10px 12px;border-top:1px solid #f4f2ee}
+        .ob-composer-ta::placeholder{color:var(--o-icon)}
+        .ob-composer-bar{display:flex;align-items:center;gap:8px;padding:8px 10px 10px 12px;border-top:1px solid var(--o-line-soft)}
         .ob-composer-tool{display:grid;place-items:center;width:28px;height:28px;border:0;background:transparent;padding:0;color:${MUTED};font:inherit;font-size:16px;font-weight:500;cursor:pointer;transition:color .15s,transform .3s cubic-bezier(.34,1.56,.64,1)}
         .ob-composer-tool:hover{color:${NAVY};transform:translateY(-1px) scale(1.15)}
         .ob-composer .wc-add-weather{padding:5px 10px 5px 8px;border:1px solid ${BORDER};border-radius:8px;background:${CARD};color:${TEXT};font-size:12px;font-weight:500}
-        .ob-composer .wc-add-weather:hover{background:${CARD};border-color:#e3ded6}
-        .ob-composer .wc-add-weather svg{width:16px;height:16px;color:#c2500e;transition:transform .4s cubic-bezier(.34,1.56,.64,1)}
+        .ob-composer .wc-add-weather:hover{background:${CARD};border-color:var(--o-line-soft)}
+        .ob-composer .wc-add-weather svg{width:16px;height:16px;color:light-dark(#c2500e, var(--o-peach-d));transition:transform .4s cubic-bezier(.34,1.56,.64,1)}
         .ob-composer .wc-add-weather:hover svg{transform:rotate(35deg) scale(1.12)}
-        .ob-composer-hint{margin-left:auto;font-size:11px;color:#c9c4bc;white-space:nowrap}
-        .ob-composer-send{padding:7px 16px;border:0;border-radius:9px;background:#2b2927;color:#fff;font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;white-space:nowrap;transition:background .15s,color .15s,transform .15s}
+        .ob-composer-hint{margin-left:auto;font-size:11px;color:var(--o-faint);white-space:nowrap}
+        .ob-composer-send{padding:7px 16px;border:0;border-radius:9px;background:var(--o-solid);color:#fff;font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;white-space:nowrap;transition:background .15s,color .15s,transform .15s}
         .ob-composer-send:not(:disabled):active{transform:scale(.97)}
-        .ob-composer-send:disabled{background:#f1eee9;color:#a8a39b;cursor:default}
+        .ob-composer-send:disabled{background:var(--o-fill);color:var(--o-icon);cursor:default}
         .ob-thread-notice{margin:10px 2px 0;font-size:12px;font-weight:500;color:${GREEN}}
-        .ob-thread-error{margin:10px 2px 0;font-size:12px;color:#c5221f}
-        .ob-thread-error button{margin-left:6px;border:0;background:transparent;padding:0;font:inherit;font-weight:500;color:#c5221f;text-decoration:underline;cursor:pointer}
+        .ob-thread-error{margin:10px 2px 0;font-size:12px;color:light-dark(#c5221f, var(--o-red-d))}
+        .ob-thread-error button{margin-left:6px;border:0;background:transparent;padding:0;font:inherit;font-weight:500;color:light-dark(#c5221f, var(--o-red-d));text-decoration:underline;cursor:pointer}
         .ob-thread-empty{margin:18px 2px;font-size:12.5px;color:${MUTED}}
         .ob-thread-more{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-top:10px;padding:9px 0;border:1px solid ${BORDER};border-radius:10px;background:${CARD};font:inherit;font-size:12.5px;font-weight:500;color:${TEXT};cursor:pointer;transition:border-color .15s,background .15s}
-        .ob-thread-more:hover{border-color:#e3ded6;background:#faf9f7}
+        .ob-thread-more:hover{border-color:var(--o-line-soft);background:var(--o-fill)}
         .ob-thread-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:20px 0 4px}
         .ob-thread-count{font-size:12.5px;font-weight:500;color:${MUTED}}
-        .ob-seg-mini{display:inline-flex;gap:2px;padding:2px;border-radius:9px;background:#f7f5f2}
+        .ob-seg-mini{display:inline-flex;gap:2px;padding:2px;border-radius:9px;background:var(--o-hover)}
         .ob-seg-mini button{position:relative;border:0;background:transparent;padding:4px 11px;border-radius:7px;font:inherit;font-size:12px;font-weight:500;color:${MUTED};cursor:pointer;transition:color .15s}
         .ob-seg-mini button.is-on,.ob-seg-mini button:hover{color:${TEXT}}
         .ob-seg-mini button>span:last-child{position:relative;z-index:1}
@@ -2419,8 +2459,8 @@ export default function OptilexBoard({ embed = false }) {
         /* Échanges en cartes (réf. de carte de commentaire) : en-tête avatar · nom · ancienneté · ⋯, contenu aligné
            sur le nom, réponses reliées par un fil. Survol : la carte se pose un peu plus nettement. */
         .ob-thread{display:flex;flex-direction:column;gap:10px;margin-top:12px}
-        .ob-xc{padding:14px 16px 12px;border:1px solid #f1eee9;border-radius:18px;background:${CARD};box-shadow:0 1px 2px rgba(43,41,39,.021);transition:border-color .2s,box-shadow .2s}
-        .ob-xc:hover{border-color:#e8e4de;box-shadow:0 4px 14px rgba(43,41,39,.035)}
+        .ob-xc{padding:14px 16px 12px;border:1px solid var(--o-line-soft);border-radius:18px;background:${CARD};box-shadow:0 1px 2px rgba(43,41,39,.021);transition:border-color .2s,box-shadow .2s}
+        .ob-xc:hover{border-color:var(--o-line-soft);box-shadow:0 4px 14px rgba(43,41,39,.035)}
         .ob-xc-head{display:flex;align-items:center;gap:8px;min-height:30px}
         .ob-xc-head>:first-child{margin-right:2px}
         .ob-xc-author{font-size:13.5px;font-weight:500;color:${TEXT};white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -2428,13 +2468,13 @@ export default function OptilexBoard({ embed = false }) {
         .ob-xc-time{min-width:0;font-size:12px;color:${MUTED};white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
         .ob-xc-head .ob-menu{margin-left:auto}
         .ob-xc-in{padding-left:40px}
-        .ob-xc-text{margin-top:2px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13.5px;line-height:1.6;color:#55514b}
+        .ob-xc-text{margin-top:2px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13.5px;line-height:1.6;color:var(--o-ink-2)}
         .ob-xc-chip{display:inline-flex;align-items:center;gap:6px;margin:4px 0 6px;padding:3px 10px 3px 7px;border-radius:999px;font-size:12px;font-weight:500;white-space:nowrap}
         .ob-xc-chip .mi{transition:transform .35s cubic-bezier(.34,1.56,.64,1)}
         .ob-xc:hover .ob-xc-chip .mi{transform:rotate(-8deg) scale(1.08)}
-        .ob-xc-qual .wc-summary{margin:2px 0 0;border:0;border-radius:14px;background:#f7f5f2}
+        .ob-xc-qual .wc-summary{margin:2px 0 0;border:0;border-radius:14px;background:var(--o-hover)}
         .ob-xc-qual .wc-summary>div{padding:10px 14px}
-        .ob-xc-qual .wc-summary>div+div{border-top:1px solid #f1eee9}
+        .ob-xc-qual .wc-summary>div+div{border-top:1px solid var(--o-line-soft)}
         .ob-xc-qual .wc-summary dt{font-size:11px;color:${MUTED}}
         .ob-xc-foot{display:flex;align-items:flex-start;gap:10px;margin-top:10px}
         .ob-xc-foot .br{flex:1;margin-top:0}
@@ -2448,16 +2488,16 @@ export default function OptilexBoard({ embed = false }) {
         .ob-xr.is-fresh{animation:obFresh 1.8s cubic-bezier(.22,1,.36,1)}
         /* Message visé par une notification : un éclair, puis un trait qui reste (21/11/2026 : « pour vraiment voir celle sur laquelle venait la notification »). */
         .ob-xc.is-target,.ob-xr.is-target{scroll-margin:24px;animation:obTarget 2.8s cubic-bezier(.22,1,.36,1) .2s both}
-        @keyframes obTarget{0%,40%{background:#fbf1c2;border-color:#e9d98a;box-shadow:0 0 0 4px rgba(233,217,138,.35),inset 0 0 0 0 #e9d98a}100%{box-shadow:0 0 0 0 rgba(233,217,138,0),inset 3px 0 0 0 #e9d98a}}
-        @keyframes obFresh{0%{opacity:0;transform:translateY(-6px);background:#fbf1c2}18%{opacity:1;transform:none;background:#fbf1c2}100%{background:#faf9f7}}
+        @keyframes obTarget{0%,40%{background:light-dark(#fbf1c2, var(--o-yellow-bg-d));border-color:light-dark(#e9d98a, var(--o-yellow-bd-d));box-shadow:0 0 0 4px rgba(233,217,138,.35),inset 0 0 0 0 #e9d98a}100%{box-shadow:0 0 0 0 rgba(233,217,138,0),inset 3px 0 0 0 #e9d98a}}
+        @keyframes obFresh{0%{opacity:0;transform:translateY(-6px);background:light-dark(#fbf1c2, var(--o-yellow-bg-d))}18%{opacity:1;transform:none;background:light-dark(#fbf1c2, var(--o-yellow-bg-d))}100%{background:var(--o-fill)}}
         /* Réponse sous le message : une ligne de saisie avec son avatar et l'envoi en avion. */
         .ob-xi{overflow:hidden}
-        .ob-xi-box{display:flex;align-items:flex-end;gap:8px;margin-top:10px;padding:6px 6px 6px 8px;border:1px solid #e8e4de;border-radius:14px;background:${CARD};transition:border-color .15s,box-shadow .15s}
-        .ob-xi-box:focus-within{border-color:#d8d3cb;box-shadow:0 0 0 3px rgba(43,41,39,.05)}
+        .ob-xi-box{display:flex;align-items:flex-end;gap:8px;margin-top:10px;padding:6px 6px 6px 8px;border:1px solid var(--o-line-soft);border-radius:14px;background:${CARD};transition:border-color .15s,box-shadow .15s}
+        .ob-xi-box:focus-within{border-color:var(--o-line-strong);box-shadow:0 0 0 3px rgba(43,41,39,.05)}
         .ob-xi-box>:first-child{margin-bottom:4px}
         .ob-xi-box>:nth-child(2){flex:1;min-width:0}
         .ob-xi-ta{display:block;width:100%;box-sizing:border-box;min-height:30px;max-height:160px;padding:5px 2px;border:0;outline:0;resize:none;background:transparent;font:inherit;font-size:13.5px;line-height:1.5;color:${TEXT}}
-        .ob-xi-send{display:grid;place-items:center;flex-shrink:0;width:30px;height:30px;border:0;border-radius:50%;background:#2b2927;color:#fff;cursor:pointer;transition:background .15s,opacity .15s}
+        .ob-xi-send{display:grid;place-items:center;flex-shrink:0;width:30px;height:30px;border:0;border-radius:50%;background:var(--o-solid);color:#fff;cursor:pointer;transition:background .15s,opacity .15s}
         .ob-xi-send svg{transition:transform .35s cubic-bezier(.34,1.56,.64,1)}
         .ob-xi-send:hover:not(:disabled) svg{transform:translate(2px,-2px) rotate(-8deg)}
         .ob-xi-send:disabled{opacity:.3;cursor:default}
@@ -2465,9 +2505,9 @@ export default function OptilexBoard({ embed = false }) {
         .ob-xc .br-add{opacity:0;transition:opacity .15s,color .15s,border-color .15s}
         .ob-xc:hover .br-add,.ob-xc:focus-within .br-add,.ob-xc .br-add[aria-expanded="true"]{opacity:1}
         @media (hover:none){.ob-xc .br-add{opacity:1}}
-        .ob-composer.is-drag{border-color:#d8d3cb;background:#faf9f7}
-        .ob-composer.is-internal{border-color:#f8d4ba;background:#fffaf5}
-        .ob-composer.is-sales{border-color:#c9e0fa;background:#f8fbff}
+        .ob-composer.is-drag{border-color:var(--o-line-strong);background:var(--o-fill)}
+        .ob-composer.is-internal{border-color:light-dark(#f8d4ba, var(--o-peach-bd-d));background:light-dark(#fffaf5, var(--o-peach-bg-d))}
+        .ob-composer.is-sales{border-color:light-dark(#c9e0fa, var(--o-blue-bd-d));background:light-dark(#f8fbff, var(--o-blue-bg-d))}
         .ob-audience{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:8px 2px 0}
         .ob-audience .ca-scope{margin:0;flex:1;min-width:180px}
         .ob-xc-reply{display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;padding:2px 0;font:inherit;font-size:12.5px;font-weight:500;color:${MUTED};cursor:pointer;transition:color .15s}
@@ -2485,73 +2525,73 @@ export default function OptilexBoard({ embed = false }) {
         .ob-stack{display:inline-flex;flex-shrink:0}
         .ob-stack>span{display:block;margin-left:-7px;border-radius:50%;box-shadow:0 0 0 2px ${CARD}}
         .ob-stack>span:first-child{margin-left:0}
-        .ob-xt{margin-top:12px;padding-top:12px;border-top:1px solid #f4f2ee}
+        .ob-xt{margin-top:12px;padding-top:12px;border-top:1px solid var(--o-line-soft)}
         .ob-xt-sum{display:flex;align-items:center;gap:10px;border:0;background:transparent;padding:0;font:inherit;font-size:12.5px;color:${MUTED};cursor:pointer;text-align:left}
         .ob-xt-sum b{font-weight:500;color:${TEXT}}
         .ob-xt-sum>svg{flex-shrink:0;transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
         .ob-xt-sum[aria-expanded="true"]>svg{transform:rotate(180deg)}
         .ob-xt-sum:hover b{color:${NAVY}}
         .ob-xt-list{display:flex;flex-direction:column;gap:8px;padding:8px 0 0 30px;overflow:hidden}
-        .ob-xr{position:relative;padding:10px 12px;border:1px solid #f4f2ee;border-radius:14px;background:#faf9f7}
-        .ob-xr::before{content:"";position:absolute;left:-20px;top:-8px;width:14px;height:31px;border-left:1.5px solid #e8e4de;border-bottom:1.5px solid #e8e4de;border-bottom-left-radius:10px}
-        .ob-xr:not(:last-child)::after{content:"";position:absolute;left:-20px;top:22px;bottom:-9px;border-left:1.5px solid #e8e4de}
+        .ob-xr{position:relative;padding:10px 12px;border:1px solid var(--o-line-soft);border-radius:14px;background:var(--o-fill)}
+        .ob-xr::before{content:"";position:absolute;left:-20px;top:-8px;width:14px;height:31px;border-left:1.5px solid var(--o-line-soft);border-bottom:1.5px solid var(--o-line-soft);border-bottom-left-radius:10px}
+        .ob-xr:not(:last-child)::after{content:"";position:absolute;left:-20px;top:22px;bottom:-9px;border-left:1.5px solid var(--o-line-soft)}
         .ob-xr .ob-xc-head{min-height:24px}
         .ob-xr-in{padding-left:31px}
-        .ob-dot{display:inline-block;flex-shrink:0;width:3px;height:3px;border-radius:50%;background:#d8d3cb}
+        .ob-dot{display:inline-block;flex-shrink:0;width:3px;height:3px;border-radius:50%;background:var(--o-line-strong)}
         .ob-msg-edit{margin-top:6px;border:1px solid ${BORDER};border-radius:10px;background:${CARD};transition:border-color .16s,box-shadow .16s}
-        .ob-msg-edit:focus-within{border-color:#d8d3cb;box-shadow:0 0 0 3px rgba(43,41,39,.05)}
+        .ob-msg-edit:focus-within{border-color:var(--o-line-strong);box-shadow:0 0 0 3px rgba(43,41,39,.05)}
         .ob-msg-edit .ob-composer-ta{min-height:0;padding:10px 12px 6px}
         .ob-msg-edit .ob-msg-panel-bar{padding:0 8px 8px}
-        .ob-msg-panel{margin-top:10px;padding:12px;border:1px solid ${BORDER};border-radius:10px;background:#faf9f7}
+        .ob-msg-panel{margin-top:10px;padding:12px;border:1px solid ${BORDER};border-radius:10px;background:var(--o-fill)}
         .ob-msg-panel-bar{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:8px}
-        .ob-msg-confirm{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:8px;padding:8px 10px;border-radius:9px;background:#fdf2f1;font-size:12.5px;font-weight:500;color:${TEXT}}
+        .ob-msg-confirm{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:8px;padding:8px 10px;border-radius:9px;background:light-dark(#fdf2f1, var(--o-red-bg-d));font-size:12.5px;font-weight:500;color:${TEXT}}
         .ob-msg-confirm>span{margin-right:auto}
-        .ob-confirm{border:1px solid #d6d4f6;background:#f6f5fd;border-radius:14px;padding:12px 14px;margin-bottom:14px}
-        .ob-confirm-title{font-size:13px;font-weight:500;color:#4a3fc4}
+        .ob-confirm{border:1px solid light-dark(#d6d4f6, var(--o-lilac-bd-d));background:light-dark(#f6f5fd, var(--o-lilac-bg-d));border-radius:14px;padding:12px 14px;margin-bottom:14px}
+        .ob-confirm-title{font-size:13px;font-weight:500;color:light-dark(#4a3fc4, var(--o-lilac-d))}
         .ob-confirm-sub{font-size:12px;color:${MUTED};margin-top:2px}
         .ob-confirm-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
         .ob-confirm-date{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:${TEXT}}
-        .ob-confirm-date input{height:32px;box-sizing:border-box;padding:0 8px;border:1px solid #e3ded6;border-radius:10px;background:${CARD};font:inherit;font-size:12.5px;color:${TEXT};outline:0;transition:border-color .15s,box-shadow .15s}
-        .ob-confirm-date input:focus{border-color:#d8d3cb;box-shadow:0 0 0 3px rgba(43,41,39,.05)}
+        .ob-confirm-date input{height:32px;box-sizing:border-box;padding:0 8px;border:1px solid var(--o-line-soft);border-radius:10px;background:${CARD};font:inherit;font-size:12.5px;color:${TEXT};outline:0;transition:border-color .15s,box-shadow .15s}
+        .ob-confirm-date input:focus{border-color:var(--o-line-strong);box-shadow:0 0 0 3px rgba(43,41,39,.05)}
         .ob-confirm-btn{display:inline-flex;align-items:center;height:32px;box-sizing:border-box;padding:0 14px;border-radius:10px;transition:background .15s,border-color .15s,transform .15s cubic-bezier(.22,1,.36,1)}
         .ob-confirm-btn:active:not(:disabled){transform:scale(.97)}
-        .ob-confirm-btn.ob-btn-ghost:hover:not(:disabled){border-color:#d8d3cb;background:#fdfcfb}
+        .ob-confirm-btn.ob-btn-ghost:hover:not(:disabled){border-color:var(--o-line-strong);background:var(--o-fill)}
         .ob-confirm-btn:focus-visible{outline:2px solid ${TEXT};outline-offset:2px}
-        .ob-confirm-sep{width:1px;height:20px;margin:0 4px;background:#d6d4f6}
-        .ob-confirm-error{margin-top:8px;padding:7px 10px;border-radius:10px;background:#fde6e6;color:#c5221f;font-size:12px}
+        .ob-confirm-sep{width:1px;height:20px;margin:0 4px;background:light-dark(#d6d4f6, var(--o-lilac-bd-d))}
+        .ob-confirm-error{margin-top:8px;padding:7px 10px;border-radius:10px;background:light-dark(#fde6e6, var(--o-red-bg-d));color:light-dark(#c5221f, var(--o-red-d));font-size:12px}
         @media (max-width:520px){.ob-confirm-sep{display:none}}
         .ob-btn-ghost{padding:6px 12px;border:1px solid ${BORDER};border-radius:8px;background:${CARD};color:${TEXT};font:inherit;font-size:12.5px;font-weight:500;cursor:pointer}
-        .ob-btn-ghost:hover{border-color:#e3ded6}
+        .ob-btn-ghost:hover{border-color:var(--o-line-soft)}
         .ob-btn-danger{padding:6px 12px;border:0;border-radius:8px;background:#c5221f;color:#fff;font:inherit;font-size:12.5px;font-weight:500;cursor:pointer}
         .ob-btn-danger:disabled{opacity:.6;cursor:default}
         .ob-menu{position:relative;display:inline-flex}
-        .ob-menu-btn{display:grid;place-items:center;width:28px;height:24px;border:0;background:transparent;padding:0;color:#a8a39b;cursor:pointer;transition:color .15s}
+        .ob-menu-btn{display:grid;place-items:center;width:28px;height:24px;border:0;background:transparent;padding:0;color:var(--o-icon);cursor:pointer;transition:color .15s}
         .ob-menu-btn svg{transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
         .ob-menu-btn:hover,.ob-menu-btn[aria-expanded="true"]{color:${NAVY}}
         .ob-menu-btn:hover svg{transform:scale(1.18)}
         .ob-menu-pop{position:absolute;right:0;top:calc(100% + 4px);z-index:20;min-width:200px;padding:5px;border:1px solid ${BORDER};border-radius:14px;background:${CARD};box-shadow:0 14px 34px rgba(28,27,25,.10), 0 2px 6px rgba(28,27,25,.04);transform-origin:top right}
         .ob-menu-item{display:flex;align-items:center;gap:9px;width:100%;padding:8px 10px;border:0;border-radius:7px;background:transparent;font:inherit;font-size:12.5px;font-weight:500;color:${TEXT};text-align:left;cursor:pointer}
         .ob-menu-item svg{color:${MUTED}}
-        .ob-menu-item:hover{background:#f7f5f2}
-        .ob-menu-item.is-danger,.ob-menu-item.is-danger svg{color:#c5221f}
-        .ob-menu-item.is-danger:hover{background:#fde6e6}
+        .ob-menu-item:hover{background:var(--o-hover)}
+        .ob-menu-item.is-danger,.ob-menu-item.is-danger svg{color:light-dark(#c5221f, var(--o-red-d))}
+        .ob-menu-item.is-danger:hover{background:light-dark(#fde6e6, var(--o-red-bg-d))}
         /* Barre de filtres : une carte, une ligne par famille, un libellé par ligne. */
         .ob-filters{container-type:inline-size;background:${CARD};border:1px solid ${BORDER};border-radius:22px;padding:3px 18px;margin-bottom:14px}
-        .ob-frow{display:flex;align-items:center;flex-wrap:wrap;gap:10px 12px;padding:10px 0}
-        .ob-frows{border-top:1px solid #f1eee9}
-        .ob-frow--alerts{border-top:1px solid #f1eee9}
-        .ob-frows>.ob-frow+.ob-frow{border-top:1px solid #f1eee9}
-        .ob-flabel{flex:0 0 56px;font-size:10.5px;font-weight:500;letter-spacing:.09em;text-transform:uppercase;color:#a8a39b}
+        .ob-frow{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:8px 0}
+        .ob-frows{border-top:1px solid var(--o-line-soft)}
+        .ob-frow--alerts{border-top:1px solid var(--o-line-soft)}
+        .ob-frows>.ob-frow+.ob-frow{border-top:1px solid var(--o-line-soft)}
+        .ob-flabel{flex:0 0 56px;font-size:10.5px;font-weight:500;letter-spacing:.09em;text-transform:uppercase;color:var(--o-icon)}
         .ob-fgroup{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
         /* Météo et Affiner restent chacun sur leur ligne (dev 16/11/2026) : côte à côte, Affiner partait tout à droite. */
         .ob-n{font-size:11px;font-weight:500;color:${MUTED};font-variant-numeric:tabular-nums;transition:color .18s}
         /* États : contrôle segmenté, la pastille marine glisse d'un onglet à l'autre. */
-        .ob-seg{display:inline-flex;align-items:center;flex-wrap:wrap;gap:2px;padding:3px;background:#ebe8e3;border-radius:12px}
-        .ob-seg-btn{position:relative;border:0;background:transparent;border-radius:9px;padding:6px 12px;font:inherit;font-size:12.5px;font-weight:500;color:#55514b;cursor:pointer;white-space:nowrap;transition:background .16s,color .18s}
-        .ob-seg-btn:not(.is-on):hover{background:rgba(255,255,255,.55)}
-        .ob-seg-btn.is-on{color:#1c1b19}
-        .ob-seg-btn.is-on .ob-n{color:#8b867e}
-        .ob-seg-pill{position:absolute;inset:0;background:#fff;border-radius:9px;z-index:0;box-shadow:0 1px 2px rgba(43,41,39,.06),0 0 0 1px rgba(43,41,39,.04)}
+        .ob-seg{display:inline-flex;align-items:center;flex-wrap:wrap;gap:2px;padding:3px;background:var(--o-fill);border-radius:12px}
+        .ob-seg-btn{position:relative;border:0;background:transparent;border-radius:9px;padding:6px 12px;font:inherit;font-size:12.5px;font-weight:500;color:var(--o-ink-2);cursor:pointer;white-space:nowrap;transition:background .16s,color .18s}
+        .ob-seg-btn:not(.is-on):hover{background:light-dark(rgba(255,255,255,.55), var(--o-hover))}
+        .ob-seg-btn.is-on{color:var(--o-ink)}
+        .ob-seg-btn.is-on .ob-n{color:var(--o-ink-3)}
+        .ob-seg-pill{position:absolute;inset:0;background:var(--o-card);border-radius:9px;z-index:0;box-shadow:0 1px 2px rgba(43,41,39,.06),0 0 0 1px rgba(43,41,39,.04)}
         .ob-seg-txt{position:relative;z-index:1;display:flex;align-items:center;gap:7px}
         /* Icônes des onglets : rebond à l'activation, un geste propre à chacune au survol. */
         .ob-tab-ic{flex-shrink:0;margin-right:-1px;overflow:visible;transition:color .18s}
@@ -2575,11 +2615,11 @@ export default function OptilexBoard({ embed = false }) {
         .ob-seg-btn:hover .ob-ti-gavel{animation:obTiStrike .6s cubic-bezier(.34,1.3,.64,1)}
         /* Météo : puces à bascule, l'icône se redresse au survol. */
         .ob-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;border:1px solid ${BORDER};background:${CARD};color:${TEXT};font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;white-space:nowrap;transition:background .18s,border-color .18s,color .18s}
-        .ob-chip:not(.is-on):hover{background:#f7f5f2;border-color:#e3ded6}
+        .ob-chip:not(.is-on):hover{background:var(--o-hover);border-color:var(--o-line-soft)}
         .ob-chip-ic{display:inline-flex;transition:transform .32s cubic-bezier(.34,1.56,.64,1)}
         .ob-chip:hover .ob-chip-ic{transform:translateY(-1px) scale(1.14)}
         /* Clients repêchés (dev 17/11/2026) : l'encart de la fenêtre météo, la bouée qui arrive puis tangue au survol. */
-        .ob-repeche{display:flex;align-items:center;gap:10px;margin:0 0 18px;padding:10px 14px;border:1px solid #c3ebd3;border-radius:12px;background:#e2f6ea;color:#0b7a4b;font-size:13px;font-weight:500;line-height:1.4}
+        .ob-repeche{display:flex;align-items:center;gap:10px;margin:0 0 18px;padding:10px 14px;border:1px solid light-dark(#c3ebd3, var(--o-green-bd-d));border-radius:12px;background:light-dark(#e2f6ea, var(--o-green-bg-d));color:light-dark(#0b7a4b, var(--o-green-d));font-size:13px;font-weight:500;line-height:1.4}
         .ob-repeche-ic{display:inline-flex;color:${TEXT};animation:obBuoyIn .7s cubic-bezier(.34,1.56,.64,1) both}
         @keyframes obBuoyIn{from{opacity:0;transform:translateY(5px) rotate(-30deg)}to{opacity:1;transform:none}}
         @keyframes obBuoySway{0%,100%{transform:none}30%{transform:rotate(-14deg)}65%{transform:rotate(9deg)}}
@@ -2588,9 +2628,9 @@ export default function OptilexBoard({ embed = false }) {
         @media (prefers-reduced-motion:reduce){.ob-repeche-ic,.ob-chip:hover .ob-buoy-ring,.ob-repeche:hover .ob-buoy-ring{animation:none}}
         /* Menus : rectangle arrondi, la flèche pivote à l'ouverture. */
         .ob-trigger{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:10px;border:1px solid ${BORDER};background:${CARD};color:${TEXT};font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;white-space:nowrap;transition:background .16s,border-color .16s,color .16s}
-        .ob-trigger:not(.is-on):not(:disabled):hover{background:#f7f5f2;border-color:#e3ded6}
+        .ob-trigger:not(.is-on):not(:disabled):hover{background:var(--o-hover);border-color:var(--o-line-soft)}
         .ob-trigger.is-open{border-color:${NAVY}}
-        .ob-trigger.is-on{background:#2b2927;border-color:${NAVY};color:#fff}
+        .ob-trigger.is-on{background:var(--o-solid);border-color:${NAVY};color:#fff}
         .ob-trigger:disabled{opacity:.55;cursor:default;color:${MUTED}}
         .ob-trigger>svg:first-child{transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
         .ob-trigger:not(:disabled):hover>svg:first-child{transform:translateY(-1px) scale(1.1)}
@@ -2599,15 +2639,15 @@ export default function OptilexBoard({ embed = false }) {
         /* Filtres posés : une étiquette par filtre. */
         .ob-toolbar{display:flex;align-items:center;gap:12px;margin-bottom:12px;min-height:38px}
         .ob-left{display:flex;align-items:center;gap:10px;margin-right:8px}
-        .ob-left>span{font-size:10.5px;font-weight:500;line-height:1.25;letter-spacing:.08em;text-transform:uppercase;color:#a8a39b;text-align:right}
+        .ob-left>span{font-size:10.5px;font-weight:500;line-height:1.25;letter-spacing:.08em;text-transform:uppercase;color:var(--o-icon);text-align:right}
         .ob-left-label{display:block;max-width:112px}
         .ob-left-text{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;will-change:transform,opacity}
         .ob-active{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;flex:1;min-width:0;padding:0 4px}
-        .ob-tag{display:inline-flex;align-items:center;gap:6px;padding:3px 4px 3px 10px;border-radius:999px;background:#f4f2ee;color:${TEXT};font-size:12px;font-weight:500;white-space:nowrap}
+        .ob-tag{display:inline-flex;align-items:center;gap:6px;padding:3px 4px 3px 10px;border-radius:999px;background:var(--o-fill);color:${TEXT};font-size:12px;font-weight:500;white-space:nowrap}
         .ob-tag small{font-size:11px;font-weight:500;color:${MUTED}}
         .ob-tag button{display:grid;place-items:center;width:18px;height:18px;border:0;border-radius:50%;background:transparent;color:${MUTED};cursor:pointer;transition:background .14s,color .14s}
-        .ob-tag button:hover{background:#e8e4de;color:${TEXT}}
-        .ob-clear{border:0;background:transparent;padding:0 4px;color:#55514b;font:inherit;font-size:12px;font-weight:500;cursor:pointer}
+        .ob-tag button:hover{background:var(--o-track);color:${TEXT}}
+        .ob-clear{border:0;background:transparent;padding:0 4px;color:var(--o-ink-2);font:inherit;font-size:12px;font-weight:500;cursor:pointer}
         /* Tableau : une carte ; l'ascenseur vit dedans (pas de piste, pouce fin et arrondi), commence sous
            l'en-tête collant (40 px) et s'arrête avant les coins arrondis. */
         .ob-table-wrap{background:${CARD};border:1px solid ${BORDER};border-radius:14px;overflow:auto;max-height:calc(100vh - 190px)}
@@ -2616,19 +2656,19 @@ export default function OptilexBoard({ embed = false }) {
         .ob-table-wrap::-webkit-scrollbar-track{background:transparent}
         .ob-table-wrap::-webkit-scrollbar-track:vertical{margin:40px 0 10px}
         .ob-table-wrap::-webkit-scrollbar-track:horizontal{margin:0 12px}
-        .ob-table-wrap::-webkit-scrollbar-thumb{background-color:#e3ded6;border:4px solid transparent;border-radius:999px;background-clip:padding-box}
-        .ob-table-wrap:hover::-webkit-scrollbar-thumb{background-color:#cfc9c0}
-        .ob-table-wrap::-webkit-scrollbar-thumb:hover{background-color:#a8a39b}
+        .ob-table-wrap::-webkit-scrollbar-thumb{background-color:var(--o-line-soft);border:4px solid transparent;border-radius:999px;background-clip:padding-box}
+        .ob-table-wrap:hover::-webkit-scrollbar-thumb{background-color:var(--o-line-strong)}
+        .ob-table-wrap::-webkit-scrollbar-thumb:hover{background-color:var(--o-icon)}
         .ob-table-wrap::-webkit-scrollbar-corner{background:transparent}
-        @supports not selector(::-webkit-scrollbar){.ob-table-wrap{scrollbar-width:thin;scrollbar-color:#d8d3cb transparent}}
+        @supports not selector(::-webkit-scrollbar){.ob-table-wrap{scrollbar-width:thin;scrollbar-color:var(--o-line-strong) transparent}}
         .ob-row{cursor:pointer;transition:background .14s}
-        .ob-row:hover{background:#faf9f7}
-        .ob-row.is-sel{background:#f4f2ee}
+        .ob-row:hover{background:var(--o-fill)}
+        .ob-row.is-sel{background:var(--o-fill)}
                 .ob-edit{color:${MUTED};opacity:0;transition:opacity .16s}
         .ob-row:hover .ob-edit{opacity:.7}
         /* No show : une petite carte ; le fantôme flotte au-dessus de son ombre, cligne des yeux, fait « bouh » au survol. */
-        .ob-noshow{display:inline-flex;align-items:center;gap:6px;padding:2px 9px 2px 5px;border-radius:8px;background:#fdeeee;box-shadow:inset 0 0 0 1px #f7d4d1;color:#c5221f;font-size:11px;font-weight:500;white-space:nowrap;transition:background .18s,box-shadow .18s}
-        .ob-noshow:hover{background:#fbe2e0;box-shadow:inset 0 0 0 1px #f1bdb8}
+        .ob-noshow{display:inline-flex;align-items:center;gap:6px;padding:2px 9px 2px 5px;border-radius:8px;background:light-dark(#fdeeee, var(--o-red-bg-d));box-shadow:inset 0 0 0 1px light-dark(#f7d4d1, var(--o-red-bd-d));color:light-dark(#c5221f, var(--o-red-d));font-size:11px;font-weight:500;white-space:nowrap;transition:background .18s,box-shadow .18s}
+        .ob-noshow:hover{background:light-dark(#fbe2e0, var(--o-red-bg-d));box-shadow:inset 0 0 0 1px light-dark(#f1bdb8, var(--o-red-bd-d))}
         @keyframes obGhostFloat{0%,100%{transform:translateY(.4px) rotate(-4deg)}50%{transform:translateY(-2.4px) rotate(4deg)}}
         @keyframes obGhostShadow{0%,100%{transform:scaleX(1);opacity:.22}50%{transform:scaleX(.6);opacity:.09}}
         @keyframes obGhostBlink{0%,91%,100%{transform:scaleY(1)}94%{transform:scaleY(.12)}}
@@ -2686,7 +2726,16 @@ export default function OptilexBoard({ embed = false }) {
           </motion.div>
         )}
       </AnimatePresence>
-      <div style={{ fontSize: 24, fontWeight: 500, letterSpacing: "-0.02em", color: NAVY, marginBottom: 18 }}>Board Cabinet partenaire</div>
+      <div className="ob-head">
+        <div style={{ fontSize: 24, fontWeight: 500, letterSpacing: "-0.02em", color: NAVY }}>Board Cabinet partenaire</div>
+        {pageView === 'stats' && <StatisticsPeriod {...statsPeriod} />}
+      </div>
+      <div className="fst-root fst-embed ob-views">
+        <Segmented value={pageView} onChange={setPageView} label="Vue" options={VIEWS} />
+      </div>
+      {pageView === 'stats' && <BoardStatistics range={statsPeriod.range} />}
+      {/* Le tableau reste monté sous l'onglet Statistiques : filtres, défilement et fiche ouverte sont retrouvés au retour. */}
+      <div hidden={pageView === 'stats'}>
       {/* Barre de filtres (dev 28/10/2026 : « séparer les choses ») : trois familles nommées, chacune sa forme.
           États = contrôle segmenté (la pastille glisse d'un onglet à l'autre), Météo = puces à bascule,
           Affiner = menus. Le filtrage ne change pas : mêmes onglets, mêmes unions, mêmes menus qu'avant. */}
@@ -2742,7 +2791,7 @@ export default function OptilexBoard({ embed = false }) {
             <div className="ob-fgroup" role="group" aria-label="Météo client">
               {["5", "4", "3", "2", "1", "none"].map((b, i) => {
                 const st = b === "none"
-                  ? { label: "Non noté", bg: "#f4f2ee", fg: MUTED, dot: "#d8d3cb" }
+                  ? { label: "Non noté", bg: "var(--o-fill)", fg: MUTED, dot: "#d8d3cb" }
                   : { label: WEATHER[b].label, bg: WEATHER[b].bg, fg: WEATHER[b].color, dot: WEATHER[b].color };
                 const on = meteoFilter.includes(b);
                 return (
@@ -2834,7 +2883,7 @@ export default function OptilexBoard({ embed = false }) {
                   items={csmEntries.map((e) => ({
                     key: e.key, label: e.label, count: e.count, hint: e.csm && !e.csm.active ? "n'est plus CSM" : undefined,
                     icon: e.csm ? <CsmFace csm={e.csm} size={20} title="" />
-                      : <span style={{ width: 20, height: 20, borderRadius: "50%", border: "1.5px dashed #d8d3cb", flexShrink: 0 }} aria-hidden />,
+                      : <span style={{ width: 20, height: 20, borderRadius: "50%", border: "1.5px dashed var(--o-line-strong)", flexShrink: 0 }} aria-hidden />,
                   }))}
                   selected={csmSel}
                   onToggle={(k) => setCsmSel((p) => (p.includes(k) ? p.filter((x) => x !== k) : [...p, k]))}
@@ -2893,7 +2942,7 @@ export default function OptilexBoard({ embed = false }) {
               <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
             </svg>
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un client…"
-              onFocus={(e) => { e.target.style.borderColor = "#d8d3cb"; e.target.style.boxShadow = "0 0 0 4px rgba(43,41,39,.05)"; }}
+              onFocus={(e) => { e.target.style.borderColor = "var(--o-line-strong)"; e.target.style.boxShadow = "0 0 0 4px rgba(43,41,39,.05)"; }}
               onBlur={(e) => { e.target.style.borderColor = BORDER; e.target.style.boxShadow = "none"; }}
               style={{ ...inputStyle, width: 260, padding: "9px 12px 9px 33px", borderRadius: 11, transition: "border-color 0.18s, box-shadow 0.18s" }} />
           </span>
@@ -2949,7 +2998,7 @@ export default function OptilexBoard({ embed = false }) {
                     </th>
                     <th style={th}><span style={thIn}><Scale {...thIc} />Contrat Opti'Lex</span></th>
                     <th style={{ ...th, cursor: "pointer", userSelect: "none" }} onClick={() => clickSort("onboarding")} title="Trier par date d'onboarding">
-                      <span style={thIn}><CalendarCheck {...thIc} />Onboarding<SortArrow dir={effectiveSort.col === "onboarding" ? effectiveSort.dir : null} /></span>
+                      <span style={thIn}><RefIcon name="calendar" {...thIc} strokeWidth={1.5} />Onboarding<SortArrow dir={effectiveSort.col === "onboarding" ? effectiveSort.dir : null} /></span>
                     </th>
                     <th style={th}></th>
                   </tr>
@@ -2969,11 +3018,11 @@ export default function OptilexBoard({ embed = false }) {
                   {filtered.length === 0 && (
                     <tr style={{ animation: "obRowIn 0.3s cubic-bezier(0.16,1,0.3,1) both" }}>
                       <td colSpan={8} style={{ ...td, textAlign: "center", padding: "52px 0" }}>
-                        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#d8d3cb" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ marginBottom: 8 }}>
+                        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="var(--o-faint)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ marginBottom: 8 }}>
                           <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
                         </svg>
                         <div style={{ fontSize: 13.5, fontWeight: 500, color: MUTED }}>Aucun client</div>
-                        <div style={{ fontSize: 12, color: "#c9c4bc", marginTop: 3 }}>Modifiez vos filtres ou votre recherche.</div>
+                        <div style={{ fontSize: 12, color: "var(--o-faint)", marginTop: 3 }}>Modifiez vos filtres ou votre recherche.</div>
                       </td>
                     </tr>
                   )}
@@ -2991,6 +3040,8 @@ export default function OptilexBoard({ embed = false }) {
         )}
       </div>
 
+      </div>
+
       <BoardCsmContext.Provider value={csmContext}>
       <AnimatePresence>
         {selRow && <DetailPanel key="detail" row={selRow} onClose={closeDetail} reload={reloadBoard} reloadRatings={() => { mutSeq.current += 1; reloadBoard(); }} patch={patch} changeEtat={changeEtat} etatHistVersion={etatHistVersion} recordMeteo={recordMeteo} meteoHistVersion={meteoHistVersion} />}
@@ -3005,7 +3056,7 @@ export default function OptilexBoard({ embed = false }) {
 function OptilexAlertBadge() {
   return (
     <span title="RDV d'intégration à venir, mais le contrat Opti'Lex n'est pas signé"
-      style={{ display: "inline-flex", alignItems: "center", gap: 4, marginTop: 4, padding: "2px 7px", borderRadius: 10, background: "#fde9da", color: "#c2500e", fontSize: 10.5, fontWeight: 500, whiteSpace: "nowrap" }}>
+      style={{ display: "inline-flex", alignItems: "center", gap: 4, marginTop: 4, padding: "2px 7px", borderRadius: 10, background: "light-dark(#fde9da, var(--o-peach-bg-d))", color: "light-dark(#c2500e, var(--o-peach-d))", fontSize: 10.5, fontWeight: 500, whiteSpace: "nowrap" }}>
       <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
         <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" /><line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" />
       </svg>
@@ -3019,7 +3070,7 @@ function OptilexAlertBadge() {
 function IntegrationOverdueBadge() {
   return (
     <span title="RDV d'intégration en retard : la date est passée mais il n'a pas été marqué « effectué »"
-      style={{ display: "inline-flex", alignItems: "center", gap: 4, marginTop: 4, padding: "2px 7px", borderRadius: 10, background: "#fde6e6", color: "#c0392b", fontSize: 10.5, fontWeight: 500, whiteSpace: "nowrap" }}>
+      style={{ display: "inline-flex", alignItems: "center", gap: 4, marginTop: 4, padding: "2px 7px", borderRadius: 10, background: "light-dark(#fde6e6, var(--o-red-bg-d))", color: "light-dark(#c0392b, var(--o-red-d))", fontSize: 10.5, fontWeight: 500, whiteSpace: "nowrap" }}>
       <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
         <circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15 14" />
       </svg>
@@ -3195,16 +3246,18 @@ const ROCKET = <>
   <path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0" /><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
 </>;
 
-// Fusée pleine, de profil, tournée vers le rendez-vous (comme l'avion d'une carte d'embarquement) : coque effilée,
-// deux ailerons, hublot, et une petite flamme qui vacille.
-const ROCKET_SIDE = <>
-  <path className="ob-tk-flame" d="M3.6 12c-1.3-.9-2.4-.8-3.1 0 .7.8 1.8.9 3.1 0Z" fill="#f59e0b" />
-  <path d="M7.6 9.4 5.5 5.6c-.3-.5 0-1 .6-1h2.4c.5 0 .9.2 1.2.6l2.9 3.9Z" fill="currentColor" />
-  <path d="M7.6 14.6 5.5 18.4c-.3.5 0 1 .6 1h2.4c.5 0 .9-.2 1.2-.6l2.9-3.9Z" fill="currentColor" />
-  <path d="M3.4 12c0-1.9 4.2-3.4 9.6-3.4 3.9 0 7 1.2 9 3.1a.4.4 0 0 1 0 .6c-2 1.9-5.1 3.1-9 3.1-5.4 0-9.6-1.5-9.6-3.4Z" fill="currentColor" />
-  <circle cx="15.4" cy="12" r="1.55" fill="#fff" />
-  <path d="M5.4 12h4" stroke="#fff" strokeOpacity=".35" strokeWidth="1" strokeLinecap="round" />
+// Fusée de la ligne du billet (dev 08/12/2026 : « ces SVG pourraient être beaucoup mieux », puis « ça ne donne pas
+// l'image épurée qu'on a tout au long ») : de profil, tournée vers le rendez-vous, au même trait que les pictos de
+// l'application (une seule famille dans le billet). Fuselage, hublot, deux ailerons, poussée qui vacille au survol.
+const ROCKET_LINE = <>
+  <path className="ob-tk-flame" d="M5.6 10.5c-1.4.3-2.5.8-3.3 1.5.8.7 1.9 1.2 3.3 1.5" />
+  <path d="M8.5 8.8h7c3.9 0 7 1.8 8.5 3.2-1.5 1.4-4.6 3.2-8.5 3.2h-7z" />
+  <circle cx="16.6" cy="12" r="1.3" />
+  <path d="M12.6 8.8 10 5H6.8l1.7 3.8" /><path d="M12.6 15.2 10 19H6.8l1.7-3.8" />
 </>;
+// État « réalisé » au centre du billet : la pastille des autres états (« Prévu », « À clôturer »…), en vert. `true`
+// garde l'ancien tampon, le temps que le dev tranche sur la planche ; la branche perdante part avant le commit.
+const DONE_MARK_SEAL = false;
 // Pictogramme de chaque statut du billet : à clôturer = drapeau d'arrivée à damier.
 const TK_STATUS_ICONS = {
   plan: <><rect x="3" y="4.5" width="18" height="16" rx="2.5" /><path d="M8 2.5v4M16 2.5v4M3 9.5h18" /><path d="M12 12.8v2.8l1.9 1.2" /></>,
@@ -3231,7 +3284,7 @@ function OnboardingCard({ row, holdCut = false, onStart, onManualDone, onResched
   const todayParis = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
   const plannedDay = date ? String(date).slice(0, 10) : "";
   const pending = !!row.onboarding_reschedule_pending && !done;
-  const status = done ? { label: "Réalisé", tone: "done", icon: "done" }
+  const status = done ? { label: "Onboardé", tone: "done", icon: "done" }
     : pending ? { label: "À recaler", tone: "warn", icon: "recaler", title: row.onboarding_reschedule_note || "Sans date pour le moment" }
     : !date ? { label: "Sans date", tone: "idle", icon: "idle" }
     : plannedDay < todayParis ? { label: "À clôturer", tone: "warn", icon: "close", title: "La date est passée : lancez le parcours pour le clôturer" }
@@ -3239,13 +3292,14 @@ function OnboardingCard({ row, holdCut = false, onStart, onManualDone, onResched
   const from = wallParts(row.owner_signed_at);
   const to = wallParts(done ? doneDate : date);
   const total = from && to ? Math.round((to.day - from.day) / 86400000) : null;
+  // L'intégration Opti'Lex n'existe plus (dev 08/12/2026) : seuls les deux lancements restent.
   const rdv = [
-    ["Intégration Opti'Lex", row.rdv_lancement_date, row.rdv_lancement_done, null, "rdv_lancement_done", null],
     ["Lancement fiscal", launchDate(row, "fiscal"), row.rdv_fiscal_done, "fiscal", "rdv_fiscal_done", row.fiscal_url],
     ["Lancement social", launchDate(row, "social"), row.rdv_social_done, "social", "rdv_social_done", row.social_url],
   ];
   // Reprogrammable tant qu'il n'est pas réalisé, no show et « à recaler » compris (réunion du 27/11/2026).
   const host = canRescheduleOnboarding(row) ? hostInfo?.host : null;
+  const sealedWhenTorn = DONE_MARK_SEAL && done;
   // No show du rendez-vous prévu : déjà noté quand le dernier no show qualifié (champ `no_show` du board) est ce jour-là.
   const canNoShow = !!onNoShow && !done && !!plannedDay;
   const noShowNoted = canNoShow && String(row.no_show?.day || "").slice(0, 10) === plannedDay;
@@ -3322,7 +3376,7 @@ function OnboardingCard({ row, holdCut = false, onStart, onManualDone, onResched
                 <feDropShadow dx="0" dy="10" stdDeviation="11" floodColor="#1c1b19" floodOpacity="0.09" />
               </filter>
             </defs>
-            <path d={shapePath} fill="#fff" stroke="rgba(43,41,39,.091)" strokeWidth="1" filter={`url(#${shadowId})`} />
+            <path d={shapePath} style={{ fill: "var(--o-card)", stroke: "var(--o-line-soft)" }} strokeWidth="1" filter={`url(#${shadowId})`} />
           </svg>
         )}
         <div className="ob-tk-top">
@@ -3330,7 +3384,7 @@ function OnboardingCard({ row, holdCut = false, onStart, onManualDone, onResched
           <div className="ob-tk-line">
             <span>Signature</span><i className="ob-tk-o" />
             <span className="ob-tk-dots" />
-            <svg className="ob-tk-rocket" width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">{ROCKET_SIDE}</svg>
+            <svg className="ob-tk-rocket" width="26" height="18" viewBox="1 3 26 18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ROCKET_LINE}</svg>
             <span className="ob-tk-dots" />
             <i className="ob-tk-o is-full" /><span>Onboarding</span>
           </div>
@@ -3340,22 +3394,25 @@ function OnboardingCard({ row, holdCut = false, onStart, onManualDone, onResched
               <span className="ob-tk-city">Signature du<br />contrat Owner</span>
             </div>
             <div className="ob-tk-mid">
-              {!(done && stubGone) && total != null && total >= 0 && <span className="ob-tk-dur">{total === 0 ? "le jour même" : `${total} jour${total > 1 ? "s" : ""}`}</span>}
-              {done && stubGone ? (
+              {!(sealedWhenTorn && stubGone) && total != null && total >= 0 && <span className="ob-tk-dur">{total === 0 ? "le jour même" : `${total} jour${total > 1 ? "s" : ""}`}</span>}
+              {sealedWhenTorn && stubGone ? (
                 // Le tampon s'écrase sur le billet (grand, incliné, transparent → posé), puis s'enfonce un peu.
                 <motion.span className="ob-tk-seal" initial={justDone ? { opacity: 0, scale: 2.1, rotate: -32 } : false}
                   animate={justDone ? { opacity: [0, 1, 1], scale: [2.1, 0.9, 1], rotate: [-32, -11, -12] } : { opacity: 1, scale: 1, rotate: -12 }}
                   transition={{ duration: 0.55, times: [0, 0.62, 1], ease: [0.2, 0.8, 0.3, 1], delay: justDone ? 0.4 : 0 }}>
-                  <OnboardedSeal date={doneDate} size={88} />
+                  <OnboardedSeal date={doneDate} size={96} />
                 </motion.span>
               ) : (
-                <span className={`ob-tk-status is-${status.tone}`} title={status.title}>
+                // La pastille d'état reste à sa place d'un état à l'autre. Réalisé sous les yeux : elle rebondit une
+                // fois quand la souche est tombée (réussite rare) ; rien en mouvement réduit.
+                <motion.span className={`ob-tk-status is-${status.tone}`} title={status.title} initial={false}
+                  animate={done && stubGone && justDone && !reduce ? { scale: [1, 1.24, 1] } : { scale: 1 }}
+                  transition={{ duration: 0.5, times: [0, 0.4, 1], ease: [0.22, 1, 0.36, 1], delay: 0.35 }}>
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{TK_STATUS_ICONS[status.icon]}</svg>
                   {status.label}
-                </span>
+                </motion.span>
               )}
-              {/* Réalisé : la durée passe sous le tampon. */}
-              {done && stubGone && total != null && total >= 0 && <span className="ob-tk-dur">{total === 0 ? "le jour même" : `${total} jour${total > 1 ? "s" : ""}`}</span>}
+              {sealedWhenTorn && stubGone && total != null && total >= 0 && <span className="ob-tk-dur">{total === 0 ? "le jour même" : `${total} jour${total > 1 ? "s" : ""}`}</span>}
             </div>
             <div className="is-right">
               <span className="ob-tk-code-big">{to ? to.label : "À fixer"}</span>
@@ -3364,19 +3421,24 @@ function OnboardingCard({ row, holdCut = false, onStart, onManualDone, onResched
           </div>
           <div className="ob-tk-times">
             <div><strong>{from ? capFirst(from.weekday) : "—"}</strong><span>{fullDay(from)}</span></div>
-            <div className="is-right"><strong>{to ? to.time || capFirst(to.weekday) : pending ? "À recaler" : "—"}</strong><span>{to ? `${capFirst(to.weekday)} ${fullDay(to)}` : "pas de date"}</span></div>
+            <div className="is-right"><strong>{to ? to.time || capFirst(to.weekday) : pending ? "À recaler" : "—"}</strong><span>{to ? (to.time ? `${capFirst(to.weekday)} ${fullDay(to)}` : fullDay(to)) : "pas de date"}</span></div>
           </div>
-          {/* Le bandeau : qui anime, la visio, le lien que le client utilise, le dossier. */}
-          <div className="ob-tk-band">
-            <div><span>Animateur</span><strong>{host ? <><HostFace name={host.name} photo={host.photo} size={18} />{host.name}</> : "—"}</strong></div>
-            <div><span>Visio</span><strong>{row.onboarding_meet_link && !done
-              ? <a href={row.onboarding_meet_link} target="_blank" rel="noreferrer">Rejoindre <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17 17 7M8 7h9v9" /></svg></a>
-              : "—"}</strong></div>
-            <div><span>Lien du client</span><strong>{row.onboarding_url && !done
-              ? <CopyButton value={row.onboarding_url} label="le lien de prise de rendez-vous du client">Copier</CopyButton>
-              : "—"}</strong></div>
-            <div><span>Dossier</span><strong>{row.numero_client || "—"}</strong></div>
-          </div>
+          {/* Le bandeau : qui anime, la visio, le lien que le client utilise, le dossier. Il décrit le rendez-vous
+              d'onboarding à venir : sans animateur, sans visio et sans lien (onboarding réalisé, ou rien de posé), il
+              n'a rien à montrer et ne s'affiche pas (dev 08/12/2026 : « les informations sont tout le temps vides ici »,
+              « voire même sûrement le retirer ») ; le numéro se lit déjà en tête de la fiche. */}
+          {!done && (host || row.onboarding_meet_link || row.onboarding_url) && (
+            <div className="ob-tk-band">
+              <div><span>Animateur</span><strong>{host ? <><HostFace name={host.name} photo={host.photo} size={18} />{host.name}</> : "—"}</strong></div>
+              <div><span>Visio</span><strong>{row.onboarding_meet_link
+                ? <a href={row.onboarding_meet_link} target="_blank" rel="noreferrer">Rejoindre <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17 17 7M8 7h9v9" /></svg></a>
+                : "—"}</strong></div>
+              <div><span>Lien du client</span><strong>{row.onboarding_url
+                ? <CopyButton value={row.onboarding_url} label="le lien de prise de rendez-vous du client">Copier</CopyButton>
+                : "—"}</strong></div>
+              <div><span>Dossier</span><strong>{row.numero_client || "—"}</strong></div>
+            </div>
+          )}
           {/* Qui mène la facturation (les CSM le voient) ; la finance la passe à une collègue (réunion du 27/11/2026). */}
           {!done && billing && (
             <OnboardingBilling numeroClient={row.numero_client} info={billing} onChanged={onBillingChanged} readOnly={readOnly}
@@ -3410,32 +3472,33 @@ function OnboardingCard({ row, holdCut = false, onStart, onManualDone, onResched
               )}
             </div>
           )}
-          {/* Les lancements, comme passager / siège / classe. */}
+          {/* Les rendez-vous du cabinet : une ligne chacun, ce qu'on en fait à droite de sa date (dev 08/12/2026 : « il
+              faut une meilleure organisation »). Mêmes noms, même ordre, mêmes gestes que les trois colonnes d'avant. */}
           <div className="ob-tk-legs">
             {rdv.map(([label, d, ok, kind, doneField, url]) => {
               const canResched = !!kind && !!d && !ok && !!onReschedule;
               const canCancel = !!kind && !!onCancel && launchCancellable(d, ok);
               // Comme la liste d'avant : l'intégration se coche toujours, un lancement une fois sa date posée.
               const canMark = !!onLegDone && (!kind || !!d);
-              const link = legLinks && url;
+              // Le lien que le client utilise pour placer son lancement (dev 08/12/2026 : « il faut toujours que le CSM
+              // puisse copier le lien », onboarding réalisé ou non, date posée ou non). Lancement effectué : plus de lien.
+              const link = !!kind && !!url && !ok && (legLinks || !readOnly);
               return (
                 <div key={label} className="ob-tk-leg">
-                  <span>{label}</span>
-                  <strong className={d ? "" : "is-none"}>
-                    {d ? fmtDT(d) : "À placer"}
-                    {ok && <span title="Effectué"><StatusGlyph kind="done" color={GREEN} size={13} /></span>}
-                  </strong>
-                  {(canResched || canCancel) && (
-                    <span className="ob-tk-legact">
+                  <div className="ob-tk-legwhat">
+                    <span>{label}</span>
+                    <strong className={d ? "" : "is-none"}>
+                      {d ? fmtDT(d) : "À placer"}
+                      {ok && <span title="Effectué"><StatusGlyph kind="done" color={GREEN} size={13} /></span>}
+                    </strong>
+                  </div>
+                  {(link || canMark || canResched || canCancel) && (
+                    <div className="ob-tk-legact">
+                      {link && <CopyButton value={url} label="le lien de prise de rendez-vous du client">Lien du client</CopyButton>}
+                      {canMark && <button type="button" className="ob-tk-link" onClick={() => onLegDone(doneField, !ok)} {...ro}>{ok ? "Remettre à venir" : "Marquer effectué"}</button>}
                       {canResched && <button type="button" className="ob-tk-link" onClick={() => onReschedule(kind)} {...ro}>Reprogrammer</button>}
                       {canCancel && <button type="button" className="ob-tk-link is-danger" onClick={() => onCancel(kind)} {...ro}>Annuler</button>}
-                    </span>
-                  )}
-                  {(canMark || link) && (
-                    <span className="ob-tk-legact">
-                      {canMark && <button type="button" className="ob-tk-link" onClick={() => onLegDone(doneField, !ok)} {...ro}>{ok ? "Remettre à venir" : "Marquer effectué"}</button>}
-                      {link && <CopyButton value={url} label="le lien de prise de rendez-vous du client">Lien</CopyButton>}
-                    </span>
+                    </div>
                   )}
                 </div>
               );
@@ -3453,8 +3516,8 @@ function OnboardingCard({ row, holdCut = false, onStart, onManualDone, onResched
                   height: { duration: 0.45, delay: 0.3, ease: [0.22, 1, 0.36, 1] } } }}>
               {stubFill && (
                 <svg className="ob-tk-stubshape" width={shape.w} height={stubH} viewBox={`0 0 ${shape.w} ${stubH}`} aria-hidden="true">
-                  <path d={stubFill} fill="#fff" />
-                  <path d={stubEdge} fill="none" stroke="rgba(43,41,39,.091)" strokeWidth="1" />
+                  <path d={stubFill} style={{ fill: "var(--o-card)" }} />
+                  <path d={stubEdge} fill="none" style={{ stroke: "var(--o-line-soft)" }} strokeWidth="1" />
                 </svg>
               )}
               <div ref={perfRef} className="ob-tk-perf" aria-hidden="true">
@@ -3530,30 +3593,9 @@ function EmailSelect({ row, patch, onSaved, bare = false }) {
   const [newEmail, setNewEmail] = useState("");
   const [extra, setExtra] = useState([]); // emails ajoutés à la main, affichés localement de suite
   const owner = (row.email || "").trim();
-  // Emails Opti'Lex : liste labellisée (client + dirigeants), résolue par SIREN côté backend
-  // (un client à plusieurs sociétés matche si UN SIREN correspond). Fallback sur l'ancien
-  // champ unique email_optilex si la liste n'est pas encore servie.
-  const optilexOpts = (Array.isArray(row.email_optilex_options) && row.email_optilex_options.length)
-    ? row.email_optilex_options
-    : (row.email_optilex ? [{ email: row.email_optilex, label: "" }] : []);
   const current = ov(row, "email_ovr", "email") || "";
-  const opts = useMemo(() => {
-    const seen = new Set(); const list = [];
-    const add = (email, source) => {
-      const e = (email || "").trim();
-      if (!e || seen.has(e.toLowerCase())) return;
-      seen.add(e.toLowerCase()); list.push({ email: e, source });
-    };
-    add(owner, "Owner");
-    for (const o of optilexOpts) if (o && o.email) add(o.email, o.label ? `Opti'Lex · ${o.label}` : "Opti'Lex");
-    for (const h of (Array.isArray(row.email_history) ? row.email_history : [])) {
-      if (h && h.email) add(h.email, h.source === "optilex" ? "Opti'Lex" : "Owner");
-    }
-    // Emails ajoutés par la finance (client_contact, table partagée).
-    for (const o of sharedEmailOptions(row)) add(o.email, o.source);
-    for (const e of extra) add(e, "Owner");
-    return list;
-  }, [owner, row.email_optilex_options, row.email_optilex, row.email_history, row.shared_contacts, extra]);
+  // Adresses connues (Owner, Opti'Lex par SIREN, historique, finance, ajoutées) : utils/boardContacts.js.
+  const opts = useMemo(() => emailChoices(row, extra), [row, extra]);
   const canOpen = canSelectEmail(); // autorisé à choisir/ajouter (admin/ceo/optilex/client success/finance)
   const choose = async (email) => {
     setSaving(true);
@@ -3602,7 +3644,7 @@ function EmailSelect({ row, patch, onSaved, bare = false }) {
               const on = o.email.toLowerCase() === current.toLowerCase();
               return (
                 <button key={o.email} type="button" disabled={saving} onClick={() => choose(o.email)}
-                  style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, width: "100%", textAlign: "left", padding: "8px", borderRadius: 8, border: "none", background: on ? "#f4f2ee" : "transparent", cursor: "pointer", fontFamily: "inherit" }}>
+                  style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, width: "100%", textAlign: "left", padding: "8px", borderRadius: 8, border: "none", background: on ? "var(--o-fill)" : "transparent", cursor: "pointer", fontFamily: "inherit" }}>
                   <span style={{ minWidth: 0 }}>
                     <span style={{ display: "block", fontSize: 13, fontWeight: on ? 500 : 500, color: TEXT, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{o.email}</span>
                     <span style={{ fontSize: 11, color: MUTED }}>{o.source}</span>
@@ -3712,15 +3754,19 @@ const PROP_ICONS = {
   // Bulle et combiné : le numéro WhatsApp (dev 17/11/2026).
   whatsapp: <><path d="M3.5 20.5 5 16.3a8.5 8.5 0 1 1 3 2.9Z" /><path d="M9.3 8.7c.3-.5.7-.5 1-.2l.8.9c.2.3.2.6 0 .9l-.4.5a4.6 4.6 0 0 0 2.5 2.5l.5-.4c.3-.2.6-.2.9 0l.9.8c.3.3.3.7-.2 1a3 3 0 0 1-2.7.2 6.5 6.5 0 0 1-3.5-3.5 3 3 0 0 1 .2-2.7Z" /></>,
   phone: <path d="M8.3 3.6 6.1 3a2 2 0 0 0-2.2 1A12 12 0 0 0 20 20.1a2 2 0 0 0 1-2.2l-.6-2.2a1.5 1.5 0 0 0-1.6-1.1l-2.5.3a1.5 1.5 0 0 0-1.1.8l-.6 1.2a10 10 0 0 1-5.5-5.5l1.2-.6a1.5 1.5 0 0 0 .8-1.1l.3-2.5a1.5 1.5 0 0 0-1.1-1.6Z" />,
+  integration: <><rect x="3" y="9" width="18" height="12" rx="3" /><path d="M6 9V5.5A1.5 1.5 0 0 1 7.5 4h9A1.5 1.5 0 0 1 18 5.5V9" /><path d="M8 13h8" /></>,
   contrat: <><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /><path d="M8.5 16.5c.9-1.2 1.6-1.2 2.2 0s1.4 1.2 2.3 0" /></>,
   programmes: <><circle cx="12" cy="8" r="6" /><path d="M15.48 12.89 17 22l-5-3-5 3 1.52-9.11" /></>,
   creances: <><ellipse cx="9" cy="6.5" rx="6" ry="2.5" /><path d="M3 6.5v4c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5v-4" /><path d="M9 13v4.5c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5V13" /><ellipse cx="15" cy="13" rx="6" ry="2.5" /></>,
-  missions: <><rect x="4" y="5" width="16" height="16" rx="3" /><path d="M9 5V3h6v2M8 11l2 2 5-5M8 17h8" /></>,
+  missions: <RefIcon name="tasks" size={24} />,   // case cochée de référence (08/12/2026)
   ville: <><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" /><circle cx="12" cy="10" r="3" /></>,
   sales: <><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="10" cy="7" r="4" /><path d="m16 11 2 2 4-4" /></>,
   csm: <><circle cx="12" cy="8" r="4" /><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1" /></>,
   lettre: <><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h4" /></>,
   trustpilot: <path d="m12 3 2.6 5.9 6.4.6-4.8 4.3 1.4 6.3L12 16.8 6.4 20.1l1.4-6.3L3 9.5l6.4-.6Z" />,
+  // Contacts du client et statut d'une personne (dev 08/12/2026).
+  personnes: <><circle cx="9" cy="8" r="3.4" /><path d="M2.8 20c.5-3 3.1-5 6.2-5s5.7 2 6.2 5" /><path d="M15.5 4.9a3.4 3.4 0 0 1 0 6.3M17.6 15.3c2 .6 3.3 2.4 3.6 4.7" /></>,
+  statut: <><rect x="4" y="3" width="16" height="18" rx="3" /><path d="M9 3v2.5h6V3" /><circle cx="12" cy="11.5" r="2.4" /><path d="M8.3 17.5c.6-1.6 2-2.6 3.7-2.6s3.1 1 3.7 2.6" /></>,
   periodicite: <><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8" /><path d="M4 3.5V8h4.5" /><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16" /><path d="M20 20.5V16h-4.5" /></>,
 };
 // `top` : la valeur peut grandir (dates d'effet, alertes) ; le libellé reste en face de sa première ligne,
@@ -3783,11 +3829,12 @@ function SectorPicker({ value, editable, onSave }) {
   );
 }
 
-function PropRow({ icon, label, children, top = 0, wrap = false, copy, copyLabel }) {
+// `lead` : un élément à la place du pictogramme (le dossier du contrat, dev 08/12/2026).
+function PropRow({ icon, lead, label, children, top = 0, wrap = false, copy, copyLabel }) {
   return (
-    <div className={`ob-prop${top ? " is-top" : ""}${wrap ? " is-wrap" : ""}`}>
+    <div className={`ob-prop${top ? " is-top" : ""}${wrap ? " is-wrap" : ""}${lead ? " has-lead" : ""}`}>
       <div className="ob-prop-k" style={top ? { paddingTop: top } : undefined}>
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{PROP_ICONS[icon]}</svg>
+        {lead || <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{PROP_ICONS[icon]}</svg>}
         {label}
       </div>
       <div className="ob-prop-v">
@@ -3796,6 +3843,9 @@ function PropRow({ icon, label, children, top = 0, wrap = false, copy, copyLabel
     </div>
   );
 }
+// Le PDF signé d'une convention, lu par le numéro client (route des documents du board) : la ligne du board ne porte pas
+// l'identifiant du contrat, sans quoi les dossiers restaient inactifs, sans survol ni ouverture (constaté le 08/12/2026).
+const contractSource = (num) => (num ? (key) => `/api/v1/optilex/board-documents/${key}?numero_client=${encodeURIComponent(num)}` : null);
 // Les deux conventions, pour les dossiers (ContractFolders) : l'état (même icône que le tableau), sa date,
 // l'envoi en gris, et s'il y a un PDF à ouvrir. Opti'Lex inclus au contrat Owner : pas de convention séparée.
 function contractFolderItems(row) {
@@ -3886,8 +3936,8 @@ function ProgramChip({ kind, on, label, hint, editable, onToggle }) {
   const [tile, ink] = PROGRAM_TONES[kind];
   return (
     <button type="button" className={`ob-prog${on ? " is-on" : ""}`} disabled={!editable} aria-pressed={on} title={hint}
-      style={{ "--pg-tile": tile, "--pg-ink": ink }} onClick={() => { if (editable) onToggle(!on); }}>
-      <span className="ob-prog-ic" key={on ? "on" : "off"}><ProgramIcon kind={kind} size={15} /></span>
+      style={{ "--pg-tile": `light-dark(${tile}, color-mix(in srgb, ${ink} 22%, transparent))`, "--pg-ink": `light-dark(${ink}, color-mix(in srgb, ${ink} 45%, #fff))` }} onClick={() => { if (editable) onToggle(!on); }}>
+      <span className="ob-prog-ic" key={on ? "on" : "off"}><ProgramIcon kind={kind} size={16} /></span>
       {label}
     </button>
   );
@@ -3937,7 +3987,7 @@ function CsmRows({ row, num, patch, onChanged }) {
   );
 }
 
-function ClientInfoSection({ row, num, patch, onEmailSaved, changeEtat, onContactsChanged, recordMeteo, onChanged, onHistoryChanged }) {
+function ClientInfoSection({ row, num, patch, onSheetRated, onEmailSaved, changeEtat, onContactsChanged, recordMeteo, onChanged, onHistoryChanged }) {
   const [editing, setEditing] = useState(false);
   // E-mails et téléphones par rang (primaire, secondaire…) ; l'e-mail affiché reste celui d'envoi des contrats.
   const contactEditable = !!num && CONTACT_EDIT_ROLES.includes(roleOf()) && !isBoardReadOnly();
@@ -3968,7 +4018,7 @@ function ClientInfoSection({ row, num, patch, onEmailSaved, changeEtat, onContac
   return (
     <>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-        <SecTitle icon="infos" style={{ marginBottom: 0 }} hint="Le suivi, les coordonnées et les contrats du client.">Informations client</SecTitle>
+        <SecTitle icon="infos" style={{ marginBottom: 0 }}>Informations client</SecTitle>
         {num && !editing && (
           <button type="button" className="ob-prop-edit" onClick={startEdit} title="Modifier le nom, la tranche, le téléphone et le SIREN" {...(isBoardReadOnly() ? READ_ONLY_PROPS : {})}>
             <PencilIcon size={13} />Modifier
@@ -4001,6 +4051,9 @@ function ClientInfoSection({ row, num, patch, onEmailSaved, changeEtat, onContac
           {/* Suivi */}
           <div className="ob-props-group">
             <div className="ob-props-title">Suivi</div>
+            {/* Fiche d'intégration en tête (dev 08/12/2026) : l'état et le portefeuille en icône, ouvert en bulle au clic. */}
+            {/* Libellé centré sur la ligne de l'état, haute de 38 px à cause du portefeuille : (38 − 17) / 2 (dev 08/12/2026 : « meilleur alignement »). */}
+            {num && <PropRow icon="integration" label="Fiche d'intégration" wrap top={10.5}><BoardIntegrationSheet key={`sheet-${num}`} numero={num} onRated={onSheetRated} mini /></PropRow>}
             <PropRow icon="situation" label="Situation" top={2}><EtatSection row={row} num={num} changeEtat={changeEtat} onConservation={onHistoryChanged} bare /></PropRow>
             <PropRow icon="meteo" label="Météo">
               <span className="ob-pv-line" title="À mettre à jour à chaque échange avec le client, avant ou après l'onboarding.">
@@ -4020,19 +4073,32 @@ function ClientInfoSection({ row, num, patch, onEmailSaved, changeEtat, onContac
           {/* Coordonnées : à copier d'un clic (bouton au survol de la ligne) */}
           <div className="ob-props-group">
             <div className="ob-props-title">Coordonnées</div>
-            {/* Infos de base (dev 29/10/2026 : « on n'a plus le nom et tout ») : nom, société, numéro, copiables. */}
-            {/* Nom, prénom et ville du client (dev 10/11/2026) : ceux du NDA, jamais devinés. Sans prénom et nom séparés
-                dans le NDA, le nom connu reste affiché, signalé « à séparer » ; prénom et ville « à compléter » (ensemble). */}
-            {row.client_last_name ? (
-              <PropRow icon="contact" label="Nom du client" copy={row.client_last_name} copyLabel="le nom du client"><span className="ob-pv-text" title={row.client_last_name}>{row.client_last_name}</span></PropRow>
-            ) : (
-              <PropRow icon="contact" label="Nom du client" copy={name} copyLabel="le nom du client">{name
-                ? <span className="ob-pv-text" title={`${name} : nom complet, prénom et nom à séparer`}>{name} <span className="ob-pv-none">· à séparer</span></span>
-                : <span className="ob-pv-none">À compléter</span>}</PropRow>
-            )}
-            {/* Un seul prénom (dev 10/11/2026) : le premier, copié et exporté seul ; les autres prénoms du NDA
-                n'apparaissent qu'au clic sur « voir le détail ». */}
-            <PropRow icon="contact" label="Prénom du client" copy={row.client_first_name} copyLabel="le prénom du client">{row.client_first_name ? <FirstNameValue first={row.client_first_name} others={row.client_other_first_names} /> : <span className="ob-pv-none">À compléter</span>}</PropRow>
+            {/* Contacts du client (dev 08/12/2026) : le titulaire et les personnes ajoutées, en onglets ; la fiche s'ouvre
+                sur le contact prioritaire. Les lignes du titulaire sont celles d'avant : nom et prénom du NDA (« à séparer »
+                sans prénom et nom distincts, « à compléter » sinon), e-mails et téléphones par rang. */}
+            <ContactPeople key={num || row.id} row={row} num={num} editable={contactEditable} Row={PropRow} onChanged={onContactsChanged}
+              holder={{
+                name: row.client_first_name || name || "", fullName: name || "",
+                copyFirst: row.client_first_name || "", copyLast: row.client_last_name || name || "",
+                copyEmail: mainEmail || "", copyPhone: phones[0]?.value || "",
+                last: row.client_last_name
+                  ? <span className="ob-pv-text" title={row.client_last_name}>{row.client_last_name}</span>
+                  : name ? <span className="ob-pv-text" title={`${name} : nom complet, prénom et nom à séparer`}>{name} <span className="ob-pv-none">· à séparer</span></span>
+                    : <span className="ob-pv-none">À compléter</span>,
+                first: row.client_first_name ? <FirstNameValue first={row.client_first_name} others={row.client_other_first_names} /> : <span className="ob-pv-none">À compléter</span>,
+                email: (
+                  <span className="ob-pv-line ob-contact"><EmailSelect row={row} patch={patch} onSaved={onEmailSaved} bare />
+                    {mainEmailEntry && <RankTag entry={mainEmailEntry} />}
+                    {num && <ContactMore kind="email" numero={num} entries={emails} displayed={mainEmail} editable={contactEditable} onChanged={onContactsChanged} onLocal={localEmail} />}</span>
+                ),
+                phone: phones.length ? (
+                  <span className="ob-pv-line ob-contact"><span className="ob-pv-text">{phones[0].value}</span><RankTag entry={phones[0]} />
+                    {num && <ContactMore kind="phone" numero={num} entries={phones} editable={contactEditable} onChanged={onContactsChanged} onLocal={localPhone} />}</span>
+                ) : (
+                  <span className="ob-pv-line ob-contact"><span className="ob-pv-none">—</span>
+                    {num && contactEditable && <ContactMore kind="phone" numero={num} entries={phones} editable onChanged={onContactsChanged} onLocal={localPhone} />}</span>
+                ),
+              }} />
             <PropRow icon="ville" label="Ville" copy={row.client_city} copyLabel="la ville">{row.client_city ? <span className="ob-pv-text" title={row.client_city}>{row.client_city}</span> : <span className="ob-pv-none">À compléter</span>}</PropRow>
             <PropRow icon="ville" label="Département" copy={row.client_postal_code || ""} copyLabel="le code postal">{row.client_department
               ? <span className="ob-pv-text">{departementLabel(row.client_department)} <span className="ob-pv-none">· {row.client_postal_code}</span></span>
@@ -4041,22 +4107,8 @@ function ClientInfoSection({ row, num, patch, onEmailSaved, changeEtat, onContac
             <PropRow icon="numero" label="N° client" copy={num} copyLabel="le numéro client">{num || <span className="ob-pv-none">Contrat en cours d'envoi</span>}</PropRow>
             <PropRow icon="siren" label="SIREN" copy={sirenDigits(ov(row, "siren_ovr", "siren"))} copyLabel="le SIREN">{fmtSiren(ov(row, "siren_ovr", "siren")) || <span className="ob-pv-none">—</span>}</PropRow>
             {row.periodicite && <PropRow icon="periodicite" label="Périodicité">{row.periodicite}</PropRow>}
-            {num && RECEIVABLES_ROLES.includes(roleOf()) && <PropRow icon="creances" label="Créances"><ReceivablesValue numero={num} /></PropRow>}
+            {num && RECEIVABLES_ROLES.includes(roleOf()) && <PropRow icon="creances" label="Créances"><ReceivablesValue numero={num} company={companyName(row)} person={coordName(row)} /></PropRow>}
             <PropRow icon="tranche" label="Tranche">{fmtTranche(ov(row, "tranche_ovr", "contact_tranche")) || <span className="ob-pv-none">—</span>}</PropRow>
-            <PropRow icon="email" label="E-mail" copy={mainEmail} copyLabel="l'e-mail">
-              <span className="ob-pv-line ob-contact"><EmailSelect row={row} patch={patch} onSaved={onEmailSaved} bare />
-                {mainEmailEntry && <RankTag entry={mainEmailEntry} />}
-                {num && <ContactMore kind="email" numero={num} entries={emails} displayed={mainEmail} editable={contactEditable} onChanged={onContactsChanged} onLocal={localEmail} />}</span>
-            </PropRow>
-            <PropRow icon="phone" label="Téléphone" copy={phones[0]?.value || ""} copyLabel="le téléphone">
-              {phones.length ? (
-                <span className="ob-pv-line ob-contact"><span className="ob-pv-text">{phones[0].value}</span><RankTag entry={phones[0]} />
-                  {num && <ContactMore kind="phone" numero={num} entries={phones} editable={contactEditable} onChanged={onContactsChanged} onLocal={localPhone} />}</span>
-              ) : (
-                <span className="ob-pv-line ob-contact"><span className="ob-pv-none">—</span>
-                  {num && contactEditable && <ContactMore kind="phone" numero={num} entries={phones} editable onChanged={onContactsChanged} onLocal={localPhone} />}</span>
-              )}
-            </PropRow>
             {/* Numéro WhatsApp (dev 17/11/2026) : pour la facturation, ajouté par le sales, un CSM ou la Finance. Jamais
                 le téléphone du client ni le principal : il n'a pas de rang, son badge. */}
             <PropRow icon="whatsapp" label="WhatsApp" copy={whatsapps[0]?.value || ""} copyLabel="le numéro WhatsApp">
@@ -4065,19 +4117,19 @@ function ClientInfoSection({ row, num, patch, onEmailSaved, changeEtat, onContac
                 {num && (whatsapps.length > 0 || contactEditable) && <ContactMore kind="whatsapp" numero={num} entries={whatsapps} editable={contactEditable} onChanged={onContactsChanged} onLocal={localWhatsapp} />}</span>
             </PropRow>
           </div>
-          {/* Contrats : l'état et ses dates ; les dossiers et leurs PDF vivent dans l'onglet Intégration (dev 29/10/2026). */}
+          {/* Contrats : l'état et ses dates ; le dossier (noir Owner, rose Opti'Lex) à la place du pictogramme, qui s'ouvre
+              sur le PDF signé (dev 08/12/2026). */}
           <div className="ob-props-group">
             <div className="ob-props-title">Contrats</div>
             {contractFolderItems(row).map((it) => (
               <PropRow key={it.key} icon="contrat" label={`Contrat ${it.label}`}
+                lead={<ContractThumb contractId={row.contract_id} source={contractSource(num)} it={it} group={`fiche-${num || row.id}`} />}
                 top={it.key === "optilex" && (isIntegrationOverdue(row) || integrationAlert(row)) ? 1 : 0}>
                 <div className="ob-contract-line">
                   <div style={{ minWidth: 0 }}>
                     <span className="ob-pv-line">{it.status}{it.sub && <span className="ob-pv-sub">· {it.sub}</span>}</span>
                     {it.key === "optilex" && (isIntegrationOverdue(row) ? <div><IntegrationOverdueBadge /></div> : integrationAlert(row) && <div><OptilexAlertBadge /></div>)}
                   </div>
-                  {/* Le fichier du contrat : la page s'envole et devient le PDF. */}
-                  <ContractThumb contractId={row.contract_id} it={it} group={`fiche-${num || row.id}`} />
                 </div>
               </PropRow>
             ))}
@@ -4093,7 +4145,7 @@ function ClientInfoSection({ row, num, patch, onEmailSaved, changeEtat, onContac
 // `disabled` (rôles en lecture seule) : la valeur reste affichée, les deux boutons sont désactivés.
 function StatusToggle({ value, onChange, labels = ["Non", "Oui"], disabled = false }) {
   return (
-    <div style={{ position: "relative", display: "grid", gridTemplateColumns: "1fr 1fr", background: "#f4f2ee", borderRadius: 9, minWidth: 150, userSelect: "none", flexShrink: 0 }}
+    <div style={{ position: "relative", display: "grid", gridTemplateColumns: "1fr 1fr", background: "var(--o-fill)", borderRadius: 9, minWidth: 150, userSelect: "none", flexShrink: 0 }}
       {...(disabled ? { title: READ_ONLY_TITLE, "data-read-only": "true" } : {})}>
       <motion.div
         animate={{ x: value ? "100%" : "0%", backgroundColor: value ? GREEN : NAVY }}
@@ -4127,7 +4179,7 @@ function StatusToggle({ value, onChange, labels = ["Non", "Oui"], disabled = fal
 function TableDateEdit({ value, onSave, disabled }) {
   const [editing, setEditing] = useState(false);
   const cancelRef = useRef(false);
-  if (disabled) return <span style={{ color: value ? TEXT : "#d8d3cb" }}>{fmtDT(value) || "—"}</span>;
+  if (disabled) return <span style={{ color: value ? TEXT : "var(--o-faint)" }}>{fmtDT(value) || "—"}</span>;
   if (editing) {
     return (
       <input type="date" autoFocus defaultValue={toDateInput(value)}
@@ -4141,7 +4193,7 @@ function TableDateEdit({ value, onSave, disabled }) {
     <button type="button" title="Saisir/modifier la date d'onboarding"
       onClick={(e) => { e.stopPropagation(); setEditing(true); }}
       style={{ border: "none", background: "transparent", padding: 0, cursor: "pointer", fontFamily: "inherit", fontSize: "inherit",
-        display: "inline-flex", alignItems: "center", gap: 6, color: value ? TEXT : "#d8d3cb" }}>
+        display: "inline-flex", alignItems: "center", gap: 6, color: value ? TEXT : "var(--o-faint)" }}>
       {fmtDT(value) || "—"}
       <span className="ob-edit" style={{ display: "inline-flex", lineHeight: 0 }}><PencilIcon /></span>
     </button>
@@ -4155,7 +4207,7 @@ function RdvRow({ label, date, done, editable, onToggle, link, onDate, meetLink,
   const [editing, setEditing] = useState(false);
   const cancelRef = useRef(false);
   return (
-    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "10px 12px", borderRadius: 10, border: `1px solid ${BORDER}`, background: "#faf9f7" }}>
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "10px 12px", borderRadius: 10, border: `1px solid ${BORDER}`, background: "var(--o-fill)" }}>
       <div style={{ minWidth: 0 }}>
         <div style={{ fontSize: 11, color: MUTED }}>{label}</div>
         {editing ? (
@@ -4165,7 +4217,7 @@ function RdvRow({ label, date, done, editable, onToggle, link, onDate, meetLink,
             style={{ ...inputStyle, width: 156, padding: "6px 9px", fontSize: 13, marginTop: 2 }} />
         ) : (
           <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
-            <div style={{ fontSize: 14, fontWeight: 500, color: date ? TEXT : "#d8d3cb" }}>
+            <div style={{ fontSize: 14, fontWeight: 500, color: date ? TEXT : "var(--o-faint)" }}>
               {fmtDT(date) || "—"}{launch?.end ? <span style={{ color: MUTED, fontWeight: 400 }}> – {String(launch.end).slice(11, 13)}h{String(launch.end).slice(14, 16)}</span> : null}
             </div>
             {onDate && (
@@ -4265,14 +4317,14 @@ function OptilexSignatureBlock({ email, chosenEmail, refreshKey }) {
   };
 
   if (loading) return <div style={{ fontSize: 13, color: MUTED }}>Chargement du lien…</div>;
-  if (!data?.available || !link) return <div style={{ fontSize: 13, color: "#d8d3cb" }}>Lien de signature indisponible.</div>;
+  if (!data?.available || !link) return <div style={{ fontSize: 13, color: "var(--o-faint)" }}>Lien de signature indisponible.</div>;
 
   const done = relance === "sent";
   return (
     <div>
       <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
         <input readOnly value={link} onFocus={(e) => e.target.select()}
-          style={{ ...inputStyle, flex: 1, minWidth: 0, fontSize: 11.5, color: MUTED, background: "#faf9f7" }} />
+          style={{ ...inputStyle, flex: 1, minWidth: 0, fontSize: 11.5, color: MUTED, background: "var(--o-fill)" }} />
         <button onClick={copy}
           style={{ flexShrink: 0, padding: "8px 14px", borderRadius: 8, border: "none", background: copied ? GREEN : NAVY, color: "#fff", fontSize: 12.5, fontWeight: 500, cursor: "pointer", fontFamily: "inherit", transition: "background 0.2s" }}>
           {copied ? "Copié ✓" : "Copier"}
@@ -4485,11 +4537,11 @@ function EtatSection({ row, num, changeEtat, compact = false, bare = false, onCo
       )}
       {conservationOpen && <ConservationModal row={row} num={num} onClose={() => setConservationOpen(false)}
         onSaved={() => onConservation?.()} />}
-      {num && row.finance_review_status === 'pending' && <div style={{marginTop:9,padding:'8px 10px',borderRadius:8,background:'#fff8e9',color:'#866013',fontSize:12,lineHeight:1.5}}>
+      {num && row.finance_review_status === 'pending' && <div style={{marginTop:9,padding:'8px 10px',borderRadius:8,background:'light-dark(#fff8e9, var(--o-yellow-bg-d))',color:'light-dark(#866013, var(--o-yellow-d))',fontSize:12,lineHeight:1.5}}>
         Situation enregistrée dans le board. La finance doit en traiter les conséquences sur les montants ; elle ne valide pas le changement de situation.
       </div>}
       {num && isEtatPending(row) && (
-        <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 9, padding: "6px 10px", borderRadius: 8, background: "#fde9da", color: "#c2500e", fontSize: 12, fontWeight: 500, lineHeight: 1.45 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 9, padding: "6px 10px", borderRadius: 8, background: "light-dark(#fde9da, var(--o-peach-bg-d))", color: "light-dark(#c2500e, var(--o-peach-d))", fontSize: 12, fontWeight: 500, lineHeight: 1.45 }}>
           <span style={{ flexShrink: 0 }}>⏳</span>
           {row.etat_date
             ? `${row.etat_manuel} prévue le ${fmt(row.etat_date)} — pas encore effective.`
@@ -4507,7 +4559,7 @@ function EtatSection({ row, num, changeEtat, compact = false, bare = false, onCo
       {(() => {
         const h = etatHint(row);
         return h && h.urgent ? (
-          <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 9, fontSize: 12, fontWeight: 500, color: "#c2500e" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 9, fontSize: 12, fontWeight: 500, color: "light-dark(#c2500e, var(--o-peach-d))" }}>
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" />
             </svg>
@@ -4567,7 +4619,7 @@ function EtatHistory({ num, version }) {
   // (apparu puis retiré) sur les clients sans historique, à chaque ouverture de fiche.
   if (!num || !loaded || items.length === 0) return null;
   const line = { fontSize: 11.5, color: MUTED, marginTop: 1, overflowWrap: "anywhere" };
-  const foot = { fontSize: 10.5, color: "#a8a39b", marginTop: 1 };
+  const foot = { fontSize: 10.5, color: "var(--o-icon)", marginTop: 1 };
   return (
     <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }}
       transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }} style={{ overflow: "hidden" }}>
@@ -4637,7 +4689,6 @@ function ClientAgendaModal({ row, num, onClose }) {
   const items = useMemo(() => {
     const std = [
       { key: "onb", label: "Onboarding Owner", type: "Owner", date: row.rdv_onboarding_date_manual || row.rdv_onboarding_date || row.rdv_onboarding_done_date, done: row.rdv_onboarding_done },
-      { key: "int", label: "Intégration Opti'Lex", type: "Opti'Lex", date: row.rdv_lancement_date, done: row.rdv_lancement_done },
       { key: "fis", label: "Lancement fiscal", type: "Opti'Lex", date: launchDate(row, "fiscal"), done: row.rdv_fiscal_done },
       { key: "soc", label: "Lancement social", type: "Opti'Lex", date: launchDate(row, "social"), done: row.rdv_social_done },
     ].filter((x) => x.date).map((x) => ({ ...x, kind: "standard", when: String(x.date) }));
@@ -4774,10 +4825,10 @@ function FicheTile({ i, label, icon, value, note, reduce }) {
     </motion.div>
   );
 }
-function FicheHeader({ row, full, onToggleFull, onClose }) {
+function FicheHeader({ row, full, onToggleFull, onClose, onStartOnboarding }) {
   const reduce = useReducedMotion();
   const num = row.numero_client;
-  const name = primaryName(row);
+  const name = coordName(row);
   const company = companyName(row);
   const etat = displayEtat(row);
   const weather = weatherPresentation(row.meteo_score, row.meteo_context);
@@ -4795,13 +4846,30 @@ function FicheHeader({ row, full, onToggleFull, onClose }) {
         <motion.div className="ob-fh-id" initial={reduce ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}>
           <Avatar name={name} n={row.sheet_num} size={48} round />
           <div style={{ minWidth: 0 }}>
-            <h1 className="ob-fh-name">{name}</h1>
-            {company && company !== name && <div className="ob-fh-sub">{company}</div>}
+            <h1 className="ob-fh-name" title={name}>{name}</h1>
+            {company && !sameName(company, name) && <div className="ob-fh-sub">{company}</div>}
           </div>
         </motion.div>
         <div className="ob-fh-actions">
           {/* « Rappel programmé » (dev 08/12/2026) : un rappel de 10 min dans l'agenda du Client Success qui clique. */}
-          {num && REMINDER_ROLES.includes(roleOf()) && !isBoardReadOnly() && <BoardReminder numero={num} name={name} />}
+          {/* « Faire l'onboarding » sous le rappel (dev 08/12/2026) : un onboarding à venir s'ouvre d'ici, sur le même
+              parcours que le billet. */}
+          {(() => {
+            const reminder = num && REMINDER_ROLES.includes(roleOf()) && !isBoardReadOnly();
+            const go = !!onStartOnboarding && situation === "venir" && !isBoardReadOnly();
+            if (!reminder && !go) return null;
+            return (
+              <div className="ob-fh-stack">
+                {reminder && <BoardReminder numero={num} name={name} />}
+                {go && (
+                  <motion.button type="button" className="ob-fh-go" whileTap={reduce ? undefined : { scale: 0.975 }} onClick={onStartOnboarding}>
+                    <svg className="ob-fh-go-ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ROCKET}</svg>
+                    Faire l'onboarding
+                  </motion.button>
+                )}
+              </div>
+            );
+          })()}
           <button type="button" className="ob-fh-ring" onClick={onToggleFull} title={full ? "Revenir au panneau" : "Afficher en plein écran"} aria-label={full ? "Revenir au panneau" : "Afficher en plein écran"}>
             {full ? <Minimize2 size={15} strokeWidth={1.9} /> : <Maximize2 size={15} strokeWidth={1.9} />}
           </button>
@@ -4812,17 +4880,16 @@ function FicheHeader({ row, full, onToggleFull, onClose }) {
           )}
         </div>
       </div>
+      {/* L'état et le secteur se lisent dans « Informations client » (dev 08/12/2026 : « pas besoin de le répéter »). */}
       <div className="ob-fh-meta">
-        {etat && <EtatBadge etat={etat} withIcon />}
         {num && <span className="ob-fh-chip">Client n° {num}</span>}
-        {row.secteur_activite && <span className="ob-fh-chip"><SectorIcon secteur={row.secteur_activite} size={15} />{secteurLabel(row.secteur_activite)}</span>}
       </div>
       <div className="ob-fh-tiles">
         <FicheTile i={0} reduce={reduce} label="Météo"
           icon={weather ? <MeteoIcon score={row.meteo_score} size={16} color={weather.color} /> : <CloudSun size={15} strokeWidth={1.9} />}
           value={weather ? weather.label : "À noter"}
           note={weather ? `${row.meteo_score}/5${row.meteo_at ? ` · ${timeAgo(row.meteo_at)}` : weather.legacy ? " · ancienne échelle" : ""}` : "aucune note posée"} />
-        <FicheTile i={1} reduce={reduce} label="Onboarding" icon={<CalendarCheck size={15} strokeWidth={1.9} />}
+        <FicheTile i={1} reduce={reduce} label="Onboarding" icon={<RefIcon name="calendar" size={16} strokeWidth={1.6} />}
           value={situation ? ONBOARDING_TILE[situation] : "—"} note={onboardingNote} />
         <FicheTile i={2} reduce={reduce} label="Client depuis" icon={<FileSignature size={15} strokeWidth={1.9} />}
           value={signed ? sinceSigned(signed) : "—"} note={signed ? `signé le ${fmt(signed)}` : "contrat Owner non signé"} />
@@ -4910,7 +4977,7 @@ export function DetailPanel({ row, onClose, reload, reloadRatings, patch, change
             <SecTitle icon="rdv" style={{ marginBottom: 0 }} hint="L'onboarding Owner et les rendez-vous du cabinet.">Rendez-vous</SecTitle>
             {num && (
               <motion.button type="button" whileTap={{ scale: 0.96 }} onClick={() => setAgendaOpen(true)}
-                onMouseEnter={(e) => { e.currentTarget.style.background = "#f7f5f2"; }}
+                onMouseEnter={(e) => { e.currentTarget.style.background = "var(--o-hover)"; }}
                 onMouseLeave={(e) => { e.currentTarget.style.background = CARD; }}
                 style={{ display: "flex", alignItems: "center", gap: 6, padding: "5px 11px", borderRadius: 8, border: `1px solid ${BORDER}`, background: CARD, color: NAVY, fontSize: 12, fontWeight: 500, cursor: "pointer", fontFamily: "inherit" }}>
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={NAVY} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>
@@ -4938,8 +5005,6 @@ export function DetailPanel({ row, onClose, reload, reloadRatings, patch, change
               <RdvRow label="Rendez-vous Onboarding Owner" date={row.rdv_onboarding_date_manual || row.rdv_onboarding_date || row.rdv_onboarding_done_date} done={row.rdv_onboarding_done}
                 link={!row.rdv_onboarding_done ? row.onboarding_url || null : null}
                 meetLink={row.onboarding_meet_link} />
-              <RdvRow label="Rendez-vous Intégration Opti'Lex" date={row.rdv_lancement_date} done={row.rdv_lancement_done} editable={!!num} readOnly={readOnly} meetLink={row.lancement_meet_link}
-                onToggle={(v) => patch(num, { rdv_lancement_done: v })} />
               <RdvRow label="Rendez-vous lancement fiscal" date={launchDate(row, "fiscal")} done={row.rdv_fiscal_done} readOnly={readOnly} editable={!!num && !!launchDate(row, "fiscal")}
                 link={row.fiscal_url || null} launch={row.fiscal_rdv} meetLink={row.fiscal_rdv?.meet_link || null}
                 onReschedule={num && launchDate(row, "fiscal") ? () => setReschedOpen("fiscal") : undefined}
@@ -4985,7 +5050,8 @@ export function DetailPanel({ row, onClose, reload, reloadRatings, patch, change
         <button type="button" className="ob-dp-close-sr" onClick={onClose}>Fermer la fiche</button>
         <div className="ob-dp-scroll">
         <div className="ob-dp-body">
-          <FicheHeader row={row} full={full} onToggleFull={() => setFull((v) => !v)} onClose={onClose} />
+          <FicheHeader row={row} full={full} onToggleFull={() => setFull((v) => !v)} onClose={onClose}
+            onStartOnboarding={flowRole && num ? () => setOnboardingOpen(true) : undefined} />
           <div className="ob-dp-cols">
           <div className="ob-dp-main">
           {/* Convention Opti'Lex pas signée (planifiée, envoyée, expirée) : en tête, pour que tout le monde le voie
@@ -5002,13 +5068,11 @@ export function DetailPanel({ row, onClose, reload, reloadRatings, patch, change
             </div>
           )}
           <div className="ob-sec ob-dp-block" style={{ animationDelay: "0.04s" }}>
-            <ClientInfoSection row={row} num={num} patch={patch} recordMeteo={recordMeteo} onChanged={reload} onEmailSaved={() => { setSigRefresh((v) => v + 1); setAlertPrefill("email_changed"); }} changeEtat={changeEtat} onContactsChanged={reload} onHistoryChanged={afterHistory} />
+            <ClientInfoSection row={row} num={num} patch={patch} onSheetRated={reloadRatings} recordMeteo={recordMeteo} onChanged={reload} onEmailSaved={() => { setSigRefresh((v) => v + 1); setAlertPrefill("email_changed"); }} changeEtat={changeEtat} onContactsChanged={reload} onHistoryChanged={afterHistory} />
           </div>
 
           {appointments}
 
-          {/* Fiche d'intégration remontée sous le rendez-vous (dev 29/10/2026, « more up ») : le portefeuille. */}
-          {!!num && <div className="ob-dp-block ob-dp-wallet"><BoardIntegrationSheet key={`sheet-${num || row.id}`} numero={num} onRated={reloadRatings} compact /></div>}
 
           </div>
           <div className="ob-dp-side">
@@ -5036,7 +5100,7 @@ export function DetailPanel({ row, onClose, reload, reloadRatings, patch, change
             {/* Les conventions en dossiers : au clic la feuille sort du dossier et devient le PDF. */}
             <div style={{ marginBottom: 24 }}>
               <SecTitle icon="signature" hint="Au clic, la feuille sort du dossier et s'ouvre.">Contrats</SecTitle>
-              <ContractFolders contractId={row.contract_id} items={contractFolderItems(row)} group={`integration-${num || row.id}`} />
+              <ContractFolders contractId={row.contract_id} source={contractSource(num)} items={contractFolderItems(row)} group={`integration-${num || row.id}`} />
             </div>
             {["admin", "optilex"].includes(role) && row.owner_status === "done" && (row.optilex_status === "scheduled" || row.optilex_status === "awaiting_owner_signature") && (
               <ForceSendBlock email={row.email} scheduledAt={row.optilex_scheduled_at} onForced={reload} />
@@ -5104,7 +5168,7 @@ export function DetailPanel({ row, onClose, reload, reloadRatings, patch, change
           </div>
           {agendaOpen && <ClientAgendaModal row={row} num={num} onClose={() => setAgendaOpen(false)} />}
           {onboardingOpen && <OnboardingFlowModal row={row} num={num} patch={patch} onClose={() => setOnboardingOpen(false)}
-            onRescheduleWithDate={() => setReschedOpen("onboarding")} onReschedule={(kind) => setReschedOpen(kind)}
+            canEdit={!isBoardReadOnly()} onReschedule={(kind) => setReschedOpen(kind)}
             onCancel={(kind) => setCancelOpen(kind)}
             blocked={!!reschedOpen || !!cancelOpen} refreshKey={apptVersion} onChanged={() => { afterHistory(); reloadRatings?.(); }} />}
           {reschedOpen === "onboarding" && <ReschedOnboardingModal kind={reschedOpen} row={row} num={num} onClose={() => { setReschedOpen(false); setApptVersion((v) => v + 1); reload(); }} onDone={() => { setReschedOpen(false); setApptVersion((v) => v + 1); reload(); }} />}
@@ -5153,7 +5217,7 @@ function HostFace({ name, photo, size = 20, ring = false }) {
   return photo ? (
     <img src={photo} alt={name || ""} draggable={false} style={{ ...base, objectFit: "cover" }} />
   ) : (
-    <span aria-hidden="true" style={{ ...base, display: "inline-flex", alignItems: "center", justifyContent: "center", background: "#f1eee9", color: NAVY, fontSize: Math.round(size * 0.48), fontWeight: 500 }}>
+    <span aria-hidden="true" style={{ ...base, display: "inline-flex", alignItems: "center", justifyContent: "center", background: "var(--o-fill)", color: NAVY, fontSize: Math.round(size * 0.48), fontWeight: 500 }}>
       {(name || "?").slice(0, 1).toUpperCase()}
     </span>
   );
@@ -5208,7 +5272,7 @@ function TransferOnboardingModal({ row, num, target, current, slot, onClose, onD
             <div style={{ marginTop: 14, fontSize: 13, color: TEXT, lineHeight: 1.55 }}>
               Le rendez-vous passe de l’agenda {current ? deName(current.name) : "de l’animateur actuel"} à celui {deName(target.name)}, au même créneau et avec le même lien Meet, même si {target.name} a déjà un rendez-vous à cette heure. La facturation ne bouge pas. Le client ne reçoit rien.
             </div>
-            {error && <div role="alert" style={{ marginTop: 10, fontSize: 12, color: "#c5221f", lineHeight: 1.5 }}>{error}</div>}
+            {error && <div role="alert" style={{ marginTop: 10, fontSize: 12, color: "light-dark(#c5221f, var(--o-red-d))", lineHeight: 1.5 }}>{error}</div>}
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 18 }}>
               <button type="button" disabled={saving} onClick={onClose}
                 style={{ padding: "9px 14px", borderRadius: 10, border: `1px solid ${BORDER}`, background: CARD, color: NAVY, fontSize: 13, fontWeight: 500, cursor: saving ? "default" : "pointer", fontFamily: "inherit" }}>Annuler</button>
@@ -5269,7 +5333,7 @@ function NoShowOnboardingModal({ row, num, day, onSave, onClose, onDone }) {
             <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={1000} disabled={saving}
               placeholder="Note (facultatif)"
               style={{ marginTop: 14, width: "100%", boxSizing: "border-box", resize: "vertical", padding: "9px 11px", borderRadius: 10, border: `1px solid ${BORDER}`, background: CARD, color: NAVY, fontSize: 13, lineHeight: 1.5, fontFamily: "inherit", outline: "none" }} />
-            {error && <div role="alert" style={{ marginTop: 10, fontSize: 12, color: "#c5221f", lineHeight: 1.5 }}>{error}</div>}
+            {error && <div role="alert" style={{ marginTop: 10, fontSize: 12, color: "light-dark(#c5221f, var(--o-red-d))", lineHeight: 1.5 }}>{error}</div>}
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 16 }}>
               <button type="button" disabled={saving} onClick={onClose}
                 style={{ padding: "9px 14px", borderRadius: 10, border: `1px solid ${BORDER}`, background: CARD, color: NAVY, fontSize: 13, fontWeight: 500, cursor: saving ? "default" : "pointer", fontFamily: "inherit" }}>Annuler</button>
@@ -5412,8 +5476,8 @@ function ReschedOnboardingModal({ row, num, onClose, onDone, kind = "onboarding"
                         title={host || undefined}
                         style={{ padding: "6px 12px", borderRadius: 8,
                           border: `1px solid ${on ? GREEN : (s.free ? BORDER : "transparent")}`,
-                          background: on ? GREEN : (s.free ? CARD : "#f7f5f2"),
-                          color: on ? "#fff" : (s.free ? NAVY : "#cfc9c0"),
+                          background: on ? GREEN : (s.free ? CARD : "var(--o-fill)"),
+                          color: on ? "#fff" : (s.free ? NAVY : "var(--o-faint)"),
                           textDecoration: s.free ? "none" : "line-through",
                           fontSize: 12.5, fontWeight: 500, cursor: s.free ? "pointer" : "default", fontFamily: "inherit", transition: "all .12s ease" }}>
                         {s.t}
@@ -5433,11 +5497,11 @@ function ReschedOnboardingModal({ row, num, onClose, onDone, kind = "onboarding"
           })()}
         </div>
         <div style={{ padding: "14px 20px", borderTop: `1px solid ${BORDER}`, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-          <span role={error ? "alert" : undefined} style={{ fontSize: 12, color: error ? "#c5221f" : MUTED, minWidth: 0, overflowWrap: "anywhere", lineHeight: 1.5 }}>
+          <span role={error ? "alert" : undefined} style={{ fontSize: 12, color: error ? "light-dark(#c5221f, var(--o-red-d))" : MUTED, minWidth: 0, overflowWrap: "anywhere", lineHeight: 1.5 }}>
             {error || (sel ? `Nouveau créneau : ${dayLabel(sel.date)} à ${sel.slot}` : "Sélectionne un créneau")}
           </span>
           <motion.button type="button" whileTap={sel ? { scale: 0.97 } : undefined} disabled={!sel || saving} onClick={confirm}
-            style={{ padding: "9px 18px", borderRadius: 10, border: "none", background: sel ? GREEN : "#ece9e4", color: sel ? "#fff" : MUTED, fontSize: 13, fontWeight: 500, cursor: sel && !saving ? "pointer" : "default", fontFamily: "inherit", flexShrink: 0 }}>
+            style={{ padding: "9px 18px", borderRadius: 10, border: "none", background: sel ? GREEN : "var(--o-fill)", color: sel ? "#fff" : MUTED, fontSize: 13, fontWeight: 500, cursor: sel && !saving ? "pointer" : "default", fontFamily: "inherit", flexShrink: 0 }}>
             {saving ? "Recalage…" : (uncertain ? "Vérifier ce créneau" : "Confirmer le recalage")}
           </motion.button>
         </div>
@@ -5613,7 +5677,7 @@ function ConservationModal({ row, num, onClose, onSaved }) {
                     Rendez-vous de 30 min{slots?.host ? ` avec ${slots.host}` : ""} · heure de Paris
                   </div>
                   {!slots ? <div style={{ padding: "14px 0", color: MUTED, fontSize: 13 }}>Chargement des créneaux…</div>
-                    : slots.error ? <div role="alert" style={{ padding: "10px 0", color: "#c5221f", fontSize: 12.5 }}>{slots.error}</div>
+                    : slots.error ? <div role="alert" style={{ padding: "10px 0", color: "light-dark(#c5221f, var(--o-red-d))", fontSize: 12.5 }}>{slots.error}</div>
                     : freeDays.length === 0 ? <div style={{ padding: "14px 0", color: MUTED, fontSize: 13 }}>Aucun créneau libre sur les trois prochaines semaines.</div>
                     : (
                       <>
@@ -5639,12 +5703,12 @@ function ConservationModal({ row, num, onClose, onSaved }) {
               )}
             </div>
             <div style={{ padding: "14px 20px", borderTop: `1px solid ${BORDER}`, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-              <span role={error ? "alert" : undefined} style={{ fontSize: 12, color: error ? "#c5221f" : MUTED, minWidth: 0, overflowWrap: "anywhere", lineHeight: 1.5 }}>
+              <span role={error ? "alert" : undefined} style={{ fontSize: 12, color: error ? "light-dark(#c5221f, var(--o-red-d))" : MUTED, minWidth: 0, overflowWrap: "anywhere", lineHeight: 1.5 }}>
                 {error || (operational ? (slot ? `Rendez-vous le ${dayLabel(day)} à ${slot}` : "Choisissez un créneau")
                   : ready ? "" : "Motifs et issue à renseigner")}
               </span>
               <motion.button type="button" whileTap={ready ? { scale: 0.97 } : undefined} disabled={!ready || saving} onClick={save}
-                style={{ padding: "9px 18px", borderRadius: 10, border: "none", background: ready ? CHARCOAL : "#ece9e4", color: ready ? "#fff" : MUTED, fontSize: 13, fontWeight: 500, cursor: ready && !saving ? "pointer" : "default", fontFamily: "inherit", flexShrink: 0 }}>
+                style={{ padding: "9px 18px", borderRadius: 10, border: "none", background: ready ? CHARCOAL : "var(--o-fill)", color: ready ? "#fff" : MUTED, fontSize: 13, fontWeight: 500, cursor: ready && !saving ? "pointer" : "default", fontFamily: "inherit", flexShrink: 0 }}>
                 {saving ? "Enregistrement…" : "Enregistrer la fiche"}
               </motion.button>
             </div>
@@ -5703,13 +5767,10 @@ function MeteoSection({ row, num, recordMeteo, version, onChanged, onCount }) {
 
   useEffect(()=>{let alive=true;setError('');apiClient.get(`/api/v1/optilex/meteo-history?numero_client=${encodeURIComponent(num)}`).then(r=>{if(alive){setHist(r.history||[]);setLoaded(true);}}).catch(()=>{if(alive)setError('Impossible de charger les notations.');});return()=>{alive=false;};},[num,version,refresh]);
   useEffect(()=>{onCount?.(commentCount+hist.length);},[commentCount,hist.length,onCount]);
-  const current=loaded?hist[0]:{score:row.meteo_score,weather_context:row.meteo_context,author_name:row.meteo_by,created_at:row.meteo_at};
   const readOnly=isBoardReadOnly();  // rôles en lecture seule : météo et fil lus, saisies visibles et désactivées
   return <div>
-    {weatherPresentation(current?.score,current?.weather_context)?.legacy && <p className="wc-legacy-notice">Cette évaluation utilise l’ancienne échelle. Elle est conservée telle qu’elle a été saisie. La prochaine météo utilisera les 5 niveaux ci-dessous.</p>}
     {error && <p role="alert" className="ob-thread-error">{error} <button type="button" onClick={()=>setRefresh(v=>v+1)}>Réessayer</button></p>}
     <CommentThread numero={num} readOnly={readOnly} messagesOpen={boardMessagesOpen()} repeche={row.repeche} onCount={setCommentCount} onAddWeather={async payload=>{const ok=await recordMeteo(num,payload);if(ok!==false)setRefresh(v=>v+1);return ok;}} ratings={hist} ratingsLoading={!loaded&&!error} onRatingEdited={updated=>{setHist(items=>items.map(item=>item.id===updated.id?updated:item));onChanged();}} onRatingDeleted={()=>{setRefresh(v=>v+1);onChanged();}} onRatingConflict={()=>setRefresh(v=>v+1)}/>
-    <WeatherScaleGuide/>
   </div>;
 }
 
@@ -5718,7 +5779,8 @@ function MeteoSection({ row, num, recordMeteo, version, onChanged, onCount }) {
 // Une notation météo est un message à part entière : sa tuile, son niveau, ses réponses en fil.
 const MENU_ICONS = {
   edit: <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />,
-  delete: <><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" /><path d="M10 11v6M14 11v6" /></>,
+  // Poubelle de référence du dev (08/12/2026), dessinée dans RefIcon.
+  delete: <RefIcon name="trash" size={24} />,
 };
 const menuIcon = (k) => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{MENU_ICONS[k]}</svg>;
 function ItemMenu({ items, label = "Actions" }) {
@@ -5800,7 +5862,7 @@ function RatingEditorForm({ rating, ed }) {
       </label> : <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.5 }}>
         Supprimer cette note de {rating.score}/5 et son commentaire ? La dernière notation restante deviendra la note courante, ou le client sera « non noté ». Les alertes déjà envoyées ne seront pas retirées.
       </p>}
-      {ed.error && <p role="alert" style={{ color: "#b91c1c", fontSize: 12, margin: "8px 0 0" }}>{ed.error}</p>}
+      {ed.error && <p role="alert" style={{ color: "light-dark(#b91c1c, var(--o-red-d))", fontSize: 12, margin: "8px 0 0" }}>{ed.error}</p>}
       <div className="ob-msg-panel-bar">
         <button type="button" className="ob-btn-ghost" disabled={ed.busy} onClick={ed.cancel}>Annuler</button>
         <button type="button" className={ed.mode === 'delete' ? "ob-btn-danger" : "ob-composer-send"} disabled={ed.busy || (ed.mode === 'edit' && !ed.draft.trim())} onClick={ed.submit}>

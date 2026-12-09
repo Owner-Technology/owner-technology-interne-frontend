@@ -24,6 +24,29 @@ export function sharedEmailOptions(row) {
     .map((e) => ({ email: String(e.value).trim(), source: e.label ? `Finance · ${e.label}` : 'Finance' }));
 }
 
+// Adresses d'envoi connues d'un client (menu de l'e-mail de la fiche et fenêtre « Faire l'onboarding ») : celle d'Owner,
+// celles d'Opti'Lex (client et dirigeants, par SIREN), l'historique, celles de la finance, puis celles ajoutées à la
+// main (`extra`). Sans doublon, dans cet ordre.
+export function emailChoices(row, extra = []) {
+  const seen = new Set();
+  const list = [];
+  const add = (email, source) => {
+    const e = String(email || '').trim();
+    if (!e || seen.has(e.toLowerCase())) return;
+    seen.add(e.toLowerCase());
+    list.push({ email: e, source });
+  };
+  add(row?.email, 'Owner');
+  const optilex = Array.isArray(row?.email_optilex_options) && row.email_optilex_options.length
+    ? row.email_optilex_options
+    : (row?.email_optilex ? [{ email: row.email_optilex, label: '' }] : []);
+  for (const o of optilex) if (o?.email) add(o.email, o.label ? `Opti'Lex · ${o.label}` : "Opti'Lex");
+  for (const h of (Array.isArray(row?.email_history) ? row.email_history : [])) if (h?.email) add(h.email, h.source === 'optilex' ? "Opti'Lex" : 'Owner');
+  for (const o of sharedEmailOptions(row)) add(o.email, o.source);
+  for (const e of extra) add(e, 'Owner');
+  return list;
+}
+
 // Rang des contacts (dev 29/10/2026 : « primaire, secondaire, etc., pas pro / perso ») : le contact principal
 // (client_contact.is_primary) d'abord, puis les autres dans leur ordre ; sans principal désigné, la valeur du board
 // est la primaire. Libellés : Primaire, Secondaire, Tertiaire, puis 4e, 5e…

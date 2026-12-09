@@ -1,4 +1,4 @@
-.sales-recordings-ui {--rec-ink:#263142;--rec-muted:#657186;--rec-line:#e1e6ee;--rec-bg:#fff;--rec-soft:#f5f7fa;color:var(--rec-ink);font-family:Inter,Arial,sans-serif;}
+.sales-recordings-ui {--rec-ink:#263142;--rec-muted:#657186;--rec-line:#e1e6ee;--rec-bg:var(--o-card);--rec-soft:#f5f7fa;color:var(--rec-ink);font-family:Inter,Arial,sans-serif;}
 .sales-recordings-ui.is-dark {--rec-ink:#edf1f7;--rec-muted:#b5bfd0;--rec-line:#394253;--rec-bg:#222834;--rec-soft:#2b3240;}
 .sales-recordings-ui button,.sales-recordings-ui input,.sales-recordings-ui select {font:inherit;color:inherit;}
 .sales-recordings-ui button {cursor:pointer;}
@@ -40,7 +40,7 @@
 @media(prefers-reduced-motion:reduce) {.sales-recordings-ui *, .recordings-detail *, .recordings-viewer * {animation:none!important;transition:none!important;}}
 .recordings-detail .owner-rectabs .rt {font-family:Inter,Arial,sans-serif!important;letter-spacing:0!important;text-transform:none!important;display:flex;align-items:center;gap:8px;font-size:13px!important;min-height:44px;}
 .recordings-detail .owner-rectabs .rt.on {background:#344256!important;border-color:#344256!important;color:white!important;}
-.recordings-detail .owner-rectabs .rt.on .n {color:#344256!important;background:#fff!important;}
+.recordings-detail .owner-rectabs .rt.on .n {color:#344256!important;background:var(--o-card)!important;}
 
 .recordings-detail .owner-rectabs .rt .n {padding:3px 6px;border-radius:5px;background:var(--rec-soft);margin-left:0;}
 .recordings-files {display:flex;flex-direction:column;gap:10px;}

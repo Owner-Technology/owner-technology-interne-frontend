@@ -71,7 +71,7 @@ export default function MentionTextarea({ value, onChange, people = [], onKeyDow
         onKeyDown={handleKeyDown} onKeyUp={syncCaret} onClick={syncCaret} onSelect={syncCaret} {...rest} />
       {open && (
         <div role="listbox" aria-label="Mentionner une personne"
-          style={{ position: 'absolute', left: 0, right: 0, top: '100%', zIndex: 30, marginTop: 4, background: '#fff', border: `1px solid ${BORDER}`, borderRadius: 14, boxShadow: '0 14px 34px rgba(28,27,25,.10), 0 2px 6px rgba(28,27,25,.04)', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+          style={{ position: 'absolute', left: 0, right: 0, top: '100%', zIndex: 30, marginTop: 4, background: 'var(--o-card)', border: `1px solid ${BORDER}`, borderRadius: 14, boxShadow: '0 14px 34px rgba(28,27,25,.10), 0 2px 6px rgba(28,27,25,.04)', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
           <div style={{ padding: '6px 12px', fontSize: 11, color: MUTED, borderBottom: `1px solid ${BORDER}`, display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
             <span style={{ width: 6, height: 6, borderRadius: 3, background: GREEN, display: 'inline-block' }} />
             Mentionner : la personne sera prévenue par e-mail et dans le CRM
@@ -85,9 +85,9 @@ export default function MentionTextarea({ value, onChange, people = [], onKeyDow
               <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                 <span style={{ fontSize: 13, fontWeight: 500, color: NAVY, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{person.name}
                   {/* Annuaire « Sales » (dev 17/11/2026) : le sales à qui le lead du client est attribué, proposé en tête. */}
-                  {person.client_sales && <span style={{ marginLeft: 6, padding: '1px 6px', borderRadius: 6, background: '#e4f0fd', color: '#1b6fd0', fontSize: 10.5, fontWeight: 500 }}>Sales du client</span>}
+                  {person.client_sales && <span style={{ marginLeft: 6, padding: '1px 6px', borderRadius: 6, background: 'light-dark(#e4f0fd, var(--o-blue-bg-d))', color: 'light-dark(#1b6fd0, var(--o-blue-d))', fontSize: 10.5, fontWeight: 500 }}>Sales du client</span>}
                   {/* Annuaire du sales (dev 17/11/2026) : la personne retenue pour la facturation de l'onboarding du client. */}
-                  {person.billing_contact && <span style={{ marginLeft: 6, padding: '1px 6px', borderRadius: 6, background: '#e4f0fd', color: '#1b6fd0', fontSize: 10.5, fontWeight: 500 }}>Facturation du client</span>}
+                  {person.billing_contact && <span style={{ marginLeft: 6, padding: '1px 6px', borderRadius: 6, background: 'light-dark(#e4f0fd, var(--o-blue-bg-d))', color: 'light-dark(#1b6fd0, var(--o-blue-d))', fontSize: 10.5, fontWeight: 500 }}>Facturation du client</span>}
                 </span>
                 <span style={{ fontSize: 11, color: MUTED, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{groupLabel(person.role)} · {person.email}</span>
               </span>

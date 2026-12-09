@@ -1,76 +1,76 @@
 /* Tracking des appels. Style Owner (11/11/2026) : toile grège, cartes blanches à trait fin, gris chauds, graisses
    400/500, étiquettes pastel, action principale anthracite. Aucune logique ici : habillage seul. */
-.finance-calls { overflow: auto; padding: 22px 4px 28px; color: #1c1b19; font-size: 13px; font-feature-settings: 'cv11', 'ss01'; }
-.finance-calls button, .fc-dialog button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; background: #fff; border: 1px solid #ece9e4; border-radius: 10px; padding: 7px 12px; cursor: pointer; font: inherit; font-weight: 500; color: inherit; transition: background .15s ease, border-color .15s ease, color .15s ease; }
-.finance-calls button:hover, .fc-dialog button:hover { background: #f7f5f2; border-color: #ddd8d0; }
+.finance-calls { overflow: auto; padding: 22px 4px 28px; color: var(--o-ink); font-size: 13px; font-feature-settings: 'cv11', 'ss01'; }
+.finance-calls button, .fc-dialog button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; background: var(--o-card); border: 1px solid var(--o-line); border-radius: 10px; padding: 7px 12px; cursor: pointer; font: inherit; font-weight: 500; color: inherit; transition: background .15s ease, border-color .15s ease, color .15s ease; }
+.finance-calls button:hover, .fc-dialog button:hover { background: var(--o-hover); border-color: #ddd8d0; }
 .finance-calls button:disabled { opacity: .45; cursor: default; }
 .finance-calls button:focus-visible, .fc-dialog button:focus-visible { outline: 2px solid #b1ada7; outline-offset: 2px; }
 .finance-calls h2, .fc-dialog h2 { margin: 0; font-size: 19px; font-weight: 500; letter-spacing: -.02em; }
 .finance-calls h3, .fc-dialog h3 { font-size: 14px; font-weight: 500; margin: 22px 0 12px; }
 .fc-heading, .fc-dialog header { display: flex; justify-content: space-between; gap: 18px; align-items: center; }
-.fc-heading p, .fc-dialog header p { margin: 4px 0 0; color: #9d9890; }
+.fc-heading p, .fc-dialog header p { margin: 4px 0 0; color: var(--o-muted); }
 .fc-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 22px 0 18px; }
-.fc-filters label { display: grid; gap: 6px; color: #9d9890; font-size: 12px; }
-.fc-filters input { padding: 7px 10px; border: 1px solid #e3ded6; border-radius: 10px; font: inherit; font-size: 13px; color: #1c1b19; background: #fff; transition: border-color .15s ease, box-shadow .15s ease; }
+.fc-filters label { display: grid; gap: 6px; color: var(--o-muted); font-size: 12px; }
+.fc-filters input { padding: 7px 10px; border: 1px solid var(--o-line); border-radius: 10px; font: inherit; font-size: 13px; color: var(--o-ink); background: var(--o-card); transition: border-color .15s ease, box-shadow .15s ease; }
 .fc-filters input:focus { outline: none; border-color: #2b2927; box-shadow: 0 0 0 3px rgba(43, 41, 39, .08); }
 .finance-calls .fc-filters button[type=submit] { background: #2b2927; border-color: #2b2927; color: #fff; }
 .finance-calls .fc-filters button[type=submit]:hover { background: #1c1b19; border-color: #1c1b19; }
-.fc-filters > span { color: #a8a39b; font-size: 12px; padding-bottom: 9px; margin-left: auto; }
+.fc-filters > span { color: var(--o-muted); font-size: 12px; padding-bottom: 9px; margin-left: auto; }
 .fc-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .fc-cards.fc-cards-single { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.fc-cards .fc-card { display: flex; flex-direction: column; align-items: start; text-align: left; gap: 8px; border: 1px solid #ece9e4; border-radius: 18px; padding: 18px 20px; background: #fff; }
-.fc-card > span { color: #9d9890; font-size: 10.5px; font-weight: 500; letter-spacing: .09em; text-transform: uppercase; }
+.fc-cards .fc-card { display: flex; flex-direction: column; align-items: start; text-align: left; gap: 8px; border: 1px solid var(--o-line); border-radius: 18px; padding: 18px 20px; background: var(--o-card); }
+.fc-card > span { color: var(--o-muted); font-size: 10.5px; font-weight: 500; letter-spacing: .09em; text-transform: uppercase; }
 .fc-card strong { font-size: 28px; font-weight: 500; letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.fc-card small { color: #9d9890; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 400; }
+.fc-card small { color: var(--o-muted); display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 400; }
 .fc-card small svg { transition: transform .2s cubic-bezier(.2, .75, .3, 1); }
-.finance-calls button.fc-card:hover { background: #fff; border-color: #ddd8d0; }
+.finance-calls button.fc-card:hover { background: var(--o-card); border-color: #ddd8d0; }
 .finance-calls button.fc-card:hover small svg { transform: translateX(3px); }
-.fc-cards .fc-total { background: #f7f5f2; border-color: transparent; }
-.fc-cards .fc-selected, .finance-calls button.fc-selected:hover { border-color: #2b2927; background: #fff; box-shadow: inset 0 0 0 1px #2b2927; }
-.fc-selected strong { color: #1c1b19; }
+.fc-cards .fc-total { background: var(--o-hover); border-color: transparent; }
+.fc-cards .fc-selected, .finance-calls button.fc-selected:hover { border-color: #2b2927; background: var(--o-card); box-shadow: inset 0 0 0 1px #2b2927; }
+.fc-selected strong { color: var(--o-ink); }
 .fc-list-heading { display: flex; align-items: baseline; gap: 10px; margin-top: 4px; }
-.fc-list-heading > span, .fc-muted { color: #9d9890; }
-.fc-table-wrap { border: 1px solid #ece9e4; border-radius: 18px; overflow: auto; background: #fff; }
+.fc-list-heading > span, .fc-muted { color: var(--o-muted); }
+.fc-table-wrap { border: 1px solid var(--o-line); border-radius: 18px; overflow: auto; background: var(--o-card); }
 .finance-calls table { width: 100%; border-collapse: collapse; white-space: nowrap; }
-.finance-calls th { background: transparent; font-size: 10.5px; font-weight: 500; letter-spacing: .09em; text-transform: uppercase; color: #a8a39b; text-align: left; }
-.finance-calls td, .finance-calls th { padding: 13px 16px; border-bottom: 1px solid #f1eee9; }
-.finance-calls th { border-bottom-color: #e8e4de; }
+.finance-calls th { background: transparent; font-size: 10.5px; font-weight: 500; letter-spacing: .09em; text-transform: uppercase; color: var(--o-muted); text-align: left; }
+.finance-calls td, .finance-calls th { padding: 13px 16px; border-bottom: 1px solid var(--o-line-soft); }
+.finance-calls th { border-bottom-color: var(--o-line); }
 .finance-calls tbody tr { transition: background .12s ease; }
-.finance-calls tbody tr:hover { background: #faf9f7; }
+.finance-calls tbody tr:hover { background: var(--o-hover); }
 .finance-calls tbody tr:last-child td { border-bottom: 0; }
-.finance-calls td { color: #55514b; font-variant-numeric: tabular-nums; }
-.finance-calls td strong { display: block; max-width: 280px; white-space: normal; font-weight: 500; color: #1c1b19; }
-.finance-calls td small, .fc-detail-grid small { display: block; color: #9d9890; margin-top: 3px; font-size: 12px; }
+.finance-calls td { color: var(--o-ink-2); font-variant-numeric: tabular-nums; }
+.finance-calls td strong { display: block; max-width: 280px; white-space: normal; font-weight: 500; color: var(--o-ink); }
+.finance-calls td small, .fc-detail-grid small { display: block; color: var(--o-muted); margin-top: 3px; font-size: 12px; }
 .fc-inline { display: inline-flex; align-items: center; gap: 5px; }
-.fc-inline svg { color: #9d9890; }
-.fc-result { display: inline-block; background: #f1eee9; color: #4a4540; border: 1px solid #e3ded6; border-radius: 7px; padding: 2px 8px; font-size: 12px; font-weight: 500; }
+.fc-inline svg { color: var(--o-muted); }
+.fc-result { display: inline-block; background: var(--o-fill); color: var(--o-ink-2); border: 1px solid var(--o-line); border-radius: 7px; padding: 2px 8px; font-size: 12px; font-weight: 500; }
 .fc-answered { background: #e2f6ea; color: #0b7a4b; border-color: #c3ebd3; }
 .finance-calls td button { padding: 5px 10px; border-radius: 9px; font-size: 12px; }
 .fc-pagination { display: flex; align-items: center; justify-content: end; gap: 6px; margin-top: 14px; }
-.fc-pagination > span { color: #9d9890; margin-right: auto; }
-.fc-empty { border: 1px dashed #ddd8d0; border-radius: 18px; padding: 36px; text-align: center; color: #9d9890; background: #f7f5f2; }
+.fc-pagination > span { color: var(--o-muted); margin-right: auto; }
+.fc-empty { border: 1px dashed #ddd8d0; border-radius: 18px; padding: 36px; text-align: center; color: var(--o-muted); background: var(--o-hover); }
 .fc-empty svg { margin: auto; }
 .fc-error { border-radius: 12px; background: #fde6e6; color: #c5221f; padding: 10px 12px; }
-.fc-dialog { position: fixed; margin: auto; width: min(760px, calc(100vw - 40px)); max-height: 88vh; padding: 24px 28px 26px; border: 1px solid #ece9e4; border-radius: 22px; color: #1c1b19; background: #fff; box-shadow: 0 24px 60px rgba(28, 27, 25, .14); font: 13px Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-feature-settings: 'cv11', 'ss01'; }
+.fc-dialog { position: fixed; margin: auto; width: min(760px, calc(100vw - 40px)); max-height: 88vh; padding: 24px 28px 26px; border: 1px solid var(--o-line); border-radius: 22px; color: var(--o-ink); background: var(--o-card); box-shadow: 0 24px 60px rgba(28, 27, 25, .14); font: 13px Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-feature-settings: 'cv11', 'ss01'; }
 .fc-dialog[open] { animation: fc-dialog-in .26s cubic-bezier(.2, .75, .3, 1); }
 .fc-dialog::backdrop { background: rgba(28, 27, 25, .22); }
 .fc-dialog header { align-items: flex-start; border-bottom: 0; padding-bottom: 4px; }
-.fc-dialog header button { width: 32px; height: 32px; padding: 0; border: 0; border-radius: 10px; color: #9d9890; background: transparent; }
-.fc-dialog header button:hover { background: #f4f2ee; color: #1c1b19; }
-.fc-detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 18px; padding: 16px 18px; margin: 16px 0 0; background: #f7f5f2; border-radius: 14px; }
-.fc-detail-grid dt { color: #a8a39b; margin-bottom: 4px; font-size: 10.5px; font-weight: 500; letter-spacing: .09em; text-transform: uppercase; }
+.fc-dialog header button { width: 32px; height: 32px; padding: 0; border: 0; border-radius: 10px; color: var(--o-muted); background: transparent; }
+.fc-dialog header button:hover { background: var(--o-hover); color: var(--o-ink); }
+.fc-detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 18px; padding: 16px 18px; margin: 16px 0 0; background: var(--o-hover); border-radius: 14px; }
+.fc-detail-grid dt { color: var(--o-muted); margin-bottom: 4px; font-size: 10.5px; font-weight: 500; letter-spacing: .09em; text-transform: uppercase; }
 .fc-detail-grid dd { margin: 0; font-weight: 500; }
 .fc-detail-grid dd small { font-weight: 400; }
-.fc-recording { padding: 12px; background: #f7f5f2; border-radius: 14px; }
+.fc-recording { padding: 12px; background: var(--o-hover); border-radius: 14px; }
 .fc-recording audio { width: 100%; }
-.fc-summary { white-space: pre-wrap; line-height: 1.7; overflow-wrap: anywhere; color: #55514b; }
+.fc-summary { white-space: pre-wrap; line-height: 1.7; overflow-wrap: anywhere; color: var(--o-ink-2); }
 .fc-transcript { display: grid; gap: 8px; }
-.fc-utterance { padding: 12px 14px; background: #f7f5f2; border-radius: 14px; }
-.fc-utterance.fc-team { background: #fff; border: 1px solid #ece9e4; }
+.fc-utterance { padding: 12px 14px; background: var(--o-hover); border-radius: 14px; }
+.fc-utterance.fc-team { background: var(--o-card); border: 1px solid var(--o-line); }
 .fc-utterance > div { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; }
 .fc-utterance strong { font-weight: 500; }
-.fc-utterance time { color: #a8a39b; font-variant-numeric: tabular-nums; }
-.fc-utterance p { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; margin: 6px 0 0; color: #55514b; }
+.fc-utterance time { color: var(--o-muted); font-variant-numeric: tabular-nums; }
+.fc-utterance p { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; margin: 6px 0 0; color: var(--o-ink-2); }
 @keyframes fc-dialog-in { from { opacity: 0; transform: translateY(12px) scale(.985); } to { opacity: 1; transform: none; } }
 @media(prefers-reduced-motion: reduce) { .fc-dialog[open] { animation: none; } .fc-card small svg, .finance-calls tbody tr { transition: none; } }
 @media(max-width: 700px) { .fc-cards { grid-template-columns: 1fr; } .fc-heading { align-items: start; } .fc-filters > span { margin-left: 0; } .fc-dialog { padding: 18px; } }

@@ -1,0 +1,70 @@
+/* Couleurs de référence du CRM Owner (dev 08/12/2026 : « ce seront nos couleurs vraiment de référence », d'après une page
+   Notion « Meetings », relevées au pixel sur ses captures) : la source unique des neutres, clair et sombre. Le menu de gauche, le fond des pages, les cartes,
+   les filets, les textes et les icônes s'y réfèrent ; une page ne recopie jamais ces valeurs, elle lit ces variables.
+   Les couleurs qui portent un sens (états, canaux, accent rose, bouton anthracite) restent dans leurs fichiers.
+   Le sombre (dev 08/12/2026 : « le dark mode doit ressembler à ça ») : gris neutres, sans bleu ; il suit la classe
+   dark-mode posée sur html ou body. */
+:root {
+  color-scheme: light;      /* light-dark() et contrôles natifs suivent le mode */
+  --o-page: #ffffff;        /* fond des pages */
+  --o-sidebar: #faf8f6;     /* menu de gauche */
+  --o-card: #ffffff;        /* cartes, fenêtres, panneaux */
+  --o-raised: #ffffff;      /* pastille relevée sur un rail (onglet choisi d'un sélecteur) */
+  --o-line: #f0f0f0;        /* bord des cartes */
+  --o-line-soft: #eceae8;   /* séparateur, filet entre deux lignes */
+  --o-line-strong: #e0dedc; /* bord d'un champ, d'une case à cocher */
+  --o-hover: #f5f4f2;       /* survol */
+  --o-active: #efedec;      /* élément choisi (menu, onglet) */
+  --o-fill: #f3f2f0;        /* aplat discret (tuile, étiquette neutre) */
+  --o-track: #ecebe9;       /* rail d'une barre */
+  --o-ink: #282826;         /* texte */
+  --o-ink-2: #5a5855;       /* texte secondaire lisible (entrées du menu) */
+  --o-muted: #9b9997;       /* texte effacé, libellés, placeholder */
+  --o-heading: #757572;     /* titre de section */
+  --o-faint: #c4c3c0;       /* trait décoratif, zéro */
+  --o-icon: #898785;        /* icônes au repos */
+  --o-icon-on: #4f4d4b;     /* icône active */
+}
+
+html.dark-mode,
+body.dark-mode {
+  color-scheme: dark;
+  --o-page: #191919;
+  --o-sidebar: #202020;
+  --o-card: #202020;
+  --o-raised: #343434;
+  --o-line: #2f2f2f;
+  --o-line-soft: #2f2f2f;
+  --o-line-strong: #373737;
+  --o-hover: #2c2c2c;
+  --o-active: #2c2c2c;
+  --o-fill: #262626;
+  --o-track: #2f2f2f;
+  --o-ink: #d4d4d4;
+  --o-ink-2: #9b9b9b;
+  --o-muted: #7f7f7f;
+  --o-heading: #9b9b9b;
+  --o-faint: #5c5c5c;
+  --o-icon: #9b9b9b;
+  --o-icon-on: #e6e6e6;
+}
+
+/* Teintes de sens en sombre (dev 09/12/2026 : « regarde le blanc ») : rouge d'un retard, pêche, jaune, vert, lilas, bleu.
+   En clair, chaque page garde sa teinte exacte ; en sombre elle passe en voile, par light-dark(teinte claire, var(--o-…-d)).
+   --o-solid : fond plein (bouton principal, case cochée) ; --o-ink-3 : texte secondaire du board. */
+:root {
+  --o-ink-3: #8b867e;      /* texte secondaire du board */
+  --o-solid: #2b2927;   /* fonds pleins : bouton principal, case cochée */
+  /* Teintes du sombre, lues par light-dark(clair, var(--o-…-d)) : déclarées partout, sinon la var manquante rend
+     toute la valeur invalide en clair et la couleur disparaît. */
+  --o-red-d: #f08c8c;    --o-red-bg-d: rgba(239, 68, 68, .14);    --o-red-bd-d: rgba(239, 68, 68, .28);
+  --o-peach-d: #e8a877;  --o-peach-bg-d: rgba(251, 146, 60, .14); --o-peach-bd-d: rgba(251, 146, 60, .28);
+  --o-yellow-d: #e3c76a; --o-yellow-bg-d: rgba(234, 179, 8, .14); --o-yellow-bd-d: rgba(234, 179, 8, .28);
+  --o-green-d: #7cc49b;  --o-green-bg-d: rgba(16, 185, 129, .14); --o-green-bd-d: rgba(16, 185, 129, .28);
+  --o-lilac-d: #b3acf3;  --o-lilac-bg-d: rgba(129, 120, 240, .16); --o-lilac-bd-d: rgba(129, 120, 240, .3);
+  --o-blue-d: #8fb8ee;   --o-blue-bg-d: rgba(59, 130, 246, .14);  --o-blue-bd-d: rgba(59, 130, 246, .28);
+}
+html.dark-mode, body.dark-mode {
+  --o-ink-3: #9b9b9b;
+  --o-solid: #3a3a3a;
+}

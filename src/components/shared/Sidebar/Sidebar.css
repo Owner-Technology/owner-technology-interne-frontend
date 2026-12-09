@@ -1,7 +1,14 @@
 /* Menu de gauche : notifications (haut) et profil (bas), 09/11/2026. Teintes lues dans la palette de la page
    (--sb-*, posées sur .ceo-side) ; une seule couleur d'alerte, le rouge, pour ce qui reste à lire. */
 .ceo-side { --sb-red: #dc2626; --sb-red-bg: #fdecec; --sb-hover: #f5f5f4; }
-.ceo-side.is-dark { --sb-red: #f87171; --sb-red-bg: rgba(248,113,113,.14); --sb-hover: rgba(255,255,255,.05); }
+.ceo-side.is-dark { --sb-red: #f87171; --sb-red-bg: rgba(248,113,113,.14); --sb-hover: #2c2c2c; }
+/* Sombre façon Notion (08/12/2026) : survol et actif #2c2c2c, texte #d4d4d4, actif #e6e6e6, icônes #9b9b9b. */
+.ceo-side.is-dark .ceo-side-item:not([aria-current]):hover, .ceo-side.is-dark .ceo-icon-btn:hover { background: #2c2c2c !important; }
+.ceo-side.is-dark .ceo-side-item[aria-current="page"] { background: #2c2c2c !important; box-shadow: none; color: #e6e6e6 !important; }
+.ceo-side.is-dark .ceo-side-item svg { color: #9b9b9b; }
+.ceo-side.is-dark .ceo-side-item[aria-current="page"] svg { color: #d4d4d4; }
+.ceo-side.is-dark nav .ceo-side-item:not([aria-current]) > span:not([class]) { color: #d4d4d4 !important; }
+.ceo-side.is-dark .sb-sec-label, .ceo-side.is-dark .sb-sec-label svg { color: #7f7f7f !important; }
 
 /* ── Ligne Notifications ─────────────────────────────────────────────────── */
 .sb-notif-row { padding: 0 8px 6px; }
@@ -203,8 +210,8 @@ div.sb-level { display: flex; flex-direction: column; }
    Le même menu aux teintes, formes et graisses de docs/STYLE-OWNER.md, calé sur celui de la page Finance : toile
    grège, entrée active en tuile blanche relevée, graisses 400 et 500, relief seulement quand il passe par-dessus la
    page ; au repos un simple filet le sépare des pages qui n'ont pas encore la toile grège. Le menu est stylé en ligne : ces règles passent donc par !important, et ne visent que .is-owner. */
-.ceo-side.is-owner { --sb-hover: #ebe8e3; --sb-red: #c5221f; --sb-red-bg: #fde6e6; --sb-tile: 0 1px 2px rgba(50,40,30,.07), 0 6px 14px -10px rgba(50,40,30,.22);
-  --sb-spring: cubic-bezier(.34,1.56,.64,1); border-right: 0 !important; border-radius: 0; box-shadow: inset -1px 0 0 #ece9e4 !important;
+.ceo-side.is-owner { --sb-hover: #efedec; --sb-red: #c5221f; --sb-red-bg: #fde6e6; --sb-tile: 0 1px 2px rgba(50,40,30,.07), 0 6px 14px -10px rgba(50,40,30,.22);
+  --sb-spring: cubic-bezier(.34,1.56,.64,1); border-right: 0 !important; border-radius: 0; box-shadow: inset -1px 0 0 #efefed !important;
   font-feature-settings: 'cv11', 'ss01'; -webkit-font-smoothing: antialiased; transition: box-shadow .3s ease, border-radius .3s ease; }
 .ceo-side.is-owner[data-floating] { border-radius: 0 22px 22px 0; box-shadow: 1px 0 0 #ece9e4, 0 24px 60px -24px rgba(50,40,30,.34), 0 2px 10px rgba(50,40,30,.05) !important; }
 
@@ -212,8 +219,11 @@ div.sb-level { display: flex; flex-direction: column; }
   transition: background .16s ease, box-shadow .2s ease, transform .18s var(--sb-spring); }
 .ceo-side.is-owner .ceo-side-item:not([aria-current]):hover { background: var(--sb-hover) !important; }
 .ceo-side.is-owner .ceo-side-item:active { transform: scale(.975); }
-.ceo-side.is-owner .ceo-side-item[aria-current="page"] { background: #fff !important; box-shadow: var(--sb-tile); }
-.ceo-side.is-owner nav .ceo-side-item:not([aria-current]) > span:not([class]) { color: #8b867e !important; }
+/* Référence Notion (08/12/2026) : entrée active en aplat #efedec, texte #282826, icônes #898785 au repos et #4f4d4b sur l'entrée active. */
+.ceo-side.is-owner .ceo-side-item[aria-current="page"] { background: #efedec !important; box-shadow: none; color: #282826 !important; }
+.ceo-side.is-owner .ceo-side-item svg { color: #898785; }
+.ceo-side.is-owner .ceo-side-item[aria-current="page"] svg { color: #4f4d4b; }
+.ceo-side.is-owner nav .ceo-side-item:not([aria-current]) > span:not([class]) { color: #5a5855 !important; }
 .ceo-side.is-owner .ceo-side-item svg { transition: transform .3s var(--sb-spring); }
 .ceo-side.is-owner .ceo-side-item:hover svg { transform: translateY(-1px) scale(1.08); }
 .ceo-side.is-owner .ceo-icon-btn { border-radius: 9px !important; transition: background .14s, color .14s, transform .18s var(--sb-spring); }
@@ -222,11 +232,11 @@ div.sb-level { display: flex; flex-direction: column; }
 .ceo-side .sb-brand-mark { transition: transform .42s cubic-bezier(.34,1.56,.64,1); }
 .ceo-side .sb-brand:hover .sb-brand-mark { transform: rotate(-10deg) scale(1.06); }
 .ceo-side .sb-brand:active .sb-brand-mark { transform: scale(.92); }
-.ceo-side.is-owner .sb-sec-label { font-weight: 500 !important; color: #a8a39b !important; border-radius: 8px !important; }
+.ceo-side.is-owner .sb-sec-label { font-weight: 500 !important; color: #9b9997 !important; border-radius: 8px !important; }
 .ceo-side.is-owner .sb-sec-label:hover { background: var(--sb-hover) !important; }
-.ceo-side.is-owner .sb-sec-label svg { color: #a8a39b !important; }
+.ceo-side.is-owner .sb-sec-label svg { color: #9b9997 !important; }
 
-.ceo-side.is-owner .sb-notif-btn { gap: 9px; padding: 7px 9px; border-radius: 11px; font-size: 13.5px; color: #8b867e; }
+.ceo-side.is-owner .sb-notif-btn { gap: 9px; padding: 7px 9px; border-radius: 11px; font-size: 13.5px; color: #5a5855; }
 .ceo-side.is-owner .sb-notif-row.is-collapsed .sb-notif-btn { padding: 7px 0; }
 .ceo-side.is-owner .sb-notif-btn.has-unread { color: #55514b; font-weight: 500; }
 :is(.ceo-side.is-owner, .nisl.is-owner) .sb-notif-count, .ceo-side.is-owner .sb-item-badge, :is(.ceo-side.is-owner, .nisl.is-owner) .sb-notif-tabs button span { font-weight: 500; }

@@ -1,7 +1,7 @@
 /* Promesses, Séquences, Validations, États à traiter : les quelques règles que le kit des Statistiques n'a pas encore. */
 
 /* Barre de répartition dont la ligne porte une icône ronde au lieu d'un avatar, et un montant au bout si besoin. */
-.fst-hbar .fup-ico { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: #fff; border: 1px solid var(--line); color: var(--ink-2); transition: transform .3s var(--spring); }
+.fst-hbar .fup-ico { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--o-card); border: 1px solid var(--line); color: var(--ink-2); transition: transform .3s var(--spring); }
 .fst-hbar:hover .fup-ico { transform: scale(1.08); }
 .fst-hbar.fup-wide { grid-template-columns: 28px minmax(0, 168px) minmax(0, 1fr) 30px; }
 
@@ -40,14 +40,14 @@
 .fst-table tbody tr.fup-on td:first-child { box-shadow: inset 3px 0 0 var(--charcoal); }
 
 /* Aperçu d'un email : un bandeau « reçu par », puis le contenu tel qu'il est parti. */
-.fup-mail-head { padding: 11px 16px; border-bottom: 1px solid var(--line); background: #faf9f7; font-size: 13px; color: var(--muted); }
+.fup-mail-head { padding: 11px 16px; border-bottom: 1px solid var(--line); background: var(--o-hover); font-size: 13px; color: var(--muted); }
 .fup-mail-head strong { font-weight: 500; color: var(--ink); }
 .fup-mail-body { padding: 30px 18px; text-align: center; color: var(--muted); font-size: 13.5px; white-space: pre-wrap; }
-.fup-mail-frame { width: 100%; height: 480px; border: 0; display: block; background: #fff; }
+.fup-mail-frame { width: 100%; height: 480px; border: 0; display: block; background: var(--o-card); }
 
 /* Demande à valider : une carte de cas plus aérée, posée directement sur la toile. */
 .fup-stack { display: grid; gap: 14px; }
-.fst-case.fup-req { padding: 18px 20px 20px; border-radius: 20px; border-color: #ece9e4; }
+.fst-case.fup-req { padding: 18px 20px 20px; border-radius: 20px; border-color: var(--o-line); }
 .fst-case.fup-req[data-drift="true"] { border-color: #f0e09a; }
 .fup-facts { display: flex; align-items: center; gap: 8px 18px; flex-wrap: wrap; margin-top: 12px; font-size: 12.5px; color: var(--ink-2); }
 .fup-facts > div { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
@@ -66,7 +66,7 @@
 .fup-actions { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line-soft); }
 .fup-actions-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .fup-actions-row > span { font-size: 13.5px; color: var(--ink); margin-right: 4px; }
-.fup-input { flex: 1 1 260px; min-width: 0; height: 36px; border-radius: 999px; border: 1px solid var(--line); background: #fff; padding: 0 15px; font: inherit; font-size: 13px; color: var(--ink); transition: border-color .2s, box-shadow .2s; }
+.fup-input { flex: 1 1 260px; min-width: 0; height: 36px; border-radius: 999px; border: 1px solid var(--line); background: var(--o-card); padding: 0 15px; font: inherit; font-size: 13px; color: var(--ink); transition: border-color .2s, box-shadow .2s; }
 .fup-input::placeholder { color: var(--faint); }
 .fup-input:focus { border-color: #d6d1c9; box-shadow: 0 0 0 4px rgba(50, 40, 30, .06); outline: none; }
 .fst-btn.fup-danger { background: var(--red-bg); border-color: #f8cccc; color: #c5221f; }

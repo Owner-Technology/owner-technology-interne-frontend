@@ -44,7 +44,7 @@
   background: var(--card); box-shadow: -24px 0 60px -30px rgba(30, 25, 20, .45); border-radius: 22px 0 0 22px; }
 .ld-drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 22px 24px 8px; }
 .ld-drawer-sub { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
-.ld-close { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: var(--ink-2); border: 1px solid var(--line); background: #fff; transition: background .15s; }
+.ld-close { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: var(--ink-2); border: 1px solid var(--line); background: var(--o-card); transition: background .15s; }
 .ld-close:hover { background: var(--hover); }
 .ld-drawer-tools { display: grid; gap: 10px; padding: 8px 24px 14px; border-bottom: 1px solid var(--line-soft); }
 .ld-drawer-tools .fst-search { margin-left: 0; }
@@ -128,7 +128,7 @@
 
 /* Écart : une pastille blanche, flèche en couleur ; la valeur comparée à côté, en gris. */
 .ld-vs { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 13px; color: var(--muted); }
-.ld-chip { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px 0 8px; border-radius: 999px; background: #fff;
+.ld-chip { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px 0 8px; border-radius: 999px; background: var(--o-card);
   border: 1px solid var(--line); box-shadow: 0 1px 2px rgba(50, 40, 30, .05); font-size: 12.5px; font-weight: 500; color: var(--ink); }
 .ld-chip[data-tone="good"] svg { color: var(--green); }
 .ld-chip[data-tone="bad"] svg { color: var(--red); }
@@ -137,7 +137,7 @@
 
 /* Stats en pastilles, chacune avec son petit anneau. */
 .ld-stats { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
-.ld-stat { display: flex; align-items: center; gap: 10px; padding: 7px 16px 7px 8px; border-radius: 999px; background: #faf9f7; border: 1px solid var(--line-soft); }
+.ld-stat { display: flex; align-items: center; gap: 10px; padding: 7px 16px 7px 8px; border-radius: 999px; background: var(--o-hover); border: 1px solid var(--line-soft); }
 .ld-stat .fst-ring svg circle:first-child { stroke: var(--line); }
 .ld-stat-text { display: grid; line-height: 1.25; }
 .ld-stat-text b { font-size: 14px; font-weight: 500; color: var(--ink); }
@@ -185,7 +185,7 @@
 .ld-capsule { display: inline-block; width: 8px; height: 18px; border-radius: 999px; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(50, 40, 30, .08), 0 2px 6px -2px rgba(50, 40, 30, .25); }
 
 /* Pastilles de stats : blanches, l'anneau entoure une icône. */
-.ld-stat { background: #fff; border: 1px solid var(--line-soft); box-shadow: 0 1px 2px rgba(50, 40, 30, .05); padding: 6px 18px 6px 6px; }
+.ld-stat { background: var(--o-card); border: 1px solid var(--line-soft); box-shadow: 0 1px 2px rgba(50, 40, 30, .05); padding: 6px 18px 6px 6px; }
 .ld-stat .fst-ring-center { place-content: center; }
 .ld-stat-ico { display: grid; place-items: center; }
 
@@ -259,22 +259,22 @@
 /* Suivi des ventes à la forme du Suivi des paiements : bande de familles, icône par colonne, lignes hautes, filets
    chauds, un filet marqué entre les blocs. */
 .ld-pay .fst-table { font-size: 14px; }
-.ld-pay .fst-table th, .ld-pay .fst-table td { border-left: 0; border-right: 1px solid #f1eee9; }
+.ld-pay .fst-table th, .ld-pay .fst-table td { border-left: 0; border-right: 1px solid var(--o-line-soft); }
 .ld-pay .fst-table th:last-child, .ld-pay .fst-table td:last-child { border-right: 0; }
-.ld-pay .fst-table .is-heavy { border-right: 3px solid #e8e4de; }
-.ld-pay .ld-pay-groups th { height: 26px; padding: 8px 12px 2px; text-align: left; vertical-align: bottom; background: #fff; border-bottom: 0; font-size: 10.5px; font-weight: 500; letter-spacing: .09em; text-transform: uppercase; color: #a8a39b; white-space: nowrap; }
+.ld-pay .fst-table .is-heavy { border-right: 3px solid var(--o-line); }
+.ld-pay .ld-pay-groups th { height: 26px; padding: 8px 12px 2px; text-align: left; vertical-align: bottom; background: var(--o-card); border-bottom: 0; font-size: 10.5px; font-weight: 500; letter-spacing: .09em; text-transform: uppercase; color: var(--o-muted); white-space: nowrap; }
 .ld-pay .ld-pay-groups th > i { display: inline-block; width: 6px; height: 6px; margin-right: 7px; border-radius: 50%; vertical-align: 1px; }
-.ld-pay .fst-table thead tr:last-child th { height: 36px; padding: 0 12px; background: #fff; border-bottom: 1px solid #e8e4de; font-size: 12.5px; font-weight: 500; color: #1c1b19; }
-.ld-pay .fst-table thead tr:last-child th svg { color: #8b867e; }
-.ld-pay .fst-table tbody td { height: 50px; padding: 0 12px; border-bottom: 1px solid #f1eee9; color: #1c1b19; }
-.ld-pay .fst-table tbody tr:hover td { background: #faf9f7; }
+.ld-pay .fst-table thead tr:last-child th { height: 36px; padding: 0 12px; background: var(--o-card); border-bottom: 1px solid var(--o-line); font-size: 12.5px; font-weight: 500; color: var(--o-ink); }
+.ld-pay .fst-table thead tr:last-child th svg { color: var(--o-muted); }
+.ld-pay .fst-table tbody td { height: 50px; padding: 0 12px; border-bottom: 1px solid var(--o-line-soft); color: var(--o-ink); }
+.ld-pay .fst-table tbody tr:hover td { background: var(--o-hover); }
 .ld-pay .ld-pay-client { font-weight: 500; }
 .ld-pay .ld-pay-amount { font-weight: 500; }
 .ld-pay .fst-table td:last-child { min-width: 190px; }
-.ld-pay .ld-seller td { height: 46px; background: #f4f2ee; border-top: 1px solid #e8e4de; border-right-color: transparent; }
-.ld-pay .ld-seller:hover td { background: #f4f2ee; }
-.ld-pay .ld-seller-facts b { font-weight: 500; color: #1c1b19; }
-.ld-pay .fst-table tr[data-off] td { color: #a8a39b; }
+.ld-pay .ld-seller td { height: 46px; background: var(--o-hover); border-top: 1px solid var(--o-line); border-right-color: transparent; }
+.ld-pay .ld-seller:hover td { background: var(--o-hover); }
+.ld-pay .ld-seller-facts b { font-weight: 500; color: var(--o-ink); }
+.ld-pay .fst-table tr[data-off] td { color: var(--o-muted); }
 
 /* KPI de rentabilité : six chiffres qui se lisent de gauche à droite, puis les canaux. */
 .ld-kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin-top: 6px; }
@@ -286,7 +286,7 @@
 .ld-kpi-sub { font-size: 12px; line-height: 1.45; color: var(--muted); white-space: nowrap; }
 .ld-kpi-channels { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line-soft); }
 .ld-kpi-channels .ld-stat-text small { white-space: nowrap; }
-.ld-seller-pay b { font-weight: 500; color: #1c1b19; }
+.ld-seller-pay b { font-weight: 500; color: var(--o-ink); }
 @media (max-width: 1180px) { .ld-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 18px; } .ld-kpi-tile:nth-child(4) { padding-left: 0; border-left: 0; } }
 
 .ld-sale-webinar { display: inline-flex; gap: 6px; margin-left: 10px; vertical-align: middle; }
@@ -302,7 +302,7 @@
 .ld-kpi-lines i { font-style: normal; color: var(--muted); }
 .ld-kpi-lines b { font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums; }
 .ld-kpi-channels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 26px; padding-top: 22px; }
-.ld-channel { display: grid; gap: 14px; padding: 16px 18px; border: 1px solid var(--line-soft); border-radius: 16px; background: #fff; font: inherit; color: inherit; text-align: left; cursor: pointer; transition: border-color .15s, transform .15s; }
+.ld-channel { display: grid; gap: 14px; padding: 16px 18px; border: 1px solid var(--line-soft); border-radius: 16px; background: var(--o-card); font: inherit; color: inherit; text-align: left; cursor: pointer; transition: border-color .15s, transform .15s; }
 .ld-channel:hover { border-color: var(--line); transform: translateY(-1px); }
 .ld-channel-head { display: flex; align-items: center; gap: 10px; }
 .ld-channel-ico { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; flex: none; }
@@ -318,7 +318,7 @@
 .ld-pay .fst-table tbody tr, .ld-pay .fst-table tbody tr:hover { background: none; transition: none; }
 .ld-pay .fst-table tbody td { transition: background .12s ease; }
 .ld-pay .fst-table tbody tr:hover td { background: #fcfbf9; }
-.ld-pay .fst-table tbody tr.ld-seller:hover td { background: #f4f2ee; }
+.ld-pay .fst-table tbody tr.ld-seller:hover td { background: var(--o-hover); }
 .ld-pay .fst-table td.ld-pay-client { white-space: nowrap; max-width: 300px; overflow: hidden; text-overflow: ellipsis; }
 .ld-kpi-lines i, .ld-kpi-lines b { white-space: nowrap; }
 .ld-board-none td { text-align: left !important; padding-left: 46px !important; }
@@ -327,16 +327,16 @@
 /* Un lead s'ouvre sur les notes du sales et la frise de ses appels. */
 .ld-lead[data-open] { cursor: pointer; border-radius: 12px; transition: background .12s; }
 .ld-lead[data-open]:hover { background: var(--hover); }
-.ld-lead-notes { display: grid; gap: 8px; margin-bottom: 22px; padding: 16px 18px; border: 1px solid var(--line-soft, #f1eee9); border-radius: 14px; background: #faf9f7; }
-.ld-lead-notes-who { font-size: 16px; font-weight: 500; color: #1c1b19; }
-.ld-lead-notes-who small { margin-left: 10px; font-size: 13px; font-weight: 400; color: #8b867e; }
-.ld-lead-notes p { margin: 0; font-size: 14px; line-height: 1.55; color: #1c1b19; white-space: pre-wrap; }
+.ld-lead-notes { display: grid; gap: 8px; margin-bottom: 22px; padding: 16px 18px; border: 1px solid var(--line-soft, var(--o-line-soft)); border-radius: 14px; background: var(--o-hover); }
+.ld-lead-notes-who { font-size: 16px; font-weight: 500; color: var(--o-ink); }
+.ld-lead-notes-who small { margin-left: 10px; font-size: 13px; font-weight: 400; color: var(--o-muted); }
+.ld-lead-notes p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--o-ink); white-space: pre-wrap; }
 
 /* Refonte du 26/11 : mois au calendrier, board des leads à la renta, suivi des ventes replié et filtré. */
 .ld-month { display: inline-flex; align-items: center; gap: 6px; }
 .ld-month .fst-btn { padding-left: 8px; padding-right: 8px; }
 .ld-month .fst-btn:disabled { opacity: .35; cursor: default; }
-.ld-month-select { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font-size: 13px; }
+.ld-month-select { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--o-card); color: var(--ink); font-size: 13px; }
 .ld-month-select svg { color: var(--muted); }
 .ld-month-select select { appearance: none; border: 0; background: none; font: inherit; font-weight: 500; color: inherit; cursor: pointer; padding-right: 2px; outline: none; }
 .ld-board-toggle:disabled { cursor: default; }
@@ -346,7 +346,7 @@
 .ld-board-sub td:first-child { white-space: nowrap; }
 .ld-sale-part { display: block; margin-top: 3px; font-size: 11.5px; color: var(--muted); }
 .ld-sales-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
-.ld-sales-search { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--muted); }
+.ld-sales-search { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--o-card); color: var(--muted); }
 .ld-sales-search input { border: 0; outline: none; background: none; font: inherit; font-size: 13px; color: var(--ink); width: 180px; }
 .ld-pay .ld-seller[data-can] td { cursor: pointer; }
 .ld-pay .ld-seller .fst-chev { margin-right: 8px; color: var(--muted); transition: transform .2s; vertical-align: middle; }
@@ -356,14 +356,14 @@
 /* Suivi des ventes, ligne d'un sales : chaque information dans sa colonne (nom et nombre de ventes sous Vente, canaux
    nommés sous Acquisition, commission et ce que touche le sales sous Owner). */
 .ld-pay .ld-seller td { height: 58px; font-weight: 400; }
-.ld-pay .ld-seller td.is-heavy { border-right: 3px solid #e8e4de; }
+.ld-pay .ld-seller td.is-heavy { border-right: 3px solid var(--o-line); }
 .ld-seller-name { gap: 0; margin: 0; }
-.ld-seller-count { display: inline-grid; margin-left: 14px; font-size: 13px; font-weight: 500; color: #1c1b19; line-height: 1.25; white-space: nowrap; }
-.ld-seller-count small { font-size: 11.5px; font-weight: 400; color: #a8a39b; }
+.ld-seller-count { display: inline-grid; margin-left: 14px; font-size: 13px; font-weight: 500; color: var(--o-ink); line-height: 1.25; white-space: nowrap; }
+.ld-seller-count small { font-size: 11.5px; font-weight: 400; color: var(--o-muted); }
 .ld-seller-channels { display: flex; flex-wrap: wrap; gap: 6px; }
 .ld-seller-channels b { margin-left: 4px; font-weight: 600; }
 .ld-seller-money { display: inline-grid; justify-items: end; line-height: 1.25; font-weight: 500; }
-.ld-seller-money small { font-size: 11.5px; font-weight: 400; color: #8b867e; white-space: nowrap; }
+.ld-seller-money small { font-size: 11.5px; font-weight: 400; color: var(--o-muted); white-space: nowrap; }
 .ld-pay .ld-seller .ld-seller-name { display: flex; align-items: center; }
 .ld-seller-count { margin-left: auto; padding-left: 16px; justify-items: end; text-align: right; }
 .ld-seller-channels { flex-wrap: nowrap; }
@@ -384,8 +384,8 @@
 .ld-pay .ld-seller-face { white-space: nowrap; }
 .ld-pay .ld-seller-face .fst-chev { margin-right: 10px; }
 .ld-seller-who { display: grid; line-height: 1.3; }
-.ld-seller-who b { font-size: 14px; font-weight: 500; color: #1c1b19; white-space: nowrap; }
-.ld-seller-who small { font-size: 12px; color: #8b867e; white-space: nowrap; }
+.ld-seller-who b { font-size: 14px; font-weight: 500; color: var(--o-ink); white-space: nowrap; }
+.ld-seller-who small { font-size: 12px; color: var(--o-muted); white-space: nowrap; }
 .ld-sale-who { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 .ld-sale-who .ld-face { width: 24px; height: 24px; font-size: 9px; }
 

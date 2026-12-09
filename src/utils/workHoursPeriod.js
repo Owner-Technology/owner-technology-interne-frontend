@@ -1,7 +1,7 @@
 // workHoursPeriod.js — la logique pure de la page « Heures de travail ».
 //
 // Séparée de l'écran pour être testée (workHoursPeriod.test.js) : agrégation
-// d'une période (semaine = 7 cellules-jours, mois = une cellule par semaine),
+// d'une période (semaine = 7 cellules-jours, mois = une cellule par semaine, année = une cellule par mois),
 // attendu par personne (jours travaillés × heures/jour, absences déduites,
 // prorata des jours écoulés), moyennes par jour et par semaine, classement.
 // Aucun React ici.
@@ -69,10 +69,10 @@ const MUTED = "#8a93a4";
 
 // Statut vs attendu à ce stade : violet à partir de 87,5 % (35 h pour 40 h).
 const statusFor = (total, expectedNow) => {
-  if (!expectedNow || expectedNow <= 0) return { color: MUTED, bg: "#f3f4f6", label: "—" };
-  if (total >= expectedNow) return { color: GREEN, bg: GREEN + "14", label: "objectif atteint" };
-  if (total >= expectedNow * 0.875) return { color: VIOLET, bg: VIOLET + "12", label: "proche de l'objectif" };
-  return { color: RED, bg: RED + "10", label: "sous l'objectif" };
+  if (!expectedNow || expectedNow <= 0) return { level: "none", color: MUTED, bg: "#f3f4f6", label: "—" };
+  if (total >= expectedNow) return { level: "ok", color: GREEN, bg: GREEN + "14", label: "objectif atteint" };
+  if (total >= expectedNow * 0.875) return { level: "near", color: VIOLET, bg: VIOLET + "12", label: "proche de l'objectif" };
+  return { level: "under", color: RED, bg: RED + "10", label: "sous l'objectif" };
 };
 
 // Jours travaillés d'une personne telle que servie par l'API (repli lun-ven).
@@ -136,10 +136,24 @@ function scheduleOf(p) {
 // ou un mois (une cellule par semaine) : le tableau et les cartes ne savent
 // pas dans quel mode ils sont.
 
-function buildPeriod({ mode, weeks, y, m, prevWeek }) {
+// Vue Année : une colonne par mois de l'année de travail. Un mois ne contient que les jours déjà relevés (les
+// semaines lues) ; un mois sans aucun jour compté est « à venir ».
+function yearCells(weeks, months, inPeriod, counted) {
+  const byMonth = new Map(months.map((key) => [key, []]));
+  for (const w of weeks) for (const day of w.days || []) if (inPeriod(day)) byMonth.get(day.slice(0, 7))?.push(day);
+  return months.map((key) => {
+    const days = byMonth.get(key).sort();
+    const label = fromIso(key + "-01").toLocaleDateString("fr-FR", { month: "short" }).replace(".", "");
+    return { key, label, title: `${MONTHS_FR[Number(key.slice(5)) - 1]} ${key.slice(0, 4)}`, days, weekend: false, future: !days.some(counted) };
+  });
+}
+
+function buildPeriod({ mode, weeks, y, m, prevWeek, from, to, months }) {
   const cur = weeks[weeks.length - 1];
   const countedUntil = cur?.counted_until || null;
-  const inPeriod = mode === "week" ? () => true : (day) => day.slice(0, 7) === monthKey(y, m);
+  const inPeriod = mode === "week" ? () => true
+    : mode === "year" ? (day) => day >= from && day <= to
+      : (day) => day.slice(0, 7) === monthKey(y, m);
   const counted = (day) => !countedUntil || day <= countedUntil;
 
   // Toutes les personnes vues sur la période (une semaine figée peut ne pas
@@ -164,14 +178,18 @@ function buildPeriod({ mode, weeks, y, m, prevWeek }) {
   // Colonnes.
   const cells = mode === "week"
     ? (cur?.days || []).map((day, i) => ({ key: day, label: DAY_LABELS[i], day, days: [day], weekend: i >= 5, future: !counted(day) }))
-    : weeks.map((w) => {
-      const days = (w.days || []).filter(inPeriod);
-      return {
-        key: w.week_start, label: days.length ? fmtDay(days[0]) : fmtDay(w.week_start),
-        days, weekend: false,
-        future: days.every((d) => !counted(d)),
-      };
-    });
+    : mode === "year" ? yearCells(weeks, months, inPeriod, counted)
+      : weeks.map((w) => {
+        const days = (w.days || []).filter(inPeriod);
+        return {
+          key: w.week_start, label: days.length ? fmtDay(days[0]) : fmtDay(w.week_start),
+          days, weekend: false,
+          future: days.every((d) => !counted(d)),
+        };
+      });
+  // À quelle colonne appartient chaque jour (un jour = une seule colonne) : une lecture directe, même sur une année.
+  const cellOf = new Map();
+  cells.forEach((cell, ci) => cell.days.forEach((day) => cellOf.set(day, ci)));
 
   const rows = [];
   for (const p of byEmail.values()) {
@@ -190,24 +208,27 @@ function buildPeriod({ mode, weeks, y, m, prevWeek }) {
     const vac = new Map();
     let total = 0;
 
-    const values = cells.map((cell) => {
-      // Somme des jours de la cellule qui tombent dans la période et sont
-      // déjà passés (les jours futurs ne comptent ni en réalisé ni en attendu).
-      let h = 0;
-      let vacDays = 0;
-      for (const seen of p.weeksSeen) {
-        (seen.week.days || []).forEach((day, i) => {
-          if (!cell.days.includes(day)) return;
-          const period = seen.person.vacation_periods?.[day] || ((seen.person.vacation_days || []).includes(day) ? 'full' : null);
-          if (period) {
-            const weight = period === 'full' ? 1 : 0.5;
-            vac.set(day, weight);
-            if (sched.scheduled(day)) vacDays += weight;
-          }
-          if (!counted(day)) return;
-          h += seen.person.daily?.[i] ?? 0;
-        });
-      }
+    // Somme, par colonne, des jours qui tombent dans la période et sont déjà passés
+    // (les jours futurs ne comptent ni en réalisé ni en attendu).
+    const hoursBy = cells.map(() => 0);
+    const vacBy = cells.map(() => 0);
+    for (const seen of p.weeksSeen) {
+      (seen.week.days || []).forEach((day, i) => {
+        const ci = cellOf.get(day);
+        if (ci === undefined) return;
+        const period = seen.person.vacation_periods?.[day] || ((seen.person.vacation_days || []).includes(day) ? 'full' : null);
+        if (period) {
+          const weight = period === 'full' ? 1 : 0.5;
+          vac.set(day, weight);
+          if (sched.scheduled(day)) vacBy[ci] += weight;
+        }
+        if (!counted(day)) return;
+        hoursBy[ci] += seen.person.daily?.[i] ?? 0;
+      });
+    }
+    const values = cells.map((cell, ci) => {
+      const h = hoursBy[ci];
+      const vacDays = vacBy[ci];
       total += h;
       const workDaysInCell = cell.days.filter(sched.scheduled).length;
       return {
@@ -288,6 +309,10 @@ function buildPeriod({ mode, weeks, y, m, prevWeek }) {
       expectedFull, expectedNow, availableDays, elapsedDays,
       vacCount: [...vac].reduce((sum, [d, weight]) => sum + (sched.scheduled(d) ? weight : 0), 0),
       avgDay, avgWeek, delta,
+      // Moyenne par semaine sur l'année de travail (septembre → août) de la semaine lue, calculée par le serveur
+      // (semaines closes, au prorata des jours disponibles). `avg_2026` : son ancien nom (moyenne depuis mai 2026),
+      // lu tant que le serveur livré ne sert pas encore `avg_year` ; à retirer une fois le back livré.
+      avgYear: p.avg_year ?? p.avg_2026 ?? null,
       // Planning daté : arrivée, historique, périodes de même rythme, libellé « 2 → 4 j/sem ».
       start: sched.start, history: sched.entries, legacyDays: sched.legacy, scheduleSupported: sched.supported,
       // Arrivée qui joue dans la période affichée (après son premier jour) ; rien à dire sinon.
@@ -305,7 +330,8 @@ function buildPeriod({ mode, weeks, y, m, prevWeek }) {
     refreshedAt: cur?.refreshed_at || null,
     closed: mode === "week"
       ? addDays(cur?.week_start || iso(mondayOf(new Date())), 7) <= iso(new Date())
-      : monthKey(y, m) < iso(new Date()).slice(0, 7),
+      : mode === "year" ? to < iso(new Date())
+        : monthKey(y, m) < iso(new Date()).slice(0, 7),
   };
 }
 

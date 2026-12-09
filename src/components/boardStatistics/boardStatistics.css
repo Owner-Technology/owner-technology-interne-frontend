@@ -1,0 +1,116 @@
+/* Statistiques du board : sections à la manière d'une page Notion (titre hors de la carte, carte coupée en deux), aux
+   couleurs de référence (src/styles/tokens.css), chiffres et barres du kit de Gestion des ads (cockpit.css) ; préfixe bst-. */
+.bst-root { font-size: 13.5px; }
+.bst-period { display: flex; justify-content: flex-end; }
+.bst-period .fst-period { margin: 0; }
+
+.bst-sections { display: flex; flex-direction: column; gap: 30px; transition: opacity .25s var(--ease); }
+.bst-sections.is-stale { opacity: .55; }
+.bst-sec { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.bst-sec-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 30px; padding: 0 4px; }
+.bst-sec-title { display: inline-flex; align-items: center; gap: 9px; margin: 0; font-size: 14.5px; font-weight: 500; letter-spacing: -.005em; color: var(--o-heading); }
+.bst-sec-title svg { color: var(--o-icon); flex-shrink: 0; }
+.bst-card { background: var(--o-card); border: 1px solid var(--o-line); border-radius: 18px; padding: 28px 32px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
+/* Carte coupée en deux : à gauche le chiffre centré, à droite les états. */
+.bst-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; align-items: center; }
+.bst-hero { display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; min-width: 0; }
+.bst-hero .cp-big { justify-content: center; flex-wrap: wrap; }
+.bst-hero .cp-hero-facts { justify-content: center; }
+.bst-hero .cp-mini { align-items: center; }
+.bst-hero .cp-stack { width: 100%; max-width: 380px; }
+.bst-hero .bst-foot { align-self: center; margin-top: 0; }
+.bst-rows { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+
+/* Ligne d'état : barre verticale à la couleur de l'état, nom, puis nombre et part. Pointillée tant que l'état n'est pas
+   tranché. Une ligne à zéro s'efface et ne s'ouvre pas ; le chevron n'apparaît qu'au survol. */
+.bst-row { display: flex; align-items: stretch; gap: 14px; width: 100%; padding: 8px 12px 8px 10px; border: 0; border-radius: 12px; background: none;
+  font: inherit; color: inherit; text-align: left; cursor: pointer; transition: background .15s var(--ease); }
+.bst-row-bar { flex: 0 0 3px; border-radius: 3px; background: var(--state); }
+.bst-row.is-pending .bst-row-bar { background: repeating-linear-gradient(to bottom, var(--state) 0 4px, transparent 4px 7px); }
+.bst-row-text { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; padding: 2px 0; }
+.bst-row-title { font-size: 14px; font-weight: 500; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bst-row-meta { display: flex; align-items: baseline; gap: 10px; font-size: 12.5px; color: var(--muted); }
+.bst-row-meta b { font-weight: 400; color: var(--ink-2); }
+.bst-row-go { align-self: center; color: var(--o-icon); opacity: 0; transition: opacity .15s var(--ease); }
+.bst-row:hover:not(:disabled) { background: var(--hover); }
+.bst-row:hover:not(:disabled) .bst-row-go, .bst-row:focus-visible .bst-row-go { opacity: 1; }
+.bst-row:focus-visible { outline: 2px solid var(--ink); outline-offset: 0; }
+.bst-row:disabled { cursor: default; }
+.bst-row:disabled .bst-row-bar { opacity: .45; }
+.bst-row:disabled .bst-row-title, .bst-row:disabled .bst-row-meta b { color: var(--muted); font-weight: 400; }
+@media (max-width: 900px) { .bst-split { grid-template-columns: 1fr; gap: 26px; } .bst-card { padding: 22px; } }
+.bst-drawer-tag { margin: 2px 0 6px; }
+.bst-drawer-tag .cp-ticket-label { height: 28px; font-size: 13px; padding: 0 11px 0 9px; }
+.bst-drawer-tag .cp-ticket-icon { padding: 0 8px; }
+.bst-eyebrow { display: block; margin: 0 0 8px; }
+.bst-foot { align-self: flex-start; margin-top: -4px; padding: 0; border: 0; background: none; font: inherit; font-size: 12.5px;
+  color: var(--muted); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); cursor: pointer; }
+.bst-foot:hover { color: var(--ink-2); }
+.bst-more { margin-top: 10px; }
+
+/* Tableaux de détail (mois par mois, par sales) : une seule grille, filets fins, chiffres alignés à droite, en-tête à deux
+   niveaux (Onboarding, Convention Opti'Lex), une ligne ouvre ses clients. */
+.bst-table { display: flex; flex-direction: column; }
+.bst-tr { display: grid; gap: 12px; align-items: center; padding: 9px 4px; border: 0; border-top: 1px solid var(--line-soft); background: none;
+  font: inherit; font-size: 13.5px; color: inherit; text-align: left; }
+.bst-tr > :not(:first-child) { text-align: right; }
+.bst-tr.is-head { border-top: 0; padding-top: 0; font-size: 12px; color: var(--muted); }
+.bst-tr.is-link { cursor: pointer; border-radius: 10px; transition: background .15s var(--ease); }
+.bst-tr.is-link:hover { background: var(--hover, var(--o-hover)); }
+.bst-tr.is-link:hover + .bst-tr { border-top-color: transparent; }
+.bst-tr.is-total { border-top: 1px solid var(--line); font-weight: 500; }
+.bst-tr small { color: var(--muted); font-size: 12px; }
+.bst-tr b { font-weight: 500; }
+.bst-tr .cp-channel-go { justify-self: end; }
+/* Colonnes au minimum dans une carte étroite, réparties sur toute la largeur dans une carte pleine. */
+.bst-detail-tr { grid-template-columns: minmax(104px, 2.2fr) minmax(48px, .7fr) minmax(80px, 1fr) minmax(58px, .8fr) minmax(46px, .7fr)
+  minmax(70px, .9fr) minmax(88px, 1fr) minmax(46px, .7fr) 15px; gap: 8px; }
+.bst-detail-tr.is-compact { grid-template-columns: minmax(130px, 2.2fr) minmax(48px, .7fr) minmax(80px, 1fr) minmax(58px, .8fr) minmax(46px, .7fr)
+  minmax(46px, .7fr) 15px; }
+.bst-tr.is-head > * { white-space: nowrap; }
+.bst-tr.is-group { padding: 0 4px 6px; border-top: 0; font-size: 11.5px; color: var(--muted); }
+.bst-group { grid-row: 1; text-align: center; padding-bottom: 5px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.bst-tr > .bst-group { text-align: center; }
+.bst-group.is-onboarding { grid-column: 3 / span 3; }
+.bst-group.is-optilex { grid-column: 6 / span 2; }
+.bst-rank-who { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.bst-rank-who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bst-muted { color: var(--muted); }
+.bst-out { color: #b3261e; }
+
+/* Sorties : trois tableaux côte à côte. */
+.bst-exits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; }
+.cp-tr.bst-exit-tr { grid-template-columns: minmax(0, 1fr) 52px 48px 44px; padding: 7px 0; }
+.cp-tr.bst-exit-tr.is-head { padding-top: 0; }
+button.cp-tr.bst-exit-tr { width: 100%; border: 0; border-top: 1px solid var(--line-soft); background: none; font: inherit; font-size: 13.5px; color: inherit;
+  text-align: left; cursor: pointer; transition: background .15s var(--ease); }
+button.cp-tr.bst-exit-tr:hover:not(:disabled) { background: var(--hover, var(--o-hover)); }
+button.cp-tr.bst-exit-tr:disabled { cursor: default; }
+@media (max-width: 1100px) { .bst-exits { grid-template-columns: 1fr; gap: 18px; } }
+
+/* Liste de clients du panneau de droite. */
+.bst-portal { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; }
+.bst-client { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 10px 0; }
+.bst-client + .bst-client { border-top: 1px solid var(--line-soft); }
+.bst-client-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.bst-client-main b { font-size: 13.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bst-client-main span { font-size: 12px; color: var(--muted); }
+.bst-client-tags { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 62%; }
+.bst-client-main .bst-status { display: inline-flex; align-items: center; gap: 7px; margin-top: 2px; font-size: 12.5px; color: var(--ink-2); white-space: normal; }
+.bst-delay { font-size: 13px; font-weight: 500; }
+.bst-retry { margin-left: 8px; border: 0; background: none; color: var(--ink); text-decoration: underline; cursor: pointer; font: inherit; }
+
+/* Chargement : le squelette des sections reste immobile, seul le reflet passe. */
+.bst-skel .bst-card { min-height: 300px; justify-content: center; }
+.bst-skel .fst-skel { display: block; }
+.bst-skel .bst-rows .fst-skel { width: 100%; }
+
+@media (max-width: 720px) {
+  .bst-detail-tr, .bst-detail-tr.is-compact { grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(40px, .8fr)) 15px; }
+  .bst-detail-tr.is-group { display: none; }
+  .bst-detail-tr > :nth-child(3), .bst-detail-tr.is-compact > :nth-child(6),
+  .bst-detail-tr:not(.is-compact) > :is(:nth-child(6), :nth-child(7), :nth-child(8)) { display: none; }
+  .bst-client { flex-direction: column; align-items: flex-start; }
+  .bst-client-tags { justify-content: flex-start; max-width: none; }
+}
