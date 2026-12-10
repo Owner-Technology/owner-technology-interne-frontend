@@ -32,8 +32,9 @@ import './owner.css';
 // onglets. La page ne montre que des chiffres et des schémas ; le détail de chaque information s'ouvre au clic (« je
 // préfère le détail en pop-up plutôt que ce genre de remarque »), et chaque chiffre de l'entonnoir se vérifie jusqu'aux
 // dossiers (panneau latéral).
+// « Vue d'ensemble » est retirée de la barre pour tout le monde (demande du 10/12/2026) : la page s'ouvre sur « Sales ».
 const TABS = [
-  ['overview', 'Vue d’ensemble'], ['channels', 'Canaux'], ['leads', 'Leads'], ['sales', 'Sales'], ['teams', 'Équipes'], ['rdv', 'Rendez-vous'], ['reactivity', 'Réactivité'],
+  ['sales', 'Sales'], ['teams', 'Équipes'], ['channels', 'Canaux'], ['leads', 'Leads'], ['rdv', 'Rendez-vous'], ['reactivity', 'Réactivité'],
   ['cohort', 'Cohorte'], ['ventes', 'Ventes'], ['auto', 'Auto-affectation'],
 ];
 const CHECK = <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>;

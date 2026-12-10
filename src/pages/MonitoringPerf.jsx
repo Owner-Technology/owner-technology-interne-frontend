@@ -186,7 +186,7 @@ export default function MonitoringPerf({ embed = false } = {}) {
   const [rdvAnalytics, setRdvAnalytics] = useState(null); // from /tracking/rdv-analytics (délai R1→R2 + heatmap no-show)
   const [salesBreakdown, setSalesBreakdown] = useState(null); // from /tracking/sales-breakdown (vue Ventes)
   // Onglet de la Performance Sales v2 ; « Ventes » est l'un d'eux (dev 14/10/2026). L'onglet « Setters » est passé dans Perf Setter (/ceo/setters, 30/10/2026).
-  const [v2Tab, setV2Tab] = useState('overview');
+  const [v2Tab, setV2Tab] = useState('sales');
   const perfView = ['ventes'].includes(v2Tab) ? v2Tab : 'default';
   const [heatmapSales, setHeatmapSales] = useState('global'); // taux de présence : global | nom d'un sales
 
