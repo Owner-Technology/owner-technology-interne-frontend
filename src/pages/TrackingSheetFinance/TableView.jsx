@@ -91,6 +91,8 @@ import {
   splitClientIdentity,
   toNumber,
   PENDING_OPTILEX_LABEL,
+  isLiquidationEtat,
+  liquidationClaimOf,
 } from './constants.js';
 import { upcomingExpectedHint } from './upcomingExpected.js';
 import { EditableNumber, EditableSelect, EditableDate } from './EditableCell.jsx';
@@ -570,6 +572,12 @@ function HiddenColsBar({ hiddenCols, onShowCol, onShowAll }) {
 const PRIOR_DEBT_RED = { bg: '#fde6e6', fg: '#c5221f' };
 // Fond des deux cellules d'identité d'un client en créances antérieures : un voile, l'étiquette du numéro porte le rouge.
 const PRIOR_DEBT_ROW = '#fdf4f3';
+// Teintes du numéro client : rouge des créances antérieures (et de la créance non déclarée d'une liquidation), vert
+// d'une créance déclarée (dev 10/12/2026).
+const NUMERO_TONES = {
+  danger:  { bg: PRIOR_DEBT_RED.bg, fg: PRIOR_DEBT_RED.fg, border: '#f8cccc', row: PRIOR_DEBT_ROW },
+  success: { bg: '#d5f0df', fg: '#0b7a4b', border: '#b6e2c6', row: '#f1faf4' },
+};
 
 // ── Cell wrapper helper ─────────────────────────────────────────────────────
 function Cell({
@@ -813,6 +821,10 @@ const RowRenderer = React.memo(function RowRenderer({
   // d'identité. L'état client (Signé, résiliation…) n'est plus teinté ici : il
   // se consulte et s'édite dans le panneau détail.
   const hasPriorDebt = overdueCum > 0;
+  // Client en liquidation (dev 10/12/2026) : le numéro suit le statut de sa créance, vert une fois déclarée, rouge tant
+  // qu'elle ne l'est pas ; perdue ou clôturée, il reste neutre.
+  const claim = boardRow && isLiquidationEtat(displayEtat(boardRow)) ? liquidationClaimOf(row.client) : null;
+  const numeroTone = claim ? claim.tone : (hasPriorDebt ? 'danger' : null);
 
   const rowBg = isActive ? N.rowActive : (hover ? N.rowHover : N.pageBg);
 
@@ -885,8 +897,8 @@ const RowRenderer = React.memo(function RowRenderer({
           porte des créances antérieures (vision active). Aucun autre code
           couleur ici : c'est le seul repère du tableau. */}
       {keys.includes('numero') && C('numero', (
-        <NumeroCell numero={row.client?.numero_client} priorDebt={hasPriorDebt} />
-      ), hasPriorDebt ? { background: PRIOR_DEBT_ROW, transition: 'background 0.25s ease' } : undefined)}
+        <NumeroCell numero={row.client?.numero_client} tone={numeroTone} title={claim ? claim.label : undefined} />
+      ), numeroTone ? { background: NUMERO_TONES[numeroTone].row, transition: 'background 0.25s ease' } : undefined)}
 
       {/* Identité — Nom client + entreprise + météo + bouton OUVRIR au hover.
           Toute la cellule ouvre la fiche, pas seulement le bouton. */}
@@ -906,7 +918,7 @@ const RowRenderer = React.memo(function RowRenderer({
             <ArrowUpRight size={14} />
           </button>
         </>
-      ), hasPriorDebt ? { background: PRIOR_DEBT_ROW, transition: 'background 0.25s ease' } : undefined, () => onOpenRow?.(row))}
+      ), numeroTone ? { background: NUMERO_TONES[numeroTone].row, transition: 'background 0.25s ease' } : undefined, () => onOpenRow?.(row))}
 
       {/* Modalités — chip N×/M/A + pastilles prélèvement O/X (colonne fusionnée) */}
       {keys.includes('modalites') && C('modalites', (
@@ -1239,17 +1251,18 @@ function EmptyCell() {
 // le client traîne des créances antérieures ; ici on teinte le numéro et on
 // pose le tooltip qui explique la couleur (seule, elle serait illisible pour
 // quelqu'un qui découvre la page). Sans créance → rendu neutre.
-function NumeroCell({ numero, priorDebt }) {
+function NumeroCell({ numero, tone, title }) {
   if (!numero) return <EmptyCell />;
+  const t = tone ? NUMERO_TONES[tone] : null;
   return (
     <span
-      title={priorDebt ? 'Créances antérieures à recouvrer' : undefined}
+      title={title || (tone === 'danger' ? 'Créances antérieures à recouvrer' : undefined)}
       style={{
         display: 'inline-flex', alignItems: 'center', height: 22, padding: '0 7px',
         borderRadius: 7,
-        border: `1px solid ${priorDebt ? '#f8cccc' : '#e3ded6'}`,
-        background: priorDebt ? PRIOR_DEBT_RED.bg : '#f1eee9',
-        color: priorDebt ? PRIOR_DEBT_RED.fg : '#4a4540',
+        border: `1px solid ${t ? t.border : '#e3ded6'}`,
+        background: t ? t.bg : '#f1eee9',
+        color: t ? t.fg : '#4a4540',
         fontSize: 12,
         fontWeight: 500,
         fontVariantNumeric: 'tabular-nums',

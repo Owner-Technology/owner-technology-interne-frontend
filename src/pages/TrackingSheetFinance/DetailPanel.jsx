@@ -93,6 +93,8 @@ import {
   deferralsByMonth,
   reportsByMonth,
   hasEverPaid,
+  isLiquidationEtat,
+  liquidationClaimOf,
 } from './constants.js';
 import { statementRows, statementOptions, statementRecipient, statementAllocationRows, loadStatementData } from './pdf/statementRows.js';
 import { describeAction } from './actionLabel.js';
@@ -119,7 +121,8 @@ import InstallmentFollowup from './components/InstallmentFollowup.jsx';
 import { ClientCalls, ClientDocuments } from './components/ClientFiles.jsx';
 import { useClientFiles } from '../../components/BoardClientFiles.jsx';
 import useUnreadClientMentions from './useUnreadClientMentions.js';
-import DoNotCallControl from './components/DoNotCallControl.jsx';
+import ClientFlagControl from './components/ClientFlagControl.jsx';
+import LiquidationClaimControl from './components/LiquidationClaimControl.jsx';
 import PromiseDialog from './components/PromiseDialog.jsx';
 import BillingStopDialog from './components/BillingStopDialog.jsx';
 import StructureSplits from './components/StructureSplits.jsx';
@@ -419,6 +422,9 @@ export default function DetailPanel({
   // hérité (résiliation/rétractation actée) puis `clients.etat` legacy.
   const boardRow = (client?.numero_client && boardMap?.get(client.numero_client)) || null;
   const boardEtat = boardRow ? displayEtat(boardRow) : null;
+  // Client en liquidation (dev 10/12/2026) : le statut de sa créance se lit sous son nom et se change dans « Actions ».
+  const inLiquidation = isLiquidationEtat(boardEtat);
+  const claim = liquidationClaimOf(profile);
 
   // ── Agenda client (RDV + juriste de référence) — retour dev 2026-08-21 ──
   // Même endpoint que la modale agenda du board (GET /optilex/client-agenda,
@@ -894,12 +900,24 @@ export default function DetailPanel({
               onOpenExit={() => { setActionsOpen(false); openExit(null); }}
             />
 
-            <DoNotCallControl compact key={`no-call-${clientId}`} clientId={clientId}
-              value={!!profile?.do_not_call} loaded={String(profile?.client_id) === String(clientId)} canEdit={canEdit}
-              onChanged={(value) => {
-                setProfile(previous => previous ? { ...previous, do_not_call: value } : previous);
-                reloadAfterExit();
-              }}/>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {['do_not_call', 'formal_notice'].map((flag) => (
+                <ClientFlagControl key={`${flag}-${clientId}`} flag={flag} clientId={clientId}
+                  value={!!profile?.[flag]} loaded={String(profile?.client_id) === String(clientId)} canEdit={canEdit}
+                  onChanged={(value) => {
+                    setProfile(previous => previous ? { ...previous, [flag]: value } : previous);
+                    reloadAfterExit();
+                  }}/>
+              ))}
+              {inLiquidation && (
+                <LiquidationClaimControl key={`claim-${clientId}`} clientId={clientId} value={claim.key}
+                  loaded={String(profile?.client_id) === String(clientId)} canEdit={canEdit}
+                  onChanged={(value) => {
+                    setProfile(previous => previous ? { ...previous, liquidation_claim: value } : previous);
+                    reloadAfterExit();
+                  }}/>
+              )}
+            </div>
               </div>
             </PortalDropdown>
 
@@ -911,6 +929,8 @@ export default function DetailPanel({
               {client?.email && <HeaderCopy key={`mail-${clientId}`} value={client.email} label="l’e-mail" onCopied={onCopied} />}
               {client?.phone && <HeaderCopy key={`tel-${clientId}`} value={client.phone} label="le téléphone" onCopied={onCopied} />}
               {profile?.do_not_call && <span className="fd-meta-chip" data-tone="warn">Client à ne pas rappeler</span>}
+              {profile?.formal_notice && <span className="fd-meta-chip" data-tone="danger">Mise en demeure envoyée</span>}
+              {inLiquidation && <span className="fd-meta-chip" data-tone={claim.tone || undefined}>{claim.label}</span>}
             </div>
 
             {/* Juste sous le numéro client : l'état (board, modifiable ici) puis les faits datés du dossier
@@ -1051,6 +1071,7 @@ export default function DetailPanel({
 
                     canEdit={canEdit}
                     canEditMoney={canEditMoney}
+                    canAssignReferent={role === 'finance_director'}
                     readOnly={readOnly}
                     clientId={clientId}
                     onProfileChanged={refreshProfileAndRows}
@@ -1786,6 +1807,7 @@ const IDENTITY_ROW_LABELS = new Set(['Client n°', 'Société', 'Secteur', 'Nom 
 
 function ContractInfoList({
   client, profile, focusedRow, boardRow, canEdit, canEditMoney, onCopied, readOnly = false,
+  canAssignReferent = false,       // la référente ne se change que par la direction finance (dev 10/12/2026)
   clientId, onProfileChanged, onContractChanged, onShowToast, periods = [],
   formulaCheck = null, onContractSaved,
   wide = false,   // fiche en plein écran : la carte se répartit en colonnes (présentation seulement)
@@ -2016,14 +2038,14 @@ function ContractInfoList({
           <LatestSalesComment note={salesNote} onOpen={() => onOpenSalesNote?.(salesNote.id)} />
         </span>
       ) : undefined },
-    // La personne de la finance qui suit le dossier (ex-« Responsable » du haut de fiche) : choisie ici, avec
-    // « désignée par ». Toute l'équipe finance peut se désigner ou reprendre : une organisation de travail.
+    // La personne de la finance qui suit le dossier (ex-« Responsable » du haut de fiche), avec « désignée par ». Depuis le
+    // 10/12/2026, seule la direction finance la change ; les autres la lisent.
     { Icon: PersonIcon, label: 'Référente', copyValue: profile?.responsible_name,
       node: (
         <ResponsibleSelect
           clientId={clientId}
           value={profile}
-          canEdit={canEdit}
+          canEdit={canEdit && canAssignReferent}
           readOnly={readOnly}
           onChanged={onResponsibleChanged}
           onShowToast={onShowToast}

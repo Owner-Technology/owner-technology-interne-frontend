@@ -9,8 +9,9 @@
 // menu Filtre, pour retrouver ses clients. La propagation aux autres postes
 // passe par le delta de la page, rien à faire ici.
 //
-// Toute l'équipe finance peut désigner ou reprendre : ce n'est pas une
-// décision qui engage, c'est une organisation de travail.
+// Depuis le 10/12/2026 (« il faut qu'il n'y ait que Ismahane qui puisse changer
+// un référent »), seule la direction finance la change : l'appelant passe
+// `canEdit` à faux pour les autres, qui lisent le nom. Le serveur refuse aussi.
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { UserCheck } from 'lucide-react';

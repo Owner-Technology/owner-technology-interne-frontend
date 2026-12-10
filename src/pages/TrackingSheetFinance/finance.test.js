@@ -418,6 +418,17 @@ test('créance réglée : sortie de la vue Créances antérieures, attendu conse
   }
 });
 
+test('mise en demeure envoyée : le client passe des créances antérieures au pré-contentieux, même soldé', () => {
+  const debt = { opening_owner_since: '2026-07-01', balance_owner: { opening_debt: 100, prior_remaining: 100, recovered_prior: 0 } };
+  const notice = { ...debt, client: { formal_notice: true } };
+  for (const age of ['all', 'old', 'recent']) assert.equal(matchesPriorDebt(notice, 'owner', age, '2026-09'), false);
+  assert.equal(matchesPriorDebt(notice, 'owner', 'pre_contentieux', '2026-09'), true);
+  assert.equal(matchesPriorDebt(debt, 'owner', 'pre_contentieux', '2026-09'), false);
+  assert.equal(matchesPriorDebt(debt, 'owner', 'old', '2026-09'), true);
+  const settled = { ...notice, balance_owner: { opening_debt: 100, prior_remaining: 0, recovered_prior: 100 } };
+  assert.equal(matchesPriorDebt(settled, 'owner', 'pre_contentieux', '2026-09'), true);   // jusqu'au retrait par la finance
+});
+
 test('encaissements : dernière saisie en premier, fuseaux comparés et doublons exclus', () => {
   const items = [
     { id: 'old', entity: 'optilex', at: '2026-09-19T20:17:00+02:00', psp: 'IFX' },
@@ -794,4 +805,16 @@ test('la recherche trouve un client par son numéro WhatsApp, sous toutes ses fo
     assert.equal(matchesClientSearch({ client }, normalizeSearch(q)), true, q);
   }
   assert.equal(matchesClientSearch({ client: { societe: 'Autre', contact_whatsapp: [] } }, normalizeSearch('0600000002')), false);
+});
+
+import { LIQUIDATION_CLAIMS, liquidationClaimOf } from './constants.js';
+
+test('liquidation : créance non déclarée par défaut, déclarée en vert, non déclarée en rouge', () => {
+  assert.deepEqual(LIQUIDATION_CLAIMS.map((c) => c.label),
+    ['Créance non déclarée', 'Créance déclarée', 'Créance perdue', 'Liquidation clôturée']);
+  assert.equal(liquidationClaimOf({}).key, 'non_declaree');
+  assert.equal(liquidationClaimOf(null).tone, 'danger');
+  assert.equal(liquidationClaimOf({ liquidation_claim: 'declaree' }).tone, 'success');
+  assert.equal(liquidationClaimOf({ liquidation_claim: 'perdue' }).tone, null);
+  assert.equal(liquidationClaimOf({ liquidation_claim: 'inconnu' }).key, 'non_declaree');
 });

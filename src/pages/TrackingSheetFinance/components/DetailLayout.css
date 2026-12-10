@@ -79,6 +79,18 @@
   background: #fde9da;
   color: #c2500e;
 }
+/* Mise en demeure envoyée : rouge pastel à liseré, comme les étiquettes de retard. */
+.fd-meta-chip[data-tone="danger"] {
+  border-color: #f3c9c5;
+  background: #fbe6e4;
+  color: #b42318;
+}
+/* Créance déclarée d'un client en liquidation : vert pastel à liseré. */
+.fd-meta-chip[data-tone="success"] {
+  border-color: #b6e2c6;
+  background: #d5f0df;
+  color: #0b7a4b;
+}
 
 /* ── Croix flottante, hors de la fiche (modèle du board) ─────────────── */
 .fd-close {
