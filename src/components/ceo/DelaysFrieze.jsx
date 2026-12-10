@@ -10,15 +10,15 @@ import PanelIcon from './PanelIcon.jsx';
 import { intFr, nf, Numeral, plural } from './Figures.jsx';
 import { DRY_EXIT, EASE_OUT, FOLLOW_DELAY, SPRING, SPRING_POP, useMotionPrefs } from './motion.js';
 
-// Libellé, puis la cohorte : à quel mois un dossier est rattaché. Le cycle de
-// vente se lit sur les SIGNATURES du mois (cohorte « fin ») ; les délais
-// opérationnels après signature se lisent sur les signatures du mois (cohorte
-// « début »), avec les dossiers encore en attente comptés à part.
+// Libellé, puis la cohorte : à quel mois un dossier est rattaché (cohorte renvoyée par l'API).
+// Le cycle de vente se lit sur les SIGNATURES du mois ; les autres étapes après signature sur
+// ce qui s'est TERMINÉ dans le mois ; l'onboarding sur les clients SIGNÉS dans le mois (10/12/2026),
+// les signés pas encore onboardés comptés à part.
 export const DELAYS = [
   ['ads_contact', 'Arrivée du lead Ads → premier contact', 'Leads Ads arrivés dans le mois et affectés à un sales · minutes calendaires'],
   ['contact_owner', 'Premier contact → signature Owner', 'Signatures Owner du mois, quel que soit le mois du premier contact'],
   ['owner_optilex', 'Signature Owner → signature Opti’lex', 'Signatures Opti’lex reçues dans le mois'],
-  ['owner_onboarding', 'Signature Owner → onboarding Owner effectué', 'Onboardings effectués dans le mois'],
+  ['owner_onboarding', 'Signature Owner → onboarding Owner effectué', 'Clients signés dans le mois'],
   ['owner_payment_monthly', 'Signature Owner → premier paiement mensuel', 'Premiers paiements mensuels reçus dans le mois · reçus réels datés'],
   ['owner_payment_annual', 'Signature Owner → premier paiement annuel', 'Premiers paiements annuels reçus dans le mois · reçus réels datés'],
 ];
@@ -27,8 +27,8 @@ const LABEL = Object.fromEntries(DELAYS.map(([k, l]) => [k, l]));
 // La route : le parcours d'un client, de gauche à droite, du lead à la signature Opti'lex.
 // En dessous, trois parcours PARALLÈLES qui partent tous de la signature Owner (onboarding,
 // premier paiement mensuel, premier paiement annuel) : chacun a son départ et son arrivée.
-// Règle (27/10/2026) : chaque étape se mesure sur ce qui s'est TERMINÉ dans le mois ; seul le
-// premier contact se mesure sur les leads ARRIVÉS dans le mois (cohorte renvoyée par l'API).
+// Règle (27/10/2026) : chaque étape se mesure sur ce qui s'est TERMINÉ dans le mois ; le premier
+// contact sur les leads ARRIVÉS dans le mois, l'onboarding sur les clients SIGNÉS dans le mois.
 const MAIN_LINE = {
   stations: ['Lead Ads', 'Premier contact', 'Signature Owner', 'Signature Opti’lex'],
   segments: ['ads_contact', 'contact_owner', 'owner_optilex'],
