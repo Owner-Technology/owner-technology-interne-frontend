@@ -134,3 +134,8 @@ test('champ inconnu : on garde le nom brut plutôt que de se taire', () => {
     'a modifié champ_mystere : 1 → 2',
   );
 });
+
+test('statut de la créance d’une liquidation', () => {
+  assert.equal(describeAction({ field: 'liquidation_claim', from: 'Créance non déclarée', to: 'Créance déclarée' }),
+    'a passé le statut de la créance à « Créance déclarée »');
+});

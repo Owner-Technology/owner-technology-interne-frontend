@@ -527,9 +527,16 @@ export const creanceAgeMonths = (r, scope, period = null) => {
   return (cy - y) * 12 + cm - m;
 };
 
+// Pré-contentieux (dev 10/12/2026, réunion finance) : « tous les clients dont la mise en demeure a été envoyée », jusqu'à
+// ce que la finance retire la mise en demeure.
+export const inPreLitigation = (r) => !!r.client?.formal_notice;
+
 export const matchesPriorDebt = (r, scope, age = 'all', period = null) => {
+  if (age === 'pre_contentieux') return inPreLitigation(r);
   // Seules les créances encore dues : une créance régularisée sort de la vue (dev 17/11/2026).
   if (scopedOverdueCum(r, scope) <= 0) return false;
+  // Mise en demeure envoyée : le client sort des créances antérieures, il est suivi en « Pré-contentieux ».
+  if (r.client?.formal_notice) return false;
   if (age === 'all') return true;
   const months = creanceAgeMonths(r, scope, period);
   return months === null ? age === 'recent' : age === 'old' ? months >= 2 : months < 2;
@@ -797,6 +804,17 @@ export const EXIT_ETATS = new Set([
 // Utilise l'état affiché du board, y compris une liquidation en cours.
 export const isLiquidationEtat = (boardEtat) =>
   boardEtat === 'Liquidation' || boardEtat === 'En cours de liquidation';
+
+// Liquidations (dev 10/12/2026, réunion finance) : statut de la créance d'un client en liquidation, « créance non
+// déclarée » par défaut (le serveur la remet à chaque passage en liquidation). Déclarée en vert, non déclarée en rouge.
+export const LIQUIDATION_CLAIMS = [
+  { key: 'non_declaree', label: 'Créance non déclarée', tone: 'danger' },
+  { key: 'declaree',     label: 'Créance déclarée',     tone: 'success' },
+  { key: 'perdue',       label: 'Créance perdue',       tone: null },
+  { key: 'cloturee',     label: 'Liquidation clôturée', tone: null },
+];
+export const liquidationClaimOf = (client) =>
+  LIQUIDATION_CLAIMS.find((c) => c.key === client?.liquidation_claim) || LIQUIDATION_CLAIMS[0];
 
 // Un client « à sortir » : dans un état de fin de relation, avec des créances
 // antérieures encore dues dans la vision active, et sans perte actée.

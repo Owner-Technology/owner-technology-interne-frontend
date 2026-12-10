@@ -122,6 +122,10 @@ export function describeAction({ field, from, to, period = null, effectiveOn = n
     case 'installment_followup': return `Suivi de l’échéance : ${to || ''}`;
     case 'do_not_call':
       return to === 'Oui' ? 'a indiqué que le client ne doit pas être rappelé' : 'a retiré la consigne « Ne pas rappeler »';
+    case 'formal_notice':
+      return to === 'Oui' ? 'a indiqué que la mise en demeure a été envoyée' : 'a retiré « Mise en demeure envoyée »';
+    case 'liquidation_claim':
+      return `a passé le statut de la créance à « ${to} »`;
     case 'responsible':
       if (isBlank(to)) return `a retiré la référente${isBlank(from) ? '' : ` (${from})`}`;
       return `a désigné ${to} comme référente`;

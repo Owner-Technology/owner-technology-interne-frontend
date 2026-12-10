@@ -98,6 +98,8 @@ import {
   scopedOverdueCum,
   computeKpis,
   matchesPriorDebt,
+  LIQUIDATION_CLAIMS,
+  liquidationClaimOf,
   scopedCredit,
   normalizeSearch,
   matchesClientSearch,
@@ -694,6 +696,8 @@ export default function TrackingSheetFinance() {
   // L'ancienneté vient du serveur (`overdue_*_since`) : c'est le premier mois
   // d'une dette qui n'a jamais été soldée depuis.
   const [creanceAge, setCreanceAge] = useState('all');
+  // Sous-filtre des liquidations par statut de la créance (dev 10/12/2026) : 'all' ou une clé de LIQUIDATION_CLAIMS.
+  const [liquidationClaim, setLiquidationClaim] = useState('all');
   // Option de suivi, limitée aux créances antérieures : les liquidations
   // sont MASQUÉES par défaut (dev 2026-09-18 : elles polluent le suivi de
   // recouvrement) ; un lien discret permet de les afficher. Les données et
@@ -733,6 +737,11 @@ export default function TrackingSheetFinance() {
       .catch(() => {});
   }, []);
 
+  // Retard sur le mois courant SEUL, tous onboardings confondus (vue « Retard du mois » et ses compteurs).
+  const isLateThisMonth = useCallback((r) =>
+    scopedOverdueCurrent(r, scope) > 0 && scopedOverdueCum(r, scope) <= 0 && !isRetractedEtat(boardEtatOf(r)),
+  [scope, boardEtatOf]);
+
   // Prédicat d'une vue-filtre pour une row, dans la vision active.
   const matchesView = useCallback((r, filterKey) => {
     switch (filterKey) {
@@ -746,8 +755,7 @@ export default function TrackingSheetFinance() {
         // celle-ci : les deux vues sont disjointes (dev 2026-09-18, n°164 :
         // 2 400 € d'antérieur, sortait encore en « retard du mois »).
         // Un client rétracté ne doit rien : il n'a rien à faire ici (dev 17/11/2026).
-        return scopedOverdueCurrent(r, scope) > 0 && scopedOverdueCum(r, scope) <= 0 && matchesLateOnboarding(r, lateOnboarding)
-          && !isRetractedEtat(boardEtatOf(r));
+        return isLateThisMonth(r) && matchesLateOnboarding(r, lateOnboarding);
       case 'annual_renewals': return matchesAnnualRenewal(r, scope, renewals);
       case 'creances':
         // Créances régularisées : sorties de la vue, il ne reste rien à recouvrer (dev 17/11/2026).
@@ -797,11 +805,12 @@ export default function TrackingSheetFinance() {
       case 'pause':
         return boardEtatOf(r) === 'Pause';
       case 'liquidation':
-        return isLiquidationEtat(boardEtatOf(r));
+        return isLiquidationEtat(boardEtatOf(r))
+          && (liquidationClaim === 'all' || liquidationClaimOf(r.client).key === liquidationClaim);
       default:
         return true; // 'all'
     }
-  }, [scope, boardMap, boardEtatOf, relanceMonths, creanceAge, onboardingPhase, optilexPhase, period, formulaChecks, advanceChecks, lateOnboarding, renewals, noShowStateOf, noShowPhase]);
+  }, [scope, boardMap, boardEtatOf, relanceMonths, creanceAge, onboardingPhase, optilexPhase, period, formulaChecks, advanceChecks, lateOnboarding, renewals, noShowStateOf, noShowPhase, isLateThisMonth, liquidationClaim]);
 
   // Filtre « Météo client » (menu Filtre), réservé à deux personnes : les
   // bandes du board avec leur volume, plus « Sans météo ».
@@ -908,6 +917,20 @@ export default function TrackingSheetFinance() {
     }
     return counts;
   }, [pendingRows, rows, boardMap, boardEtatOf]);
+
+  // Compteurs des sous-filtres « Créances antérieures » et « Retard du mois » (variante a), sur toute la vue.
+  const creanceAgeCounts = useMemo(() => Object.fromEntries(CREANCE_AGES.map(({ key }) => [key,
+    rows.filter((r) => matchesPriorDebt(r, scope, key, period) && !isHiddenInView(r, 'creances')).length])),
+  [rows, scope, period, isHiddenInView]);
+  const liquidationClaimCounts = useMemo(() => {
+    const inLiquidation = rows.filter((r) => isLiquidationEtat(boardEtatOf(r)));
+    return Object.fromEntries(LIQUIDATION_CLAIM_PHASES.map(({ key }) => [key,
+      key === 'all' ? inLiquidation.length : inLiquidation.filter((r) => liquidationClaimOf(r.client).key === key).length]));
+  }, [rows, boardEtatOf]);
+  const lateOnboardingCounts = useMemo(() => {
+    const late = rows.filter(isLateThisMonth);
+    return Object.fromEntries(LATE_ONBOARDING_PHASES.map(({ key }) => [key, late.filter((r) => matchesLateOnboarding(r, key)).length]));
+  }, [rows, isLateThisMonth]);
 
   // Compteurs de la vue « No show », par temps.
   const noShowPhaseCounts = useMemo(() => {
@@ -1719,6 +1742,8 @@ export default function TrackingSheetFinance() {
                 onOnboardingPhaseChange={setOnboardingPhase}
                 relanceMonths={relanceMonths}
                 creanceAge={creanceAge}
+                creanceAgeCounts={creanceAgeCounts}
+                lateOnboardingCounts={lateOnboardingCounts}
                 onCreanceAgeChange={setCreanceAge}
                 onRelanceMonthsChange={setRelanceMonths}
                 optilexPhase={optilexPhase}
@@ -1727,6 +1752,9 @@ export default function TrackingSheetFinance() {
                 noShowPhase={noShowPhase}
                 onNoShowPhaseChange={setNoShowPhase}
                 noShowPhaseCounts={noShowPhaseCounts}
+                liquidationClaim={liquidationClaim}
+                onLiquidationClaimChange={setLiquidationClaim}
+                liquidationClaimCounts={liquidationClaimCounts}
               />
               {viewFilter === 'annual_renewals' && renewalsError && <p role="alert">{renewalsError}</p>}
               {viewFilter === 'creances' && (
@@ -2303,6 +2331,15 @@ const CREANCE_AGES = [
   { key: 'all',    label: 'Toutes' },
   { key: 'old',    label: 'Plus de 2 mois' },
   { key: 'recent', label: 'Moins de 2 mois' },
+  // Mise en demeure envoyée (dev 10/12/2026, réunion finance) : sortis des créances antérieures, suivis ici.
+  { key: 'pre_contentieux', label: 'Pré-contentieux' },
+];
+const LIQUIDATION_CLAIM_PHASES = [{ key: 'all', label: 'Toutes' }, ...LIQUIDATION_CLAIMS];
+
+const LATE_ONBOARDING_PHASES = [
+  { key: 'all',      label: 'Tous' },
+  { key: 'past',     label: 'Onboarding passé' },
+  { key: 'not_past', label: 'Onboarding à venir ou sans date' },
 ];
 
 // Phase de la vue « Onboarding » : deux segments, une pastille sombre qui
@@ -2346,35 +2383,6 @@ function OnboardingPhasePicker({ value, onChange }) {
             )}
             <o.Icon size={13} strokeWidth={1.8} style={{ position: 'relative', zIndex: 1 }} />
             <span style={{ position: 'relative', zIndex: 1 }}>{o.label}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-function CreanceAgePicker({ value, onChange }) {
-  return (
-    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginLeft: 4 }}>
-      {CREANCE_AGES.map((o) => {
-        const actif = value === o.key;
-        return (
-          <button
-            key={o.key}
-            type="button"
-            onClick={() => onChange(o.key)}
-            style={{
-              border: `1px solid ${actif ? N.text : N.borderSoft}`,
-              background: actif ? N.text : '#fff',
-              color: actif ? '#fff' : N.textMuted,
-              borderRadius: 999, padding: '3px 11px',
-              fontSize: 12, fontWeight: actif ? 600 : 500,
-              fontFamily: 'inherit', cursor: 'pointer',
-              transition: 'background 0.12s, color 0.12s, border-color 0.12s',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {o.label}
           </button>
         );
       })}
@@ -2624,9 +2632,10 @@ function ViewGroupMenu({ group, active, onChange, counts }) {
 }
 
 function ViewChips({ active, onChange, counts, lateOnboarding, onLateOnboardingChange, onboardingPhase, onOnboardingPhaseChange,
-  relanceMonths, onRelanceMonthsChange, creanceAge, onCreanceAgeChange,
-  optilexPhase = 'all', onOptilexPhaseChange, optilexPhaseCounts, noShowPhase = 'noshow', onNoShowPhaseChange, noShowPhaseCounts }) {
-  const hasSubFilter = ['onboarding', 'retard_mois', 'creances', 'attente_optilex', 'no_show'].includes(active);
+  relanceMonths, onRelanceMonthsChange, creanceAge, onCreanceAgeChange, creanceAgeCounts, lateOnboardingCounts,
+  optilexPhase = 'all', onOptilexPhaseChange, optilexPhaseCounts, noShowPhase = 'noshow', onNoShowPhaseChange, noShowPhaseCounts,
+  liquidationClaim = 'all', onLiquidationClaimChange, liquidationClaimCounts }) {
+  const hasSubFilter = ['onboarding', 'retard_mois', 'creances', 'attente_optilex', 'no_show', 'liquidation'].includes(active);
   return (
     <div style={{
       display: 'flex', alignItems: 'center', gap: 6,
@@ -2669,15 +2678,16 @@ function ViewChips({ active, onChange, counts, lateOnboarding, onLateOnboardingC
         )}
       </AnimatePresence>
       {active === 'retard_mois' && (
-        <select aria-label="Onboarding des clients en retard" value={lateOnboarding} onChange={e => onLateOnboardingChange(e.target.value)}
-          style={{ border: '1px solid #e8e4de', borderRadius: 16, padding: '5px 10px', font: 'inherit', fontSize: 12, background: '#fff' }}>
-          <option value="all">Tous les onboardings</option>
-          <option value="past">Avec onboarding passé</option>
-          <option value="not_past">Sans onboarding passé (à venir ou sans date)</option>
-        </select>
+        <OptilexIntegrationPicker value={lateOnboarding} onChange={onLateOnboardingChange} counts={lateOnboardingCounts}
+          phases={LATE_ONBOARDING_PHASES} layoutId="tsf-late-onboarding" ariaLabel="Onboarding des clients en retard" />
       )}
       {active === 'creances' && (
-        <CreanceAgePicker value={creanceAge} onChange={onCreanceAgeChange} />
+        <OptilexIntegrationPicker value={creanceAge} onChange={onCreanceAgeChange} counts={creanceAgeCounts}
+          phases={CREANCE_AGES} layoutId="tsf-creance-age" ariaLabel="Ancienneté des créances" />
+      )}
+      {active === 'liquidation' && (
+        <OptilexIntegrationPicker value={liquidationClaim} onChange={onLiquidationClaimChange} counts={liquidationClaimCounts}
+          phases={LIQUIDATION_CLAIM_PHASES} layoutId="tsf-liquidation-claim" ariaLabel="Statut de la créance" />
       )}
       <AnimatePresence initial={false}>
         {active === 'attente_optilex' && (
