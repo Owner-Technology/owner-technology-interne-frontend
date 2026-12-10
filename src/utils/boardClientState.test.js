@@ -50,6 +50,18 @@ test('les onglets et les cartes comptent avec l’état du serveur', () => {
   assert.equal(matchesUpcomingIntegration({ ...PAUSE_ENDED, ...meeting }, displayEtat(PAUSE_ENDED)), true);
 });
 
+// Même règle que la feuille Perf.Financière de la direction (« Nbr de clients signés », 10/12/2026) : une fiche client
+// ni partie ni en pause ; les départs pas encore effectifs et l'attente Opti'Lex comptent encore.
+test('les clients signés suivent la règle de la feuille Perf.Financière', () => {
+  for (const state of ['Signé', "Attente Opti'Lex", 'En cours de résiliation', 'En cours de rétractation', 'En cours de liquidation'])
+    assert.equal(matchesSignedClient({ numero_client: 'n°1' }, state), true, state);
+  for (const state of ['Pause', 'Résiliation', 'Self-Résiliation', 'Rétractation', 'Liquidation', 'Sans suite', null])
+    assert.equal(matchesSignedClient({ numero_client: 'n°1' }, state), false, String(state));
+  // Contrat Owner signé sans fiche : la vente n'est pas encore déclarée, le client compte à sa déclaration.
+  assert.equal(matchesSignedClient({ is_pending_contract: true, owner_status: 'done' }, "Attente Opti'Lex"), false);
+  assert.equal(matchesSignedClient({ is_pending_contract: true, owner_status: 'done' }, 'En cours de résiliation'), false);
+});
+
 test("après un changement d'état, la ligne prend l'état renvoyé par le serveur", () => {
   const row = { ...SHEET_SAYS_SIGNED, meteo_score: 4 };
   const next = withConfirmedEtat(row, { etat: 'Résiliation', etat_date: '2099-01-01', etat_affiche: 'En cours de résiliation' });

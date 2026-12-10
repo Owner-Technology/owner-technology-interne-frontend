@@ -135,12 +135,10 @@ test('écart avec les clients actifs : actifs + ajoutés − retirés = clients 
     row({ numero_client: 'j', etat_affiche: 'Rétractation', etat_date: '2026-10-02' }),  // parti
   ];
   const s = computeBoardStats(rows, 'all', null, NOW);
-  assert.equal(s.actifs, 3);                 // a, b, g
+  assert.equal(s.actifs, 6);                 // a, b, d, e, f, g : règle de la feuille Perf.Financière
   assert.equal(s.lifetime.open, 7);          // a, b, c, d, e, f, h
   assert.deepEqual(s.lifetimeGap, {
     added: [
-      { label: "Attente Opti'Lex", count: 2 },
-      { label: 'En cours de liquidation', count: 1 },
       { label: 'Pause', count: 1 },
       { label: 'Résiliation, effet après le 27/10/2026', count: 1 },
     ],

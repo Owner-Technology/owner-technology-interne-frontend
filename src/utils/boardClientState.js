@@ -43,12 +43,13 @@ export function createLatestRequestTracker() {
   };
 }
 
-// Signed remains a membership, while the visible badge retains the pending exit.
+// Clients signés (onglet « Signé » du board, carte « Clients actifs » du dashboard CEO) : même règle que la
+// feuille Perf.Financière de la direction, « Nbr de clients signés » (dev 10/12/2026). Une fiche client ni partie ni en
+// pause ; un départ pas encore effectif ou l'attente Opti'Lex comptent encore, la ligne garde son badge.
+// Un contrat sans fiche (vente pas encore déclarée) n'y entre pas.
+const SIGNED_CLIENT_ETATS = ['Signé', "Attente Opti'Lex", ...LEAVING_ETATS];
 export function matchesSignedClient(row, displayedState) {
-  return displayedState === 'Signé' || (
-    PENDING_EXITS.includes(displayedState)
-    && (!row.is_pending_contract || row.owner_status === 'done' || !!row.owner_signed_at)
-  );
+  return !row.is_pending_contract && SIGNED_CLIENT_ETATS.includes(displayedState);
 }
 
 export function isCurrentProductClient(row, displayedState) {
