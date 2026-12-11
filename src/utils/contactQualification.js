@@ -65,7 +65,8 @@ function recallFields(date, note, now) {
 
 // Keep the existing contact pipeline and reminder hooks; only the UI changes.
 export function contactQualificationPatch(lead, category, {result, next, date, note}, today = parisToday(), now = new Date()) {
-  if (!['new', 'callback', 'voicemail'].includes(category)) throw new Error('Rouvrez le dossier pour qualifier ce contact.');
+  // « À relancer » : la fiche propose « Reprendre le contact » (même fenêtre), il doit pouvoir mener à un R1 ou un R2.
+  if (!['new', 'callback', 'voicemail', 'to_recontact'].includes(category)) throw new Error('Rouvrez le dossier pour qualifier ce contact.');
   const base = {first_contact_date: lead.first_contact_date?.slice(0, 10) || today};
   const repeat = ['callback', 'voicemail'].includes(category);
   // Seul « A décroché → À rappeler » AVEC une date lit `date` et `note` ; sans date, comportement inchangé.
