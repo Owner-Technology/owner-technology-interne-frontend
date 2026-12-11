@@ -3,7 +3,7 @@
 // Fonctions pures, sans React : les chiffres des cartes sont testables tels quels.
 // Les règles sont celles du board (prédicats importés, jamais recopiés) : chaque
 // chiffre est vérifiable en un clic dans l'onglet correspondant du board.
-import { displayEtat, matchesSignedClient, isCurrentProductClient, isOutOfOnboarding, EXITED_ETATS } from './boardClientState.js';
+import { displayEtat, matchesSignedClient, isCurrentProductClient, isOutOfOnboarding, isOwnerClient, EXITED_ETATS } from './boardClientState.js';
 import { isActiveOnboardingUpcoming, isActiveOnboardingOverdue } from './boardPredicates.js';
 import { isOnboardingRemaining, onboardingSituation, parisWallTime } from './boardIntegration.js';
 import { meteoBandOf } from './meteoBands.js';
@@ -54,6 +54,9 @@ export function computeBoardStats(boardRows, etatPeriod = 'all', ownerArr = null
   // un contrat encore en vol n'est pas un client tant que la vente n'est pas
   // déclarée. Sans ce filtre, le total ne retomberait pas sur ses pattes.
   const established = boardRows.filter((r) => !r.is_pending_contract);
+  // Les stocks de clients signés (total, actifs) comptent dès la signature Owner (dev 11/12/2026) : les fiches, plus
+  // les contrats Owner signés dont la vente n'est pas encore déclarée. Sorties, onboarding et rétention vivent sur la fiche.
+  const ownerClients = boardRows.filter(isOwnerClient);
   const allTime = etatPeriod === 'all';
   const end = allTime ? null : periodEndISO(etatPeriod);
   const inPeriod = (v) => { const d = dateOnly(v); return !!d && d.slice(0, 7) === etatPeriod; };
@@ -67,7 +70,7 @@ export function computeBoardStats(boardRows, etatPeriod = 'all', ownerArr = null
   };
 
   // ── STOCKS : la photo du parc à la fin de la période ──
-  const total = established.filter(signedBy).length;
+  const total = ownerClients.filter(signedBy).length;
   // Un client aujourd'hui sorti était ACTIF avant sa sortie : `etat_date` le dit.
   // Les états intermédiaires (pause, en cours de…) ne sont PAS historisés : ils
   // comptent à leur valeur actuelle. Approximation assumée.
@@ -79,7 +82,7 @@ export function computeBoardStats(boardRows, etatPeriod = 'all', ownerArr = null
     const d = dateOnly(r.etat_date);
     return !!d && d > end;   // sorti après la fin de période → encore actif à cette date
   };
-  const actifs = established.filter(isActif).length;
+  const actifs = ownerClients.filter(isActif).length;
 
   // ── FLUX : les entrées dans l'état pendant la période ──
   const exitsOf = (name) => established
@@ -160,7 +163,7 @@ export function computeBoardStats(boardRows, etatPeriod = 'all', ownerArr = null
     later: upcoming.filter((r) => rdvOf(r).slice(0, 10) > inAWeek).length,
     next: nextRdv,
   };
-  const signedNow = established.filter((r) => matchesSignedClient(r, displayEtat(r)));
+  const signedNow = ownerClients.filter((r) => matchesSignedClient(r, displayEtat(r)));
   const scores = signedNow
     .map((r) => r.meteo_score)
     .filter((s) => typeof s === 'number' && Number.isFinite(s) && s >= 1 && s <= 5);
@@ -199,8 +202,8 @@ export function computeBoardStats(boardRows, etatPeriod = 'all', ownerArr = null
     meteoBands,
     ...retention,
     // Les clients en cours (durée de vie, taux global) ne sont pas l'onglet Signé : l'écart, état par état.
-    lifetimeGap: gapFromActifs(established, isActif, (r) => isLifetimeOpenAt(r, retentionAsOf), retentionAsOf),
-    inCourseGap: gapFromActifs(established, isActif, (r) => isInCourseAt(r, retentionAsOf), retentionAsOf),
+    lifetimeGap: gapFromActifs(ownerClients, isActif, (r) => isLifetimeOpenAt(r, retentionAsOf), retentionAsOf),
+    inCourseGap: gapFromActifs(ownerClients, isActif, (r) => isInCourseAt(r, retentionAsOf), retentionAsOf),
   };
 }
 
