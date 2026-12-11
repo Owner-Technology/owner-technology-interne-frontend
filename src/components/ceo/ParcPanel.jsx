@@ -1,9 +1,8 @@
-import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { CalendarClock, CalendarDays, CircleCheck, Clock, UserRoundX, RotateCcw, Users, TrendingUp, Cloud, BadgeEuro, Hourglass } from 'lucide-react';
-import { METEO_BANDS, meteoBandOf } from '../../utils/meteoBands.js';
-import { MONTH_LABELS_FR, monthsAndDays, periodLabelOf } from '../../utils/ceoDashboardStats.js';
-import { Chip, euro, intFr, Numeral, ReadingSwap, Spark } from './Figures.jsx';
+import { CalendarClock, Clock, UserRoundX, RotateCcw, Users, TrendingUp, Cloud, BadgeEuro, Hourglass } from 'lucide-react';
+import { meteoBandOf } from '../../utils/meteoBands.js';
+import { MONTH_LABELS_FR, monthsAndDays, periodEndISO, periodLabelOf } from '../../utils/ceoDashboardStats.js';
+import { euro, intFr, Numeral, Spark } from './Figures.jsx';
 import { Orbits, CornerTicks } from './Ornaments.jsx';
 import { MeteoShowcase } from './Meteo.jsx';
 import Bubble from './Bubble.jsx';
@@ -27,6 +26,12 @@ const Dash = () => <span className="an-placeholder">—</span>;
 // Taux de résiliation au centième, comme la feuille de la Finance (6,91 %).
 const pctFr = (rate) => (rate == null ? '—' : `${new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(rate * 100)}\u00a0%`);
 const durationFr = (days) => { const d = monthsAndDays(days); return d ? `${d.months} mois ${d.days} j` : '—'; };
+// « 30 novembre », « 1er décembre » : un jour d'une date ISO.
+const dayFr = (iso) => `${Number(iso.slice(8, 10)) === 1 ? '1er' : Number(iso.slice(8, 10))} ${MONTH_LABELS_FR[Number(iso.slice(5, 7)) - 1].toLowerCase()}`;
+// Dev 10/12/2026 : chaque bulle écrit le calcul qui mène au chiffre, à l'unité près (« comment on arrive à 806 ») :
+// une ligne de départ, les parts signées (+ − × ÷), le résultat après « = ».
+const step = (sign, label, value) => ({ kind: 'part', sign, label, value });
+const result = (label, value) => ({ kind: 'total', sign: '=', label, value });
 // Heure-mur d'un RDV du CRM, au format des séquences : « 29 octobre à 14 h », « 1er novembre à 9 h 30 ».
 const rdvFr = (wall) => {
   const day = Number(wall.slice(8, 10));
@@ -37,56 +42,42 @@ const rdvFr = (wall) => {
 
 // Une colonne de sorties : les actées (cumul ↔ mois en cours), leur trajectoire sur
 // 12 mois, la part Owner HT perdue sur les MÊMES dossiers, et ce qui est en cours.
-function ExitColumn({ Icon, name, etat, count, thisMonth, series, detail, selfCount, arr, arrFailed, pending, pendingLabel, nounPlural, stats, hovered }) {
+function ExitColumn({ Icon, name, count, thisMonth, series, detail, selfCount, arr, arrFailed, pending, pendingLabel, stats }) {
   const loading = !stats;
   const p = stats?.periodLabel;
   // Bulle : la courbe (12 derniers mois), ce qui la précède ou la suit, ce qui n'a pas de date d'effet ;
   // en « Tout », les quatre font le total. Pour un mois choisi, les sorties de ce mois.
-  const peak = detail?.peak.key ? [{ label: 'Mois le plus chargé', value: `${intFr(detail.peak.count)} en ${periodLabelOf(detail.peak.key)}` }] : [];
   const self = selfCount != null ? [{ label: p ? `Self-résiliations en ${p}, à part` : 'Self-résiliations, à part', value: intFr(selfCount) }] : [];
-  const note = { note: `État ${etat} du board, à sa date d’effet.${selfCount != null ? ' Les self-résiliations sont à part ici, comptées dans les taux.' : ''}` };
   const figureRows = !detail ? [] : p ? [
-    { label: `Actées en ${p}`, value: intFr(count) },
-    ...peak, ...self, note,
+    result(`${name} en ${p}`, intFr(count)),
+    ...self,
   ] : [
-    { kind: 'part', label: 'Sur les 12 derniers mois', value: intFr(detail.last12) },
-    ...(detail.older ? [{ kind: 'part', label: 'Avant', value: intFr(detail.older) }] : []),
-    ...(detail.later ? [{ kind: 'part', label: 'Effet à venir', value: intFr(detail.later) }] : []),
-    ...(detail.undated ? [{ kind: 'part', label: 'Sans date d’effet', value: intFr(detail.undated) }] : []),
-    { kind: 'total', label: `${nounPlural} actées`, value: intFr(count) },
-    ...peak, ...self, note,
+    step('', 'Sur les 12 derniers mois', intFr(detail.last12)),
+    ...(detail.older ? [step('+', 'Avant', intFr(detail.older))] : []),
+    ...(detail.later ? [step('+', 'Effet à venir', intFr(detail.later))] : []),
+    ...(detail.undated ? [step('+', 'Sans date d’effet', intFr(detail.undated))] : []),
+    result(name, intFr(count)),
+    { label: `Dont ${stats.currentMonthLabel}`, value: intFr(thisMonth) },
+    ...self,
   ];
   const monthLabels = stats?.seriesMonths?.map((k) => periodLabelOf(k));
-  const readings = !p && stats ? [
-    { value: intFr(count), sub: `${nounPlural} actées`, icon: CircleCheck },
-    { value: intFr(thisMonth), sub: `En ${stats.currentMonthLabel}`, icon: CalendarDays },
-  ] : [{ value: loading ? null : intFr(count), sub: p ? `Actées en ${p}` : `${nounPlural} actées`, icon: CircleCheck }];
+  // Dev 10/12/2026 : plus de chiffre qui bascule seul (cumul ↔ mois en cours) ; le cumul reste, le mois
+  // en cours et la part Owner sont dans la bulle.
   const missing = (n) => (n > 0 ? ` · ${n} sans montant` : '');
-  const arrReadings = arr ? (!p ? [
-    { value: euro(arr.total), sub: `Part Owner HT${missing(arr.missing)}` },
-    { value: euro(arr.thisMonth.total), sub: `En ${stats.currentMonthLabel}${missing(arr.thisMonth.missing)}` },
-  ] : [{ value: euro(arr.total), sub: `Part Owner HT, ${p}${missing(arr.missing)}` }]) : null;
   const arrRows = arr ? [
-    { label: `${nounPlural} chiffrées`, value: `${arr.known} sur ${arr.known + arr.missing}` },
-    ...(arr.missing > 0 ? [{ label: 'Sans montant Owner', value: String(arr.missing) }] : []),
-    { note: 'Base : attendu Owner HT annualisé, montants de la Finance.' },
+    { label: name, value: intFr(arr.known + arr.missing) },
+    ...(arr.missing ? [step('−', 'Sans montant connu', intFr(arr.missing))] : []),
+    step('=', `${name} chiffrés`, intFr(arr.known)),
+    result('Somme de leurs ARR', euro(arr.total)),
+    ...(!p ? [{ label: `Dont ${stats.currentMonthLabel}`, value: `${euro(arr.thisMonth.total)}${missing(arr.thisMonth.missing)}` }] : []),
+    { note: 'Part Owner HT annualisée, montants de la Finance.' },
   ] : [];
   return (
     <div className="an-exit">
       <Bubble rows={figureRows} dark align="start">
         <div className="an-figure">
           <span className="an-figure-label"><Icon size={13} strokeWidth={2.2} aria-hidden="true" /> {name}</span>
-          <ReadingSwap
-            readings={readings}
-            paused={hovered}
-            height={82}
-            render={(r) => (
-              <>
-                <span className="an-figure-value an-figure-value--lg">{r?.value == null ? <Dash /> : r.value}</span>
-                <div style={{ marginTop: 6 }}><Chip tone="onlapis" icon={r?.icon}>{r?.sub}</Chip></div>
-              </>
-            )}
-          />
+          <span className="an-figure-value an-figure-value--lg">{loading ? <Dash /> : <Numeral value={count} />}</span>
         </div>
       </Bubble>
       {stats && <Spark values={series} labels={monthLabels} format={intFr} color={LAPIS_ACCENT} height={46} />}
@@ -97,20 +88,11 @@ function ExitColumn({ Icon, name, etat, count, thisMonth, series, detail, selfCo
             <span className="an-figure-cap">Montants de la Finance indisponibles</span>
           </>
         ) : (
-          <Bubble rows={arrRows} dark>
-            <div>
+          <Bubble rows={arrRows} dark align="start">
+            <div className="an-figure">
               <span className="an-figure-label"><BadgeEuro size={13} strokeWidth={2.2} aria-hidden="true" /> ARR perdu</span>
-              <ReadingSwap
-                readings={arrReadings || [{ value: null, sub: '' }]}
-                paused={hovered}
-                height={62}
-                render={(r) => (
-                  <>
-                    <span className="an-figure-value an-figure-value--md">{r?.value == null ? <Dash /> : r.value}</span>
-                    <span className="an-figure-cap">{r?.sub}</span>
-                  </>
-                )}
-              />
+              <span className="an-figure-value an-figure-value--md">{arr ? <Numeral value={arr.total} format={euro} /> : <Dash />}</span>
+              {arr?.missing > 0 && <span className="an-figure-cap">{intFr(arr.missing)} sans montant</span>}
             </div>
           </Bubble>
         )}
@@ -127,71 +109,85 @@ function ExitColumn({ Icon, name, etat, count, thisMonth, series, detail, selfCo
 // en cours), santé (météo, rendez-vous à venir). Tout vient du board Owner/Opti'Lex.
 export default function ParcPanel({ stats, period, setPeriod, periodOptions, ownerArrFailed }) {
   const { reduce, item } = useMotionPrefs();
-  const [hovered, setHovered] = useState(false);
   const p = stats?.periodLabel;
   const loading = !stats;
   const meteoRounded = stats?.meteoAvg != null ? Math.round(stats.meteoAvg) : null;
   const band = meteoRounded != null ? meteoBandOf(meteoRounded) : null;
-  const bands = stats?.meteoBands;
+  // Clients actifs : tous les signés, moins ceux qui ne le sont pas (ou plus), état par état.
+  const path = stats?.actifsPath;
+  const still = path && path.leaving != null ? [
+    path.leaving ? `${intFr(path.leaving)} en cours de départ` : null,
+    path.waitingOptilex ? `${intFr(path.waitingOptilex)} en attente Opti’Lex` : null,
+  ].filter(Boolean) : [];
   const actifsRows = stats ? [
-    { label: p ? `Signés au plus tard fin ${p}` : 'Clients établis', value: intFr(stats.total) },
-    { label: p ? `Encore actifs fin ${p}` : 'Onglet Signé du board', value: intFr(stats.actifs) },
-    { label: 'En cours de sortie (comptés actifs)', value: intFr(stats.pendingResiliation + stats.pendingRetraction) },
+    { label: p ? `Signés au plus tard fin ${p}` : 'Clients signés depuis le début', value: intFr(stats.total) },
+    ...path.removed.map((g) => step('−', g.label, intFr(g.count))),
+    result('Clients actifs', intFr(stats.actifs)),
+    ...(still.length ? [{ note: `Dont ${still.join(' et ')}.` }] : []),
   ] : [];
-  // Les clients en cours de la Finance ne sont pas l'onglet Signé : la bulle part des clients actifs
-  // et ajoute ou retire, état par état (pause, attente Opti'Lex…), jusqu'au chiffre de la Finance.
-  const fromActifs = (gap, total, totalLabel) => (gap ? [
-    { label: p ? `Actifs fin ${p}` : 'Clients actifs', value: intFr(stats.actifs) },
-    ...gap.added.map((g) => ({ kind: 'part', sign: '+', label: g.label, value: intFr(g.count) })),
-    ...gap.removed.map((g) => ({ kind: 'part', sign: '−', label: g.label, value: intFr(g.count) })),
-    { kind: 'total', label: totalLabel, value: intFr(total) },
-  ] : [{ label: totalLabel, value: intFr(total) }]);
+  const totalRows = stats ? [
+    ...stats.totalPath.map((g, i) => step(i ? '+' : '', g.label ? `Signés en ${g.label}` : 'Sans date de signature', intFr(g.count))),
+    result('Total clients', intFr(stats.total)),
+  ] : [];
+  const sharePct = stats?.total ? `${intFr(Math.round((stats.actifs / stats.total) * 100))} %` : null;
+  const shareRows = sharePct ? [
+    { label: 'Clients actifs', value: intFr(stats.actifs) },
+    step('÷', 'Total clients', intFr(stats.total)),
+    result('Part active', sharePct),
+  ] : [];
   // Rétention : durée de vie moyenne (LTV) et taux de résiliation, définitions de la Finance.
   const life = stats?.lifetime;
   const lifeParts = life ? monthsAndDays(life.averageDays) : null;
-  const lifeRows = life ? [
-    { label: 'Médiane', value: durationFr(life.medianDays) },
-    ...fromActifs(stats.lifetimeGap, life.open, 'Encore clients'),
-    { label: 'Partis', value: intFr(life.closed) },
-    { label: 'Clients mesurés', value: intFr(life.measured) },
-    ...(life.unmeasured ? [{ label: 'Sans date, hors calcul', value: intFr(life.unmeasured) }] : []),
-    ...(life.incoherent ? [{ label: 'Dates incohérentes, hors calcul', value: intFr(life.incoherent) }] : []),
-    { note: 'De la signature Owner à la sortie, ou à aujourd’hui pour un client encore là. Rétractés exclus.' },
+  const asOfToday = stats?.retentionAsOf === new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+  const outside = life ? (life.unmeasured || 0) + (life.incoherent || 0) : 0;
+  const lifeRows = life?.measured ? [
+    { label: asOfToday ? 'Encore clients, jusqu’à aujourd’hui' : `Encore clients, jusqu’au ${dayFr(stats.retentionAsOf)}`, value: intFr(life.open) },
+    step('+', 'Partis, jusqu’à leur sortie', intFr(life.closed)),
+    step('=', 'Clients mesurés', intFr(life.measured)),
+    result(`${intFr(life.totalDays)} j ÷ ${intFr(life.measured)}`, durationFr(life.averageDays)),
+    { note: `Depuis la signature Owner. Rétractés exclus${outside ? `, ${intFr(outside)} sans date hors calcul` : ''}.` },
   ] : [];
   // RDV onboarding à venir : les mêmes RDV que le compteur, par échéance, et le prochain.
   const ob = stats?.onboardingDetail;
   const onboardingRows = ob ? [
-    { kind: 'part', label: 'Aujourd’hui', value: intFr(ob.today) },
-    { kind: 'part', label: 'Dans les 7 jours', value: intFr(ob.week) },
-    { kind: 'part', label: 'Plus tard', value: intFr(ob.later) },
-    { kind: 'total', label: 'À venir', value: intFr(stats.onboarding) },
-    ...(stats.onboardingOverdue ? [{ label: 'Dont en retard', value: intFr(stats.onboardingOverdue) }] : []),
+    step('', 'En retard, pas encore cochés', intFr(ob.overdue)),
+    step('+', 'Aujourd’hui', intFr(ob.today)),
+    step('+', 'Dans les 7 jours', intFr(ob.week)),
+    step('+', 'Plus tard', intFr(ob.later)),
+    result('RDV à venir', intFr(stats.onboarding)),
     ...(ob.next ? [{ label: 'Prochain', value: rdvFr(ob.next) }] : []),
-    { note: 'Le menu Onboarding du board : une case par client, clients partis exclus. En retard : heure passée, pas encore coché réalisé.' },
   ] : [];
   const month = stats?.resiliationMonth;
   const previous = stats?.resiliationPreviousMonth;
   const monthLabel = month ? periodLabelOf(month.key) : null;
   const monthRows = month ? [
     { label: `Résiliations en ${monthLabel}`, value: intFr(month.count) },
-    { label: `En cours au 1er ${monthLabel}`, value: intFr(month.base) },
-    { label: `${periodLabelOf(previous.key)}`, value: `${pctFr(previous.rate)} (${intFr(previous.count)} sur ${intFr(previous.base)})` },
+    step('÷', `Clients en cours au ${dayFr(periodEndISO(previous.key))}`, intFr(month.base)),
+    result('Résiliation du mois', pctFr(month.rate)),
+    { label: `${periodLabelOf(previous.key).replace(/^./, (c) => c.toUpperCase())}`, value: `${intFr(previous.count)} ÷ ${intFr(previous.base)} = ${pctFr(previous.rate)}` },
     { note: 'Self-résiliations comprises, comme la Finance.' },
   ] : [];
+  // Les clients en cours de la Finance ne sont pas les clients actifs : l'écart, état par état (pause…).
   const global = stats?.resiliationGlobal;
+  const gap = stats?.inCourseGap;
+  const inCourseFrom = gap ? [
+    `${intFr(stats.actifs)} actifs`,
+    ...gap.added.map((g) => `+ ${intFr(g.count)} ${g.label === 'Pause' ? 'en pause' : g.label.toLowerCase()}`),
+    ...gap.removed.map((g) => `− ${intFr(g.count)} ${g.label.toLowerCase()}`),
+  ].join(' ') : null;
   const globalRows = global ? [
-    { label: 'Résiliations depuis le début', value: intFr(global.count) },
-    ...fromActifs(stats.inCourseGap, global.base, 'Clients en cours'),
-    ...(global.undated ? [{ label: 'Résiliations sans date, hors calcul', value: intFr(global.undated) }] : []),
-    { note: 'Résiliations, self-résiliations comprises, rapportées aux clients en cours, comme la Finance.' },
+    { label: 'Résiliés', value: intFr(global.count - global.self) },
+    step('+', 'Self-résiliés', intFr(global.self)),
+    step('=', 'Résiliations depuis le début', intFr(global.count)),
+    step('÷', 'Clients en cours', intFr(global.base)),
+    result('Résiliation globale', pctFr(global.rate)),
+    ...(inCourseFrom && (gap.added.length || gap.removed.length) ? [{ note: `Clients en cours : ${inCourseFrom}.${global.undated ? ` ${intFr(global.undated)} résiliations sans date, hors calcul.` : ''}` }] : []),
   ] : [];
   return (
     <motion.section
       className="an-panel an-panel--lapis"
       variants={item}
       aria-label="Le parc clients"
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
     >
       <Orbits reduce={reduce} />
       <CornerTicks />
@@ -211,20 +207,21 @@ export default function ParcPanel({ stats, period, setPeriod, periodOptions, own
             <div className="an-figure">
               <span className="an-figure-label"><TrendingUp size={13} strokeWidth={2.2} aria-hidden="true" /> Clients actifs</span>
               <span className="an-figure-value an-figure-value--xl">{loading ? <Dash /> : <Numeral value={stats.actifs} />}</span>
-              <span className="an-figure-cap">{p ? `Encore actifs fin ${p}` : 'Onglet Signé du board'}</span>
             </div>
           </Bubble>
           <div className="an-stock-sub">
-            <div className="an-figure">
-              <span className="an-figure-label"><Users size={13} strokeWidth={2.2} aria-hidden="true" /> Total clients</span>
-              <span className="an-figure-value an-figure-value--md">{loading ? <Dash /> : <Numeral value={stats.total} delay={0.07} />}</span>
-              <span className="an-figure-cap">{p ? `Signés au plus tard en ${p}` : 'Clients établis du board'}</span>
-            </div>
-            <div className="an-figure">
-              <span className="an-figure-label">Part active</span>
-              <span className="an-figure-value an-figure-value--md">{loading || !stats.total ? <Dash /> : <Numeral value={Math.round((stats.actifs / stats.total) * 100)} format={(v) => `${intFr(v)} %`} delay={0.14} />}</span>
-              <span className="an-figure-cap">des clients signés</span>
-            </div>
+            <Bubble rows={totalRows} dark align="start">
+              <div className="an-figure">
+                <span className="an-figure-label"><Users size={13} strokeWidth={2.2} aria-hidden="true" /> Total clients</span>
+                <span className="an-figure-value an-figure-value--md">{loading ? <Dash /> : <Numeral value={stats.total} delay={0.07} />}</span>
+              </div>
+            </Bubble>
+            <Bubble rows={shareRows} dark align="start">
+              <div className="an-figure">
+                <span className="an-figure-label">Part active</span>
+                <span className="an-figure-value an-figure-value--md">{loading || !stats.total ? <Dash /> : <Numeral value={Math.round((stats.actifs / stats.total) * 100)} format={(v) => `${intFr(v)} %`} delay={0.14} />}</span>
+              </div>
+            </Bubble>
           </div>
           <Bubble rows={lifeRows} dark align="start">
             <div className="an-figure an-lifetime">
@@ -232,7 +229,6 @@ export default function ParcPanel({ stats, period, setPeriod, periodOptions, own
               <span className="an-figure-value an-figure-value--md">
                 {loading || !lifeParts ? <Dash /> : <><Numeral value={lifeParts.months} unit="mois" delay={0.21} /><Numeral value={lifeParts.days} unit="j" delay={0.28} /></>}
               </span>
-              <span className="an-figure-cap">LTV par client{p ? `, fin ${p}` : ''}</span>
             </div>
           </Bubble>
         </div>
@@ -241,12 +237,12 @@ export default function ParcPanel({ stats, period, setPeriod, periodOptions, own
         <div>
           <p className="an-parc-zone-title">Sorties</p>
           <div className="an-exits">
-            <ExitColumn Icon={UserRoundX} name="Résiliés" etat="Résiliation" nounPlural="Résiliations" stats={stats} hovered={hovered}
+            <ExitColumn Icon={UserRoundX} name="Résiliés" stats={stats}
               count={stats?.resilies} thisMonth={stats?.resiliesThisMonth} series={stats?.resiliesSeries}
               detail={stats?.resiliesDetail} selfCount={stats?.selfResilies}
               arr={stats?.arrResilies} arrFailed={ownerArrFailed}
               pending={stats?.pendingResiliation} pendingLabel="En cours de résiliation" />
-            <ExitColumn Icon={RotateCcw} name="Rétractés" etat="Rétractation" nounPlural="Rétractations" stats={stats} hovered={hovered}
+            <ExitColumn Icon={RotateCcw} name="Rétractés" stats={stats}
               count={stats?.retractes} thisMonth={stats?.retractesThisMonth} series={stats?.retractesSeries}
               detail={stats?.retractesDetail}
               arr={stats?.arrRetractes} arrFailed={ownerArrFailed}
@@ -257,27 +253,21 @@ export default function ParcPanel({ stats, period, setPeriod, periodOptions, own
         {/* ── Santé ── */}
         <div className="an-health">
           <p className="an-parc-zone-title">Santé</p>
-          <Bubble dark rows={bands ? [
-            { label: 'Satisfaits (4-5)', value: intFr(bands.vert) },
-            { label: 'Mécontents (3)', value: intFr(bands.orange) },
-            { label: 'Critiques (1-2)', value: intFr(bands.rouge) },
-            { label: 'Notés', value: `${intFr(stats.meteoRated)} sur ${intFr(stats.meteoSigned)} signés` },
+          <Bubble dark rows={stats?.meteoRated ? [
+            ...stats.meteoNotes.filter((n) => n.count).map((n, i) => step(i ? '+' : '', `${intFr(n.count)} note${n.count > 1 ? 's' : ''} de ${n.note}`, intFr(n.note * n.count))),
+            step('=', 'Points', intFr(stats.meteoSum)),
+            step('÷', 'Clients notés', intFr(stats.meteoRated)),
+            result('Météo client', stats.meteoAvg.toFixed(1).replace('.', ',')),
+            ...(stats.meteoSigned > stats.meteoRated ? [{ label: 'Actifs sans note', value: intFr(stats.meteoSigned - stats.meteoRated) }] : []),
           ] : []}>
             <div className="an-meteo">
-              <MeteoShowcase realScore={meteoRounded} hovered={hovered} size={56} color={LAPIS_ACCENT} />
+              <MeteoShowcase realScore={meteoRounded} size={56} color={LAPIS_ACCENT} />
               <div className="an-figure">
                 <span className="an-figure-label"><Cloud size={13} strokeWidth={2.2} aria-hidden="true" /> Météo client</span>
                 <span className="an-figure-value an-figure-value--md">
                   {loading ? <Dash /> : stats.meteoAvg != null ? <>{stats.meteoAvg.toFixed(1).replace('.', ',')}<span className="an-unit">/5</span></> : '—'}
                 </span>
                 <span className="an-figure-cap">{band ? meteoWording(stats.meteoAvg) : 'Aucune note posée'}</span>
-                {bands && (
-                  <div className="an-meteo-bands">
-                    {['vert', 'orange', 'rouge'].map((k) => (
-                      <span key={k} className="an-meteo-band"><i style={{ background: METEO_BANDS[k].color }} />{intFr(bands[k])}</span>
-                    ))}
-                  </div>
-                )}
               </div>
             </div>
           </Bubble>
@@ -285,17 +275,14 @@ export default function ParcPanel({ stats, period, setPeriod, periodOptions, own
             {/* Un seul rendez-vous suivi : l'onboarding Owner. Les « RDV intégration » (rdv_lancement,
                 ancien parcours) n'existent plus ; leur compteur n'était qu'une accumulation jamais clôturée. */}
             {[
-              ['onboarding', 'RDV onboarding à venir', 'Owner', CalendarClock, stats?.onboarding, stats?.onboardingOverdue],
-            ].map(([key, label, entity, Icon, upcoming, overdue]) => (
+              ['onboarding', 'RDV onboarding à venir', CalendarClock, stats?.onboarding, stats?.onboardingOverdue],
+            ].map(([key, label, Icon, upcoming, overdue]) => (
               <Bubble key={key} rows={onboardingRows} dark>
                 <div className="an-rdv-row">
                   <span className="an-rdv-icon" aria-hidden="true"><Icon size={17} strokeWidth={1.9} /></span>
                   <div className="an-rdv-copy">
                     <span className="an-cue">{label}</span>
-                    <small>
-                      {entity}
-                      {!loading && overdue > 0 && <> · <span className="an-rdv-late"><Clock size={11} strokeWidth={2.4} aria-hidden="true" />{intFr(overdue)} en retard</span></>}
-                    </small>
+                    {!loading && overdue > 0 && <small><span className="an-rdv-late"><Clock size={11} strokeWidth={2.4} aria-hidden="true" />{intFr(overdue)} en retard</span></small>}
                   </div>
                   <span className="an-rdv-value">{loading ? <Dash /> : <Numeral value={upcoming} />}</span>
                 </div>
@@ -305,14 +292,14 @@ export default function ParcPanel({ stats, period, setPeriod, periodOptions, own
           <div className="an-rdv">
             {[
               ['month', 'Résiliation du mois', month && `${periodLabelOf(previous.key).split(' ')[0]} : ${pctFr(previous.rate)}`, month?.rate, monthRows],
-              ['global', 'Résiliation globale', 'Depuis le début', global?.rate, globalRows],
+              ['global', 'Résiliation globale', null, global?.rate, globalRows],
             ].map(([key, label, sub, rate, rows]) => (
               <Bubble key={key} rows={rows} dark>
                 <div className="an-rdv-row">
                   <span className="an-rdv-icon" aria-hidden="true"><UserRoundX size={17} strokeWidth={1.9} /></span>
                   <div className="an-rdv-copy">
                     <span className="an-cue">{label}</span>
-                    <small>{loading ? '' : sub}</small>
+                    {!loading && sub && <small>{sub}</small>}
                   </div>
                   <span className="an-rdv-value an-rdv-value--rate">{loading || rate == null ? <Dash /> : <Numeral value={rate} format={pctFr} />}</span>
                 </div>

@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
+import { motion as Motion } from "framer-motion";
 import apiClient from "../services/apiClient";
 import { setNavScope } from "../utils/sidebarPermissions";
 import { isReadOnlyViewer } from "../utils/readOnlyRoles";
@@ -9,13 +9,17 @@ import Sidebar from "../components/shared/Sidebar";
 // Onglet « Équipe Sales » : même page que /ceo/sales-team (components/equipe/), chargée à l'ouverture de l'onglet.
 import { computeBoardStats, etatPeriodOptions, MONTH_LABELS_FR } from "../utils/ceoDashboardStats.js";
 import ParcPanel from "../components/ceo/ParcPanel.jsx";
+import Unfold from "../components/ceo/Unfold.jsx";
 import FinancePanel from "../components/ceo/FinancePanel.jsx";
 import ProduitPanel from "../components/ceo/ProduitPanel.jsx";
 import DelaysFrieze from "../components/ceo/DelaysFrieze.jsx";
 import PodiumPanel from "../components/ceo/PodiumPanel.jsx";
-import GlobeArch from "../components/ceo/GlobeArch.jsx";
+import GlobeArch, { GlobeViewSelect } from "../components/ceo/GlobeArch.jsx";
 import { Inscription } from "../components/ceo/Ornaments.jsx";
 import { useMotionPrefs } from "../components/ceo/motion.js";
+import useDashboardData from "../components/ceo/useDashboardData.js";
+import { keepBoard } from "../components/ceo/dashboardCacheShapes.js";
+import { pruneDashboardCache } from "../services/dashboardCache.js";
 import "../components/ceo/antique.css";
 import "../index.css";
 
@@ -38,17 +42,14 @@ const BOARD_REFRESH_MS = 60000;
 const LEADERBOARD_REFRESH_MS = 60000;
 const ARR_REFRESH_MS = 300000;
 
-function usePolling(user, load, every) {
-  useEffect(() => {
-    if (!user) return undefined;
-    let cancelled = false;
-    const run = () => load(() => cancelled);
-    run();
-    const refresh = () => { if (!document.hidden) run(); };
-    const timer = setInterval(refresh, every);
-    document.addEventListener('visibilitychange', refresh);
-    return () => { cancelled = true; clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
-  }, [user, load, every]);
+// Les rôles en lecture seule (RH) consultent le dashboard ; le bouton Objectifs leur reste visible, désactivé.
+const canViewDashboard = (u) => !!u && (u.role === 'admin' || u.role === 'ceo' || u.role === 'finance_director' || isReadOnlyViewer(u.role));
+
+// Le panneau noir s'ouvre d'abord (Unfold) ; les blocs qui le suivent dans la page montent pendant qu'il s'ouvre.
+function blocksAfter(fold) {
+  const blocks = [];
+  for (let node = fold.closest('.an-section')?.nextElementSibling; node; node = node.nextElementSibling) blocks.push(node);
+  return blocks;
 }
 
 export default function CeoDashboard() {
@@ -79,7 +80,8 @@ export default function CeoDashboard() {
   useEffect(() => {
     localStorage.setItem('ceoSideCollapsed_v2', String(sideCollapsed));
   }, [sideCollapsed]);
-  const [user, setUser] = useState(null);
+  // Compte lu dès le premier rendu : les derniers chiffres connus s'affichent sans attendre un tour de plus.
+  const [user, setUser] = useState(() => { const u = apiClient.getUser(); return canViewDashboard(u) ? u : null; });
   const C = useMemo(() => getColors(darkMode), [darkMode]);
   // Palette de la page, au style Owner (docs/STYLE-OWNER.md) en mode clair : toile grège, cartes blanches à trait fin,
   // encre et gris chauds, bouton principal anthracite. La palette commune (utils/ceoColors) n'est pas modifiée, les
@@ -98,82 +100,48 @@ export default function CeoDashboard() {
   // ── AUTH CHECK ──────────────────────────────────────────────────────
   useEffect(() => {
     const u = apiClient.getUser();
-    // Les rôles en lecture seule (RH) consultent le dashboard ; le bouton Objectifs leur reste visible, désactivé.
-    if (!u || (u.role !== 'admin' && u.role !== 'ceo' && u.role !== 'finance_director' && !isReadOnlyViewer(u.role))) {
+    if (!canViewDashboard(u)) {
       navigate('/login');
       return;
     }
-    setUser(u);
+    setUser((prev) => (prev?.id === u.id ? prev : u));
   }, [navigate]);
 
   // ── DONNÉES ─────────────────────────────────────────────────────────
   // Classement du mois (+ avatars poussés au globe) ; board Owner/Opti'Lex (états
   // clients, onboarding) ; ARR Owner par client (part Owner facturée par la Finance,
   // annualisée : null = en cours, false = échec, jamais 0 €) ; objectifs mensuels.
-  const [leaderboardData, setLeaderboardData] = useState(null);
-  const [leaderboardLoading, setLeaderboardLoading] = useState(true);
-  const [avatarMap, setAvatarMap] = useState({});
-  const [boardRows, setBoardRows] = useState(null);
-  const [ownerArr, setOwnerArr] = useState(null);
+  // Dev 10/12/2026 : plus de temps de chargement. Chaque source passe par useDashboardData : les derniers chiffres
+  // connus s'affichent tout de suite, la réponse fraîche les remplace (board allégé sur le disque, dashboardCacheShapes).
+  const leaderboard = useDashboardData('/api/v1/leaderboard/stats?period=current_month', LEADERBOARD_REFRESH_MS, { enabled: !!user });
+  const board = useDashboardData('/api/v1/optilex/board', BOARD_REFRESH_MS, { keep: keepBoard, enabled: !!user });
+  const arr = useDashboardData('/api/v1/ceo-dashboard/owner-arr', ARR_REFRESH_MS, { enabled: !!user });
+  const objectives = useDashboardData('/api/v1/monthly-objectives', ARR_REFRESH_MS, { enabled: !!user });
+  const leaderboardData = leaderboard.data;
+  const leaderboardLoading = leaderboard.loading;
+  // Board indisponible : `boardRows` reste à null, les cartes restent sur « — », jamais « 0 ».
+  const boardRows = board.data?.clients ?? null;
+  // ARR Owner : null = en cours, false = échec, jamais 0 €.
+  const ownerArr = useMemo(() => (arr.data ? (arr.data.clients || {}) : (arr.error ? false : null)), [arr.data, arr.error]);
   const [monthlyObjectives, setMonthlyObjectives] = useState({});
+  const [globeView, setGlobeView] = useState(null);   // null : le globe ; 'optilex' : le plan du cabinet partenaire
   const [etatPeriod, setEtatPeriod] = useState('all');
-
-  const loadLeaderboard = useCallback(async (cancelled) => {
-    try {
-      const lb = await apiClient.getLeaderboardStats('current_month');
-      if (cancelled()) return;
-      setLeaderboardData(lb);
-      const map = {};
-      const names = ['paul', 'ismahane', 'timothy', 'mohamed', 'yohan', 'léo', 'leo'];
-      (lb?.all_sellers || []).forEach((s) => {
-        if (!s.name || !s.avatar_url) return;
-        const lower = s.name.toLowerCase();
-        names.forEach((n) => { if (lower.includes(n)) map[n.replace('é', 'e')] = s.avatar_url; });
-      });
-      setAvatarMap(map);
-    } catch (e) {
-      console.warn('[CeoDashboard] classement indisponible:', e);
-    } finally {
-      if (!cancelled()) setLeaderboardLoading(false);
-    }
-  }, []);
-  const loadBoard = useCallback(async (cancelled) => {
-    try {
-      const data = await apiClient.get('/api/v1/optilex/board');
-      if (!cancelled()) setBoardRows(data?.clients || []);
-    } catch (e) {
-      // `boardRows` reste à null : les cartes restent sur "—". Un board
-      // indisponible ne doit pas se lire comme "0".
-      console.warn('[CeoDashboard] board Owner/Opti\'Lex indisponible:', e);
-    }
-  }, []);
-  const loadArr = useCallback(async (cancelled) => {
-    try {
-      const data = await apiClient.get('/api/v1/ceo-dashboard/owner-arr');
-      if (!cancelled()) setOwnerArr(data?.clients || {});
-    } catch (e) {
-      console.warn('[CeoDashboard] ARR Owner indisponible:', e);
-      if (!cancelled()) setOwnerArr((prev) => prev || false);
-    }
-  }, []);
-  usePolling(user, loadLeaderboard, LEADERBOARD_REFRESH_MS);
-  usePolling(user, loadBoard, BOARD_REFRESH_MS);
-  usePolling(user, loadArr, ARR_REFRESH_MS);
-
+  const avatarMap = useMemo(() => {
+    const map = {};
+    const names = ['paul', 'ismahane', 'timothy', 'mohamed', 'yohan', 'léo', 'leo'];
+    (leaderboardData?.all_sellers || []).forEach((s) => {
+      if (!s.name || !s.avatar_url) return;
+      const lower = s.name.toLowerCase();
+      names.forEach((n) => { if (lower.includes(n)) map[n.replace('é', 'e')] = s.avatar_url; });
+    });
+    return map;
+  }, [leaderboardData]);
+  // Objectifs : la réponse (cache puis fraîche) alimente l'état local, que l'enregistrement modifie aussitôt.
   useEffect(() => {
-    if (!user) return undefined;
-    let cancelled = false;
-    (async () => {
-      try {
-        const data = await apiClient.get('/api/v1/monthly-objectives');
-        if (cancelled || !data?.objectives) return;
-        setMonthlyObjectives(Object.fromEntries(data.objectives.map((o) => [o.period, o.target])));
-      } catch {
-        // Silencieux : carte « Objectif : — ».
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [user]);
+    if (!objectives.data?.objectives) return;
+    setMonthlyObjectives(Object.fromEntries(objectives.data.objectives.map((o) => [o.period, o.target])));
+  }, [objectives.data]);
+  useEffect(() => { if (user) pruneDashboardCache(apiClient.getUser()?.id); }, [user]);
 
   const periodOptions = useMemo(() => etatPeriodOptions(), []);
   const stats = useMemo(() => computeBoardStats(boardRows, etatPeriod, ownerArr || null), [boardRows, etatPeriod, ownerArr]);
@@ -304,24 +272,26 @@ export default function CeoDashboard() {
             <div className="an-wrap">
               {/* Aucun ornement en tête de page (barre « Répondre… » retirée le 27/10, frise
                   grecque le 28/10, à la demande du dev) : le parc garde sa place, à 104 px. */}
-              <motion.section className="an-section" style={{ marginTop: 104 }} variants={list(0.09)} initial="hidden" animate="show" aria-label="Clients">
-                <ParcPanel
-                  stats={stats}
-                  period={etatPeriod}
-                  setPeriod={setEtatPeriod}
-                  periodOptions={periodOptions}
-                  ownerArrFailed={ownerArr === false}
-                  dark={darkMode}
-                />
-              </motion.section>
+              <section className="an-section" style={{ marginTop: 48 }} aria-label="Clients">
+                <Unfold ready={!!stats || board.error} trail={blocksAfter}>
+                  <ParcPanel
+                    stats={stats}
+                    period={etatPeriod}
+                    setPeriod={setEtatPeriod}
+                    periodOptions={periodOptions}
+                    ownerArrFailed={ownerArr === false}
+                    dark={darkMode}
+                  />
+                </Unfold>
+              </section>
 
               <FinancePanel dark={darkMode} onOpenFinance={(period) => navigate(`/ceo/dispatch?period=${period}`)} />
               <ProduitPanel boardRows={boardRows} dark={darkMode} />
               <DelaysFrieze dark={darkMode} />
 
               <section className="an-section" aria-label="Équipe">
-                <Inscription sub={`${monthLabel}`}>Équipe</Inscription>
-                <motion.div className="an-bottom" variants={list()} initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.15 }}>
+                <Inscription sub={`${monthLabel}`} right={<GlobeViewSelect value={globeView} onChange={setGlobeView} />}>Équipe</Inscription>
+                <Motion.div className="an-bottom" variants={list()} initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.15 }}>
                   <PodiumPanel
                     leaderboard={leaderboardData}
                     loading={leaderboardLoading}
@@ -329,10 +299,10 @@ export default function CeoDashboard() {
                     canEdit={canEditObjectives}
                     readOnly={isReadOnlyViewer(user.role)}
                     onEditObjectives={() => setObjectivesModalOpen(true)}
-                    monthLabel={monthLabel}
+                   
                   />
-                  <GlobeArch avatarMap={avatarMap} dark={darkMode} C={P} />
-                </motion.div>
+                  <GlobeArch avatarMap={avatarMap} cabinet={globeView} />
+                </Motion.div>
               </section>
             </div>
           )}

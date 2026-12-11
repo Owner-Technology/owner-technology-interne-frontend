@@ -3,6 +3,7 @@
 // il se sent sans se voir), un DÉPLACEMENT se fait à pleine opacité (c'est le
 // mouvement qui raconte), une SORTIE est sèche et rapide (on ne fait pas rebondir
 // ce qui s'en va). Les éléments d'un même bloc entrent décalés de ~70 ms.
+import { createContext, createElement, useContext } from 'react';
 import { useReducedMotion } from 'framer-motion';
 
 export const SPRING = { type: 'spring', stiffness: 260, damping: 26, mass: 0.9 };
@@ -28,10 +29,16 @@ export const cascade = (stagger = STAGGER, delay = 0) => ({
 });
 const NO_CASCADE = { hidden: {}, show: {} };
 
+// Contenu posé tel quel, sans entrée : le panneau qui s'ouvre (Unfold.jsx) montre ses chiffres déjà là, comme l'écran
+// d'un téléphone qu'on déplie ; rien n'arrive ni ne repart pendant le mouvement.
+const StillContext = createContext(false);
+export const MotionStill = ({ on = true, children }) => createElement(StillContext.Provider, { value: on }, children);
+
 // Un seul point d'entrée pour respecter « réduire les animations » : tout devient
 // statique, aucun composant n'a à le gérer seul.
 export function useMotionPrefs() {
-  const reduce = !!useReducedMotion();
+  const still = useContext(StillContext);
+  const reduce = !!useReducedMotion() || still;
   return {
     reduce,
     item: reduce ? still : rise,

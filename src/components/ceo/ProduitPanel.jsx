@@ -1,17 +1,26 @@
 import { useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { Building2, CalendarCheck, CalendarClock, FileUp, Hourglass, Sparkles, UserRoundCheck, Users } from 'lucide-react';
+import { Building2, CalendarCheck, FileUp, Hourglass, Sparkles, UserRoundCheck, Users } from 'lucide-react';
 import { computeDirectors, computeOnboarding } from '../../utils/ceoDashboardStats.js';
 import useDashboardData from './useDashboardData.js';
 import { Inscription } from './Ornaments.jsx';
-import { Chip, compactEuro, euro, intFr, nf, Numeral, Share } from './Figures.jsx';
+import { compactEuro, euro, intFr, nf, Numeral, Share } from './Figures.jsx';
 import Bubble from './Bubble.jsx';
-import PanelIcon from './PanelIcon.jsx';
 import { useMotionPrefs } from './motion.js';
 
 const NIGHTLY = 15 * 60 * 1000;
 const Dash = () => <span className="an-placeholder">—</span>;
 const formatDate = (v) => (v ? new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris' }).format(new Date(v)) : 'non renseignée');
+// Dev 10/12/2026 : chaque bulle écrit le calcul qui mène au chiffre (une ligne de départ, les parts signées, le résultat).
+const step = (sign, label, value) => ({ kind: 'part', sign, label, value });
+const result = (label, value) => ({ kind: 'total', sign: '=', label, value });
+const pctOf = (part, total) => (part != null && total ? `${Math.round((part / total) * 100)} %` : null);
+// Une part du portail : le compte, ÷ sa base, = le pourcentage de la barre, puis la définition du portail.
+const shareRows = (label, part, baseLabel, total, def) => (part == null ? def : [
+  { label, value: intFr(part) },
+  ...(total ? [step('÷', baseLabel, intFr(total)), result('Part', pctOf(part, total))] : []),
+  ...def,
+]);
 const monthOf = (key, options) => (key ? new Intl.DateTimeFormat('fr-FR', { ...options, timeZone: 'UTC' }).format(new Date(`${key}-01T12:00:00Z`)) : '');
 
 function PanelState({ error, retry, children }) {
@@ -43,81 +52,78 @@ export default function ProduitPanel({ boardRows, dark }) {
       <Inscription reduce={reduce} sub="Parc client à date">Produit</Inscription>
       <motion.div className="an-grid an-grid--produit" variants={list()} initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.15 }}>
         <motion.article className="an-panel" variants={item} aria-busy={product.loading || identities.loading}>
-          <div className="an-panel-title"><h3>Parc produit<small>clients accompagnés</small></h3><PanelIcon name="temple" /></div>
+          <div className="an-panel-title"><h3>Parc produit<small>clients accompagnés</small></h3></div>
           <div className="an-figures an-figures--4">
             <Bubble dark={dark} align="start" rows={onboarding ? [
               { label: 'Onboardings effectués', value: intFr(onboarding.done) },
-              { label: 'À réaliser', value: intFr(onboarding.remaining) },
-              { label: 'Parc produit courant', value: intFr(onboardingTotal) },
-              { note: 'Effectué = case cochée par le Client Success sur le board ; à réaliser = client du parc courant sans onboarding effectué.' },
+              step('+', 'À réaliser', intFr(onboarding.remaining)),
+              step('=', 'Clients en cours, hors départs', intFr(onboardingTotal)),
+              result(`Part onboardée · ${intFr(onboarding.done)} ÷ ${intFr(onboardingTotal)}`, pctOf(onboarding.done, onboardingTotal) ?? '—'),
+              { note: 'Effectué = case cochée par le Client Success sur le board.' },
             ] : []}>
               <div className="an-figure">
                 <span className="an-figure-label"><CalendarCheck size={13} strokeWidth={2.2} aria-hidden="true" /> Onboarding Owner</span>
-                <span className="an-figure-value an-figure-value--lg" style={{ color: 'var(--an-verdigris)' }}>{onboarding ? <Numeral value={onboarding.done} /> : <Dash />}</span>
-                <span className="an-figure-cap an-onboarding-cap">
-                  effectués
-                  {onboarding && onboarding.remaining > 0 && <Chip tone="neutral" icon={CalendarClock}>{intFr(onboarding.remaining)} à réaliser</Chip>}
-                </span>
-                {onboardingPct != null && <Share part={onboarding.done} total={onboardingTotal} label="du parc onboardé" />}
+                <span className="an-figure-value an-figure-value--lg">{onboarding ? <Numeral value={onboarding.done} /> : <Dash />}</span>
+                {onboardingPct != null && <Share part={onboarding.done} total={onboardingTotal} label={`du parc onboardé${onboarding.remaining > 0 ? ` · ${intFr(onboarding.remaining)} à réaliser` : ''}`} />}
               </div>
             </Bubble>
             <PanelState error={product.error} retry={product.retry}>
-              <div className="an-figure">
-                <span className="an-figure-label"><Building2 size={13} strokeWidth={2.2} aria-hidden="true" /> Sociétés</span>
-                <span className="an-figure-value an-figure-value--lg" style={{ color: 'var(--an-verdigris)' }}>{product.loading ? <Dash /> : <Numeral value={d?.companies} delay={0.14} />}</span>
-                <span className="an-figure-cap">sociétés accompagnées au {formatDate(d?.companies_as_of)}</span>
-              </div>
+              <Bubble dark={dark} align="start" rows={d ? [{ label: 'Sociétés accompagnées', value: intFr(d.companies) }, { label: 'Au', value: formatDate(d.companies_as_of) }] : []}>
+                <div className="an-figure">
+                  <span className="an-figure-label"><Building2 size={13} strokeWidth={2.2} aria-hidden="true" /> Sociétés</span>
+                  <span className="an-figure-value an-figure-value--lg">{product.loading ? <Dash /> : <Numeral value={d?.companies} delay={0.14} />}</span>
+                </div>
+              </Bubble>
             </PanelState>
             <PanelState error={identities.error} retry={identities.retry}>
               <Bubble dark={dark} align="start" rows={directors ? [
-                { label: 'Dirigeants identifiés (NDA)', value: intFr(directors.count) },
-                { label: 'Dossiers sans dirigeant documenté', value: intFr(directors.missing) },
+                { label: 'Clients en cours', value: intFr(directors.clients) },
+                step('−', 'Sans dirigeant documenté', intFr(directors.missing)),
+                step('=', 'Dossiers documentés', intFr(directors.clients - directors.missing)),
+                result('Dirigeants de ces dossiers (NDA)', intFr(directors.count)),
                 ...(perDirector ? [{ label: 'Sociétés par dirigeant', value: nf(perDirector, 1) }] : []),
               ] : []}>
                 <div className="an-figure">
                   <span className="an-figure-label"><Users size={13} strokeWidth={2.2} aria-hidden="true" /> Dirigeants</span>
                   <span className="an-figure-value an-figure-value--lg">{identities.loading || !directors ? <Dash /> : <Numeral value={directors.count} delay={0.21} />}</span>
-                  <span className="an-figure-cap">dans le parc actif{perDirector ? ` · ${nf(perDirector, 1)} sociétés par dirigeant` : ''}</span>
                 </div>
               </Bubble>
             </PanelState>
             <PanelState error={product.error} retry={product.retry}>
-              <div className="an-figure">
-                <span className="an-figure-label"><Sparkles size={13} strokeWidth={2.2} aria-hidden="true" /> Économies réalisées</span>
-                <span className="an-figure-value an-figure-value--lg">{product.loading ? <Dash /> : <Numeral className="an-money" value={d?.savings} format={compactEuro} delay={0.28} />}</span>
-                <span className="an-figure-cap">{d?.savings != null ? `${euro(d.savings)} · ` : ''}arrêté au {formatDate(d?.savings_as_of)}</span>
-              </div>
+              <Bubble dark={dark} align="start" rows={d?.savings != null ? [{ label: 'Économies réalisées', value: euro(d.savings) }, { label: 'Arrêté au', value: formatDate(d.savings_as_of) }] : []}>
+                <div className="an-figure">
+                  <span className="an-figure-label"><Sparkles size={13} strokeWidth={2.2} aria-hidden="true" /> Économies réalisées</span>
+                  <span className="an-figure-value an-figure-value--lg">{product.loading ? <Dash /> : <Numeral value={d?.savings} format={compactEuro} delay={0.28} />}</span>
+                </div>
+              </Bubble>
             </PanelState>
           </div>
           {d?.stale && <p className="an-caption" role="status">Actualisation temporairement indisponible · dernières données disponibles</p>}
         </motion.article>
 
         <motion.article className="an-panel" variants={item} aria-busy={pilotage.loading}>
-          <div className="an-panel-title"><h3>Portail client<small>{monthTitle ? `${monthTitle.charAt(0).toUpperCase()}${monthTitle.slice(1)} · ` : ''}chiffres du portail, mis à jour chaque nuit</small></h3><PanelIcon name="door" /></div>
+          <div className="an-panel-title"><h3>Portail client{monthTitle && <small>{`${monthTitle.charAt(0).toUpperCase()}${monthTitle.slice(1)}`}</small>}</h3></div>
           <PanelState error={pilotage.error} retry={pilotage.retry}>
             <div className="an-figures an-figures--3">
-              <Bubble dark={dark} align="start" rows={def(defs.clients_back_30d)}>
+              <Bubble dark={dark} align="start" rows={shareRows('Clients revenus sur 30 j', p?.clients_back_30d, 'Comptes du portail', p?.client_accounts, def(defs.clients_back_30d))}>
                 <div className="an-figure">
                   <span className="an-figure-label"><UserRoundCheck size={13} strokeWidth={2.2} aria-hidden="true" /> Revenus sur 30 j</span>
                   <span className="an-figure-value an-figure-value--lg">{pilotage.loading ? <Dash /> : <Numeral value={p?.clients_back_30d} />}</span>
-                  <span className="an-figure-cap">sur {intFr(p?.client_accounts)} comptes ouverts sur le portail</span>
-                  <Share part={p?.clients_back_30d} total={p?.client_accounts} label="des comptes du portail" />
+                  <Share part={p?.clients_back_30d} total={p?.client_accounts} label={`des ${intFr(p?.client_accounts)} comptes du portail`} />
                 </div>
               </Bubble>
-              <Bubble dark={dark} align="start" rows={def(defs.requests_waiting)}>
+              <Bubble dark={dark} align="start" rows={shareRows('Sans réponse depuis plus de 30 j', p?.requests_waiting_over_30d, 'Demandes sans réponse', p?.requests_waiting, def(defs.requests_waiting))}>
                 <div className="an-figure">
                   <span className="an-figure-label"><Hourglass size={13} strokeWidth={2.2} aria-hidden="true" /> Demandes sans réponse</span>
                   <span className="an-figure-value an-figure-value--lg">{pilotage.loading ? <Dash /> : <Numeral value={p?.requests_waiting} delay={0.07} />}</span>
-                  <span className="an-figure-cap">dont {intFr(p?.requests_waiting_over_30d)} depuis plus de 30 jours</span>
-                  <Share part={p?.requests_waiting_over_30d} total={p?.requests_waiting} label="de plus de 30 j" tone="watch" />
+                  <Share part={p?.requests_waiting_over_30d} total={p?.requests_waiting} label={`depuis plus de 30 j (${intFr(p?.requests_waiting_over_30d)})`} tone="watch" />
                 </div>
               </Bubble>
-              <Bubble dark={dark} align="start" rows={def(defs.documents_month)}>
+              <Bubble dark={dark} align="start" rows={shareRows('Annoncés au cabinet', p?.documents_sent_to_firm, 'Documents déposés', p?.documents_month, def(defs.documents_month))}>
                 <div className="an-figure">
                   <span className="an-figure-label"><FileUp size={13} strokeWidth={2.2} aria-hidden="true" /> Documents déposés</span>
                   <span className="an-figure-value an-figure-value--lg">{pilotage.loading ? <Dash /> : <Numeral value={p?.documents_month} delay={0.14} />}</span>
-                  <span className="an-figure-cap">déposés sur le portail{p?.month ? ` en ${monthOf(p.month, { month: 'long' })}` : ' ce mois-ci'} · {intFr(p?.documents_sent_to_firm)} annoncés au cabinet</span>
-                  <Share part={p?.documents_sent_to_firm} total={p?.documents_month} label="annoncés au cabinet" />
+                  <Share part={p?.documents_sent_to_firm} total={p?.documents_month} label={`annoncés au cabinet (${intFr(p?.documents_sent_to_firm)})`} />
                 </div>
               </Bubble>
             </div>

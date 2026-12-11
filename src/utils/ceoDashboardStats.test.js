@@ -67,9 +67,11 @@ test('RDV onboarding à venir : même compteur que le menu Onboarding du board, 
   const s = computeBoardStats(rows, 'all', null, NOW);
   assert.equal(s.onboarding, 3);          // n°11, n°12, n°13 ; n°15 et n°16 partis, n°17 en cours de résiliation, n°14 réalisé, n°18 contrat en vol
   assert.equal(s.onboardingOverdue, 1);   // n°13 ; n°16 (parti) n'est pas compté en retard
-  // Bulle : les mêmes 3 RDV par échéance (aujourd'hui n°12 et n°13, sous 7 jours n°11) ;
-  // le prochain n'est pas celui de ce matin, déjà passé.
-  assert.deepEqual(s.onboardingDetail, { today: 2, week: 1, later: 0, next: '2026-10-27T18:00:00+00:00' });
+  // Bulle : les mêmes 3 RDV en cases qui ne se recoupent pas (en retard n°13, aujourd'hui n°12, sous 7 jours n°11),
+  // leur somme fait le compteur ; le prochain n'est pas celui de ce matin, déjà passé.
+  assert.deepEqual(s.onboardingDetail, { overdue: 1, today: 1, week: 1, later: 0, next: '2026-10-27T18:00:00+00:00' });
+  const d = s.onboardingDetail;
+  assert.equal(d.overdue + d.today + d.week + d.later, s.onboarding);
 });
 
 test('bulles des sorties : 12 mois + avant + après + sans date = total de l’état', () => {
@@ -106,17 +108,17 @@ test('rétention : taux de résiliation (définitions de la Finance) et durée d
   // Septembre, complet : h sur 5 en cours le 31/08 (a, b, c, e, h).
   assert.deepEqual(s.resiliationPreviousMonth, { key: '2026-09', count: 1, base: 5, rate: 0.2 });
   // Global : b, c, h sur 3 clients en cours aujourd'hui (a, e, f) ; i, sans date, est signalé à part.
-  assert.deepEqual(s.resiliationGlobal, { count: 3, base: 3, rate: 1, undated: 1 });
+  assert.deepEqual(s.resiliationGlobal, { count: 3, self: 1, base: 3, rate: 1, undated: 1 });
   // Durée de vie : 299, 365, 183, 179, 7, 365, 243 j ; d rétracté exclu ; i et k non mesurables.
   assert.deepEqual({ ...s.lifetime, averageDays: Math.round(s.lifetime.averageDays * 100) / 100 },
-    { averageDays: 234.43, medianDays: 243, measured: 7, open: 3, closed: 4, unmeasured: 2, incoherent: 0 });
+    { totalDays: 1641, averageDays: 234.43, medianDays: 243, measured: 7, open: 3, closed: 4, unmeasured: 2, incoherent: 0 });
   assert.deepEqual(monthsAndDays(s.lifetime.averageDays), { months: 7, days: 21 });
 
   // Mois choisi : tout est lu à la fin du mois (30/09), jamais au-delà d'aujourd'hui.
   const sept = computeBoardStats(rows, '2026-09', null, NOW);
   assert.equal(sept.retentionAsOf, '2026-09-30');
   assert.deepEqual(sept.resiliationMonth, { key: '2026-09', count: 1, base: 5, rate: 0.2 });
-  assert.deepEqual(sept.resiliationGlobal, { count: 1, base: 5, rate: 0.2, undated: 1 });
+  assert.deepEqual(sept.resiliationGlobal, { count: 1, self: 0, base: 5, rate: 0.2, undated: 1 });
   assert.equal(sept.lifetime.measured, 6);   // f pas encore signé ; b et c encore clients le 30/09
   assert.equal(computeBoardStats(rows, '2026-10', null, NOW).retentionAsOf, '2026-10-27');
 });
@@ -161,6 +163,20 @@ test('durée en mois et jours', () => {
   assert.equal(monthsAndDays(null), null);
 });
 
+test('chemin des stocks : total = signés par année, actifs = total − les clients partis ou en pause, à l’unité près', () => {
+  const s = computeBoardStats(ROWS, 'all', ARR, NOW);
+  assert.deepEqual(s.totalPath, [{ label: '2026', count: 6 }, { label: null, count: 1 }]);   // n°8 sans date de signature
+  assert.deepEqual(s.actifsPath, { removed: [{ label: 'Résiliés', count: 2 }, { label: 'Rétractés', count: 1 }], leaving: 1, waitingOptilex: 0 });
+  assert.equal(s.total - s.actifsPath.removed.reduce((a, g) => a + g.count, 0), s.actifs);
+  // Météo : Σ des notes ÷ notés.
+  assert.deepEqual(s.meteoNotes, [{ note: 5, count: 1 }, { note: 4, count: 0 }, { note: 3, count: 1 }, { note: 2, count: 0 }, { note: 1, count: 1 }]);
+  assert.equal(s.meteoSum / s.meteoRated, s.meteoAvg);
+  // Mois choisi : n°4, sorti en août, n'est plus actif fin septembre ; l'état d'alors des actifs n'est pas connu.
+  const sept = computeBoardStats(ROWS, '2026-09', ARR, NOW);
+  assert.deepEqual(sept.actifsPath, { removed: [{ label: 'Résiliés', count: 1 }], leaving: null, waitingOptilex: null });
+  assert.equal(sept.total - 1, sept.actifs);
+});
+
 test('mois choisi : signés au plus tard fin de mois, sortis après = encore actifs', () => {
   const s = computeBoardStats(ROWS, '2026-09', ARR, NOW);
   assert.equal(s.total, 6);            // n°8 sans date de signature exclu
@@ -184,7 +200,7 @@ test('onboarding et dirigeants sur le parc produit courant', () => {
   const o = computeOnboarding(ROWS);
   assert.deepEqual(o, { done: 1, remaining: 2 });   // n°1, n°8 à réaliser ; sorties et n°6 (en cours de résiliation) exclus
   const d = computeDirectors(ROWS, { clients: { 'n°1': { directors: 2, directors_documented: true }, 'n°2': { directors: 1, directors_documented: true } } });
-  assert.deepEqual(d, { count: 3, missing: 2 });     // n°6 et n°8 sans dirigeant documenté
+  assert.deepEqual(d, { count: 3, missing: 2, clients: 4 });     // n°1, n°2, n°6, n°8 ; n°6 et n°8 sans dirigeant documenté
 });
 
 test('bornes de période', () => {

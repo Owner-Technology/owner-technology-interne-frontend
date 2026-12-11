@@ -1,5 +1,6 @@
 import { clearViewAs, readViewAs, storedPermissions, updateViewAs, writeViewAs } from './viewAs.js';
 import { homeRouteFor } from '../navigation/home.js';
+import { clearDashboardCache } from './dashboardCache.js';
 
 const API_URL = import.meta.env?.VITE_API_URL || 'https://api.ownertechnology.com';
 
@@ -95,6 +96,8 @@ class ApiClient {
     localStorage.removeItem(REFRESH_KEY);
     localStorage.removeItem(USER_KEY);
     localStorage.removeItem('permissions');
+    // Les derniers chiffres des tableaux de bord gardés pour un affichage immédiat partent avec la session.
+    clearDashboardCache();
   }
 
   clearUserDrafts() {

@@ -10,23 +10,6 @@
 .ceo-side.is-dark nav .ceo-side-item:not([aria-current]) > span:not([class]) { color: #d4d4d4 !important; }
 .ceo-side.is-dark .sb-sec-label, .ceo-side.is-dark .sb-sec-label svg { color: #7f7f7f !important; }
 
-/* ── Ligne Notifications ─────────────────────────────────────────────────── */
-.sb-notif-row { padding: 0 8px 6px; }
-.sb-notif-row.is-collapsed { padding: 0 8px 8px; }
-.sb-notif-btn { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 6px; border: 0; border-radius: 6px; background: transparent;
-  font: inherit; font-size: 14px; color: var(--sb-text); cursor: pointer; text-align: left; transition: background-color .12s, color .12s; }
-.sb-notif-row.is-collapsed .sb-notif-btn { justify-content: center; padding: 6px 0; }
-.sb-notif-btn:hover, .sb-notif-btn.is-open { background: var(--sb-hover); }
-.sb-notif-btn:focus-visible { outline: 2px solid var(--sb-accent); outline-offset: 1px; }
-.sb-notif-bell { display: inline-flex; width: 20px; justify-content: center; color: var(--sb-muted); }
-.sb-notif-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* Discrète depuis le 07/12/2026 : l'île des notifications (NotificationIsland) porte l'alerte en haut de la page ; ici
-   la ligne reste la porte de la liste, sans fond rouge ni cloche qui sonne, le compteur en gris. */
-.sb-notif-btn.has-unread { color: var(--sb-text); font-weight: 500; }
-.sb-notif-count { min-width: 20px; height: 18px; padding: 0 6px; border-radius: 999px; background: var(--sb-hover); color: var(--sb-muted); font-size: 11px; font-weight: 600;
-  display: inline-flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; }
-.sb-notif-row.is-collapsed .sb-notif-count { position: absolute; top: 0; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; box-shadow: 0 0 0 2px var(--sb-bg); }
-
 /* ── Liste des notifications, dans le menu ──────────────────────────────── */
 .sb-notif-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--sb-border); }
 .sb-notif-head { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px 6px; padding: 12px 12px 10px; }
@@ -169,7 +152,7 @@
 .sb-notif-retry:active { transform: scale(.97); }
 /* La corbeille reste visible sur écran tactile (pas de survol) ; le point « Marquer comme lue » a un focus visible. */
 @media (hover: none) { .sb-notif-del { opacity: 1; } }
-.sb-notif-tabs button:focus-visible, .sb-notif-btn:focus-visible { outline: 2px solid var(--sb-accent); outline-offset: 2px; }
+.sb-notif-tabs button:focus-visible { outline: 2px solid var(--sb-accent); outline-offset: 2px; }
 .sb-notif-empty .sb-notif-done { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: rgba(34,163,90,.12); color: #22a35a; }
 @media (prefers-reduced-motion: reduce) { .sb-notif-body p.is-open { animation: none; } .sb-notif-del:active { transform: none; } }
 /* Menu ⇄ liste (07/12/2026) : les deux niveaux se croisent dans la même scène. */
@@ -236,10 +219,7 @@ div.sb-level { display: flex; flex-direction: column; }
 .ceo-side.is-owner .sb-sec-label:hover { background: var(--sb-hover) !important; }
 .ceo-side.is-owner .sb-sec-label svg { color: #9b9997 !important; }
 
-.ceo-side.is-owner .sb-notif-btn { gap: 9px; padding: 7px 9px; border-radius: 11px; font-size: 13.5px; color: #5a5855; }
-.ceo-side.is-owner .sb-notif-row.is-collapsed .sb-notif-btn { padding: 7px 0; }
-.ceo-side.is-owner .sb-notif-btn.has-unread { color: #55514b; font-weight: 500; }
-:is(.ceo-side.is-owner, .nisl.is-owner) .sb-notif-count, .ceo-side.is-owner .sb-item-badge, :is(.ceo-side.is-owner, .nisl.is-owner) .sb-notif-tabs button span { font-weight: 500; }
+.ceo-side.is-owner .sb-item-badge, :is(.ceo-side.is-owner, .nisl.is-owner) .sb-notif-tabs button span { font-weight: 500; }
 :is(.ceo-side.is-owner, .nisl.is-owner) .sb-notif-head h2 { font-weight: 500; letter-spacing: -.02em; }
 :is(.ceo-side.is-owner, .nisl.is-owner) .sb-notif-back, .ceo-side.is-owner .sb-tool { border-radius: 9px !important; font-weight: 500; }
 :is(.ceo-side.is-owner, .nisl.is-owner) .sb-notif-tabs { border-radius: 13px; }

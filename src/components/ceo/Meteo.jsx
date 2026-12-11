@@ -48,12 +48,14 @@ const ORDER = [5, 4, 3, 2, 1];
 export function MeteoShowcase({ realScore, hovered, size = 54, color = 'var(--an-lapis-accent)', stepMs = 3200 }) {
   const [step, setStep] = useState(0);
   const { reduce } = useMotionPrefs();
+  // La vraie note dès qu'il y en a une (dev 10/12/2026) : une icône qui défile sur des temps qui ne sont pas
+  // la note du parc fait douter du chiffre à côté. Le défilé ne reste que sans note.
   useEffect(() => {
-    if (hovered || reduce) return undefined;
+    if (hovered || reduce || realScore != null) return undefined;
     const id = setInterval(() => setStep((s) => (s + 1) % ORDER.length), stepMs);
     return () => clearInterval(id);
-  }, [hovered, reduce, stepMs]);
-  const score = (hovered || reduce) && realScore != null ? realScore : ORDER[step];
+  }, [hovered, reduce, realScore, stepMs]);
+  const score = realScore != null ? realScore : ORDER[step];
   return (
     <div style={{ width: size, height: size, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       <AnimatePresence mode="wait" initial={false}>

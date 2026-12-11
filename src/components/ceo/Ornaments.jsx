@@ -4,22 +4,14 @@
 import { motion } from 'framer-motion';
 import { EASE_OUT } from './motion.js';
 
-// Titre gravé d'une section : petites capitales, un filet d'or qui se trace à
-// l'arrivée, un sous-titre en retrait. Le texte reste du texte : lisible, sélectionnable.
-export function Inscription({ children, sub, right, reduce }) {
+// Titre d'une section : le nom, au besoin la règle qui le borne (« Owner uniquement »), les réglages à droite.
+// Plus de filet dessous (dev 10/12/2026) : l'espace sépare les sections, pas un trait.
+export function Inscription({ children, sub, right }) {
   return (
     <div className="an-inscription-row">
       <div className="an-inscription">
         <h2>{children}</h2>
         {sub && <span className="an-inscription-sub">{sub}</span>}
-        <motion.span
-          className="an-hairline"
-          aria-hidden="true"
-          initial={reduce ? false : { scaleX: 0 }}
-          whileInView={{ scaleX: 1 }}
-          viewport={{ once: true, amount: 0.6 }}
-          transition={{ duration: 0.7, ease: EASE_OUT, delay: 0.1 }}
-        />
       </div>
       {right && <div className="an-inscription-right">{right}</div>}
     </div>

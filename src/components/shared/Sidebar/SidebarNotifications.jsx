@@ -96,20 +96,6 @@ function useHeightGlide(open, reduce, onExpand) {
   return { cardRef, expand };
 }
 
-export function NotificationsRow({ collapsed, unread, open, onToggle }) {
-  const label = unread ? `Notifications, ${unread} non lue${unread > 1 ? "s" : ""}` : "Notifications";
-  return (
-    <div className={`sb-notif-row${collapsed ? " is-collapsed" : ""}`}>
-      <button type="button" className={`sb-notif-btn${unread ? " has-unread" : ""}${open ? " is-open" : ""}`} onClick={onToggle}
-        aria-expanded={open} aria-label={label} title={collapsed ? label : undefined}>
-        <span className="sb-notif-bell"><Bell size={16} strokeWidth={2} aria-hidden="true" /></span>
-        {!collapsed && <span className="sb-notif-label">Notifications</span>}
-        {unread > 0 && <Count className="sb-notif-count" value={unread > 99 ? "99+" : unread} />}
-      </button>
-    </div>
-  );
-}
-
 // Repère de jour : « Aujourd'hui », « Hier », puis « Lundi 16 novembre » (heure de Paris).
 const dayKeyOf = (value) => {
   const { iso } = notificationDate(value);
