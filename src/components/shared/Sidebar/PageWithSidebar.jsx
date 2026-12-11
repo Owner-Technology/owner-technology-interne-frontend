@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import Sidebar from "./Sidebar.jsx";
-import { myPages } from "../../../navigation/myPages.js";
+import { myPages, pageMenuItem } from "../../../navigation/myPages.js";
 import { dashboardMenuSections, dashboardTabForPath, hasDashboardMenu, openDashboardTab } from "../../../navigation/dashboardMenu.jsx";
 import apiClient from "../../../services/apiClient";
 import { getColors } from "../../../utils/ceoColors.js";
@@ -23,7 +23,7 @@ export default function PageWithSidebar({ enabled = true, darkMode, setDarkMode,
   const dashboard = hasDashboardMenu(role);
   const pages = useMemo(() => myPages(undefined, null), []);
   const sections = useMemo(() => (dashboard ? dashboardMenuSections(role)
-    : [{ key: "pages", label: "Mes pages", items: pages.map((p) => ({ id: p.id, label: p.label, icon: p.icon })) }]), [dashboard, role, pages]);
+    : [{ key: "pages", label: "Mes pages", items: pages.map(pageMenuItem) }]), [dashboard, role, pages]);
   const active = dashboard ? dashboardTabForPath(pathname) : pages.find((p) => p.path === pathname)?.id || null;
   const open = (id) => {
     if (dashboard) { openDashboardTab(navigate, role, id); return; }

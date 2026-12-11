@@ -1,20 +1,12 @@
-import AbsencePanel from "../components/absences/AbsencePanel";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import apiClient from "../services/apiClient";
 import PageWithSidebar from "../components/shared/Sidebar/PageWithSidebar.jsx";
-
-const DAY_LABELS = [
-  { key: 1, short: "Lun", long: "Lundi" },
-  { key: 2, short: "Mar", long: "Mardi" },
-  { key: 3, short: "Mer", long: "Mercredi" },
-  { key: 4, short: "Jeu", long: "Jeudi" },
-  { key: 5, short: "Ven", long: "Vendredi" },
-  { key: 6, short: "Sam", long: "Samedi" },
-  { key: 7, short: "Dim", long: "Dimanche" },
-];
-
-const DEFAULT_WORKING_DAYS = [1, 2, 3, 4, 5];
+// Mes absences et Jours de travail aux couleurs du CRM, avec la fenêtre d'« Heures et absences » (dev 11/12/2026).
+import MyAbsences from "../components/absences/MyAbsences.jsx";
+import WorkingDays from "../components/profile/WorkingDays.jsx";
+import { Tag } from "./TrackingSheetFinance/components/PageKit.jsx";
+import "../components/profile/profile.css";
 
 const ROLE_LABELS = {
   admin: "Admin", ceo: "CEO", sales: "Sales", setter: "Setter", hr: "RH",
@@ -38,15 +30,8 @@ export default function Profile() {
   const [pwSuccess, setPwSuccess] = useState("");
   const [pwLoading, setPwLoading] = useState(false);
 
-  // Working days state
-  const [workingDays, setWorkingDays] = useState(DEFAULT_WORKING_DAYS);
-  const [serverDays, setServerDays] = useState(DEFAULT_WORKING_DAYS);
-  const [canChange, setCanChange] = useState(true);
-  const [nextChangeDate, setNextChangeDate] = useState(null);
-  const [wdLoading, setWdLoading] = useState(false);
-  const [wdError, setWdError] = useState("");
-  const [wdSuccess, setWdSuccess] = useState("");
-  const [showConfirmModal, setShowConfirmModal] = useState(false);
+  // Jours de travail enregistrés : Mes absences se relit (décompte des jours) après un changement.
+  const [daysRevision, setDaysRevision] = useState(0);
 
   // Partage des nouveaux leads PAR-SETTER : liste des setters rattachés + flag immédiat
   const [setters, setSetters] = useState([]);
@@ -74,18 +59,6 @@ export default function Profile() {
       } catch {
         navigate("/login");
         return;
-      }
-
-      // Load working days
-      try {
-        const wd = await apiClient.getWorkingDays();
-        const days = wd.working_days || DEFAULT_WORKING_DAYS;
-        setWorkingDays(days);
-        setServerDays(days);
-        setCanChange(wd.can_change !== false);
-        setNextChangeDate(wd.next_change_allowed_at || null);
-      } catch {
-        // Backend not ready yet — keep defaults
       }
 
       // Load setters rattachés + leur flag immédiat (partage par-setter)
@@ -190,18 +163,18 @@ export default function Profile() {
     }
   };
 
+  // Couleurs du CRM (jetons --o-* de styles/tokens.css, clair et sombre) : plus de bleu indigo (dev 11/12/2026).
   const C = {
-    bg: darkMode ? "#1e1f28" : "#ffffff",
-    border: darkMode ? "#2a2b36" : "#e2e6ef",
-    surface: darkMode ? "#13141b" : "#edf0f8",
-    text: darkMode ? "#eef0f6" : "#1e2330",
-    muted: darkMode ? "#5e6273" : "#9ca3af",
-    secondary: darkMode ? "#8b8fa0" : "#6b7280",
-    accent: darkMode ? "#7c8adb" : "#5b6abf",
-    subtle: darkMode ? "#252636" : "#f4f6fb",
-    shadow: darkMode
-      ? "0 1px 3px rgba(0,0,0,0.2), 0 4px 16px rgba(0,0,0,0.15)"
-      : "0 1px 2px rgba(0,0,0,0.04), 0 4px 12px rgba(0,0,0,0.03)",
+    bg: "var(--o-card)",
+    border: "var(--o-line)",
+    surface: "var(--o-page)",
+    text: "var(--o-ink)",
+    muted: "var(--o-muted)",
+    secondary: "var(--o-ink-2)",
+    accent: darkMode ? "#ededed" : "#2b2927",
+    onAccent: darkMode ? "#141414" : "#ffffff",
+    subtle: "var(--o-fill)",
+    shadow: "0 1px 2px rgba(50, 40, 30, .03), 0 10px 30px -22px rgba(50, 40, 30, .16)",
   };
 
   const inputStyle = {
@@ -220,14 +193,11 @@ export default function Profile() {
 
   const cardStyle = {
     background: C.bg,
-    borderRadius: "24px",
-    padding: "32px 28px",
+    border: `1px solid ${C.border}`,
+    borderRadius: "22px",
+    padding: "22px 24px 24px",
     boxShadow: C.shadow,
   };
-
-  // Colonnes responsive : 2 côte à côte sur large écran, 1 seule sur mobile
-  // (flex-wrap quand la largeur ne tient plus 2 colonnes de ~400px).
-  const colStyle = { flex: "1 1 400px", minWidth: 0, display: "flex", flexDirection: "column", gap: 18 };
 
   const errBox = {
     padding: "10px 14px", borderRadius: "10px",
@@ -269,147 +239,17 @@ export default function Profile() {
     }
   };
 
-  // ── Working days handlers ──
-  const toggleDay = (dayKey) => {
-    if (!canChange) return;
-    setWorkingDays((prev) =>
-      prev.includes(dayKey) ? prev.filter((d) => d !== dayKey) : [...prev, dayKey].sort()
-    );
-  };
-
-  const daysChanged = JSON.stringify([...workingDays].sort()) !== JSON.stringify([...serverDays].sort());
-
-  const handleSaveDays = async () => {
-    setShowConfirmModal(false);
-    setWdError("");
-    setWdSuccess("");
-    if (workingDays.length === 0) {
-      setWdError("Vous devez sélectionner au moins un jour de travail.");
-      return;
-    }
-    setWdLoading(true);
-    try {
-      const resp = await apiClient.updateWorkingDays(workingDays);
-      const days = resp.working_days || workingDays;
-      setServerDays(days);
-      setWorkingDays(days);
-      setCanChange(resp.can_change !== false);
-      setNextChangeDate(resp.next_change_allowed_at || null);
-      setWdSuccess("Jours de travail mis à jour avec succès.");
-    } catch (err) {
-      setWdError(err.message || "Erreur lors de la mise à jour.");
-    } finally {
-      setWdLoading(false);
-    }
-  };
-
-  const formatDate = (iso) => {
-    if (!iso) return "";
-    const d = new Date(iso);
-    return d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
-  };
-
   const isCloser = ['sales', 'head_of_sales', 'head_of_sales_manager', 'admin'].includes(session?.role);
   const roleLabel = (session?.job_title || "").trim() || ROLE_LABELS[session?.role] || session?.role || "";
   const displayName = session?.name || session?.full_name || (session?.email || "").split("@")[0];
 
   // ── Cartes (réutilisées dans la grille 2 colonnes) ──
-  const absencesCard = session?.id ? <AbsencePanel key={serverDays.join(",")} dark={darkMode} /> : null;
-
-  const workingDaysCard = (
-    <div style={cardStyle}>
-      <h2 style={{ fontSize: "20px", fontWeight: 700, margin: "0 0 6px", color: C.text }}>
-        Jours de travail
-      </h2>
-      <p style={{ fontSize: "13px", color: C.muted, margin: "0 0 24px" }}>
-        Sélectionnez les jours où vous travaillez. Cela affecte vos EOD attendus.
-      </p>
-
-      {wdError && <div style={errBox}>{wdError}</div>}
-      {wdSuccess && <div style={okBox}>{wdSuccess}</div>}
-
-      {/* Day pills */}
-      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "20px" }}>
-        {DAY_LABELS.map((day) => {
-          const active = workingDays.includes(day.key);
-          const disabled = !canChange;
-          return (
-            <button
-              key={day.key}
-              onClick={() => toggleDay(day.key)}
-              disabled={disabled}
-              style={{
-                padding: "10px 18px",
-                borderRadius: "50px",
-                border: active
-                  ? (darkMode ? "1px solid rgba(124,138,219,0.35)" : "1px solid rgba(91,106,191,0.25)")
-                  : `1px solid ${C.border}`,
-                borderBottom: active
-                  ? (darkMode ? "2px solid rgba(60,70,140,0.6)" : "2px solid rgba(70,80,150,0.4)")
-                  : `1px solid ${C.border}`,
-                background: active
-                  ? (darkMode
-                      ? "linear-gradient(180deg, #8b96e0 0%, #5b6abf 50%, #4a57a0 100%)"
-                      : "linear-gradient(180deg, #7b8ad4 0%, #5b6abf 50%, #4a56a8 100%)")
-                  : (darkMode ? "#252636" : "#f4f6fb"),
-                color: active ? "#fff" : C.muted,
-                fontSize: "13px",
-                fontWeight: 600,
-                fontFamily: "Inter, sans-serif",
-                cursor: disabled ? "not-allowed" : "pointer",
-                opacity: disabled ? 0.5 : 1,
-                transition: "all 0.15s",
-                boxShadow: active
-                  ? (darkMode
-                      ? "inset 0 1px 1px rgba(255,255,255,0.25), inset 0 -2px 3px rgba(0,0,0,0.2), 0 2px 6px rgba(0,0,0,0.3)"
-                      : "inset 0 1px 1px rgba(255,255,255,0.35), inset 0 -2px 3px rgba(0,0,0,0.1), 0 2px 6px rgba(0,0,0,0.12)")
-                  : "none",
-                textShadow: active ? "0 1px 1px rgba(0,0,0,0.15)" : "none",
-              }}
-            >
-              {day.short}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Lock message */}
-      {!canChange && nextChangeDate && (
-        <div style={{
-          padding: "12px 16px", borderRadius: "12px",
-          background: darkMode ? "rgba(251,146,60,0.10)" : "#fffbeb",
-          border: `1px solid ${darkMode ? "rgba(251,146,60,0.25)" : "#fed7aa"}`,
-          color: darkMode ? "#fbbf24" : "#d97706",
-          fontSize: "13px", lineHeight: 1.5, marginBottom: "16px",
-        }}>
-          Vous pourrez modifier vos jours de travail le <strong>{formatDate(nextChangeDate)}</strong>.
-          Contactez le support en cas de besoin.
-        </div>
-      )}
-
-      {/* Save button — only if days changed and not locked */}
-      {canChange && daysChanged && (
-        <button
-          onClick={() => setShowConfirmModal(true)}
-          disabled={wdLoading}
-          style={{
-            width: "100%", padding: "13px 0", borderRadius: "12px", border: "none",
-            background: wdLoading ? C.muted : C.accent, color: "#fff", fontSize: "15px",
-            fontWeight: 600, fontFamily: "Inter, sans-serif",
-            cursor: wdLoading ? "not-allowed" : "pointer", transition: "background 0.2s",
-          }}
-          onMouseEnter={(e) => { if (!wdLoading) e.currentTarget.style.filter = "brightness(1.1)"; }}
-          onMouseLeave={(e) => { e.currentTarget.style.filter = "none"; }}
-        >
-          {wdLoading ? "Sauvegarde..." : "Sauvegarder"}
-        </button>
-      )}
-    </div>
-  );
+  const absencesCard = session?.id ? <MyAbsences key={daysRevision} /> : null;
+  const workingDaysCard = <WorkingDays onSaved={() => setDaysRevision((r) => r + 1)} />;
 
   const passwordCard = (
     <div style={cardStyle}>
-      <h2 style={{ fontSize: "20px", fontWeight: 700, margin: "0 0 6px", color: C.text }}>
+      <h2 style={{ fontSize: "16px", fontWeight: 500, letterSpacing: "-0.012em", margin: "0 0 6px", color: C.text }}>
         Mot de passe
       </h2>
       <p style={{ fontSize: "13px", color: C.muted, margin: "0 0 24px" }}>
@@ -421,7 +261,7 @@ export default function Profile() {
 
       <form onSubmit={handlePasswordSubmit} style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
         <div>
-          <label style={{ display: "block", fontSize: "13px", fontWeight: 600, color: C.secondary, marginBottom: "6px" }}>
+          <label style={{ display: "block", fontSize: "13px", fontWeight: 500, color: C.secondary, marginBottom: "6px" }}>
             Mot de passe actuel
           </label>
           <input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)}
@@ -430,7 +270,7 @@ export default function Profile() {
             onBlur={(e) => (e.target.style.borderColor = C.border)} />
         </div>
         <div>
-          <label style={{ display: "block", fontSize: "13px", fontWeight: 600, color: C.secondary, marginBottom: "6px" }}>
+          <label style={{ display: "block", fontSize: "13px", fontWeight: 500, color: C.secondary, marginBottom: "6px" }}>
             Nouveau mot de passe
           </label>
           <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)}
@@ -440,7 +280,7 @@ export default function Profile() {
           <span style={{ fontSize: "11px", color: C.muted, marginTop: "4px", display: "block" }}>Minimum 8 caractères</span>
         </div>
         <div>
-          <label style={{ display: "block", fontSize: "13px", fontWeight: 600, color: C.secondary, marginBottom: "6px" }}>
+          <label style={{ display: "block", fontSize: "13px", fontWeight: 500, color: C.secondary, marginBottom: "6px" }}>
             Confirmer le nouveau mot de passe
           </label>
           <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)}
@@ -450,8 +290,8 @@ export default function Profile() {
         </div>
         <button type="submit" disabled={pwLoading} style={{
           marginTop: "8px", padding: "13px 0", borderRadius: "12px", border: "none",
-          background: pwLoading ? C.muted : C.accent, color: "#fff", fontSize: "15px",
-          fontWeight: 600, fontFamily: "Inter, sans-serif",
+          background: pwLoading ? C.muted : C.accent, color: C.onAccent, fontSize: "14px",
+          fontWeight: 500, fontFamily: "Inter, sans-serif",
           cursor: pwLoading ? "not-allowed" : "pointer", transition: "background 0.2s, transform 0.1s",
         }}
           onMouseEnter={(e) => { if (!pwLoading) e.currentTarget.style.filter = "brightness(1.1)"; }}
@@ -465,7 +305,7 @@ export default function Profile() {
 
   const prefsCard = (
     <div style={cardStyle}>
-      <h2 style={{ fontSize: "20px", fontWeight: 700, margin: "0 0 6px", color: C.text }}>
+      <h2 style={{ fontSize: "16px", fontWeight: 500, letterSpacing: "-0.012em", margin: "0 0 6px", color: C.text }}>
         Partage avec setter
       </h2>
       <p style={{ fontSize: "13px", color: C.muted, margin: "0 0 20px", lineHeight: 1.5 }}>
@@ -495,7 +335,7 @@ export default function Profile() {
             const renderSwitch = (active) => (
               <div style={{
                 width: "44px", height: "24px", borderRadius: "999px",
-                background: active ? C.accent : (darkMode ? "#3a3b48" : "#d1d5db"),
+                background: active ? C.accent : "var(--o-track)",
                 position: "relative", transition: "background 0.2s", flexShrink: 0,
               }}>
                 <div style={{
@@ -516,11 +356,11 @@ export default function Profile() {
                 }}
               >
                 <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-                  <span style={{ fontSize: "14px", fontWeight: 600, color: C.text, fontFamily: "Inter, sans-serif", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                  <span style={{ fontSize: "14px", fontWeight: 500, color: C.text, fontFamily: "Inter, sans-serif", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                     {s.full_name || s.email}
                   </span>
                   {s.target_type === "team" && (
-                    <span title="Rattachement via équipe : le réglage s'applique à toute l'équipe" style={{ fontSize: 10, fontWeight: 600, color: C.muted, background: darkMode ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.05)", border: `1px solid ${C.border}`, borderRadius: 999, padding: "1px 7px", flexShrink: 0 }}>équipe</span>
+                    <span title="Rattachement via équipe : le réglage s'applique à toute l'équipe" style={{ fontSize: 10, fontWeight: 500, color: C.muted, background: darkMode ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.05)", border: `1px solid ${C.border}`, borderRadius: 999, padding: "1px 7px", flexShrink: 0 }}>équipe</span>
                   )}
                 </span>
                 <span style={{ display: "flex", alignItems: "center", gap: 18, flexShrink: 0 }}>
@@ -530,7 +370,7 @@ export default function Profile() {
                     onClick={() => { if (!savingManual) toggleSetterManual(s.setter_id, manual); }}
                     style={{ display: "flex", alignItems: "center", gap: 7, cursor: savingManual ? "not-allowed" : "pointer", opacity: savingManual ? 0.6 : 1 }}
                   >
-                    <span style={{ fontSize: 11, fontWeight: 600, color: manual ? C.accent : C.muted }}>manuel</span>
+                    <span style={{ fontSize: 11, fontWeight: 500, color: manual ? C.accent : C.muted }}>manuel</span>
                     {renderSwitch(manual)}
                   </span>
                   {/* Répondeurs uniquement : seuls les leads passés en Répondeur basculent */}
@@ -539,7 +379,7 @@ export default function Profile() {
                     onClick={() => { if (!savingRepondeur && !manual) toggleSetterRepondeur(s.setter_id, repondeur); }}
                     style={{ display: "flex", alignItems: "center", gap: 7, cursor: (savingRepondeur || manual) ? "not-allowed" : "pointer", opacity: manual ? 0.35 : (savingRepondeur ? 0.6 : 1) }}
                   >
-                    <span style={{ fontSize: 11, fontWeight: 600, color: repondeur ? C.accent : C.muted }}>répondeurs</span>
+                    <span style={{ fontSize: 11, fontWeight: 500, color: repondeur ? C.accent : C.muted }}>répondeurs</span>
                     {renderSwitch(repondeur)}
                   </span>
                   {/* Immédiat / 24h : sans objet en mode manuel (grisé) */}
@@ -548,7 +388,7 @@ export default function Profile() {
                     onClick={() => { if (!saving && !manual) toggleSetterImmediate(s.setter_id, on); }}
                     style={{ display: "flex", alignItems: "center", gap: 7, cursor: (saving || manual) ? "not-allowed" : "pointer", opacity: manual ? 0.35 : (saving ? 0.6 : 1) }}
                   >
-                    <span style={{ fontSize: 11, fontWeight: 600, color: on ? C.accent : C.muted }}>{on ? "immédiat" : "24h"}</span>
+                    <span style={{ fontSize: 11, fontWeight: 500, color: on ? C.accent : C.muted }}>{on ? "immédiat" : "24h"}</span>
                     {renderSwitch(on)}
                   </span>
                 </span>
@@ -581,12 +421,12 @@ export default function Profile() {
         onMouseEnter={(e) => { if (!forceR1Loading) e.currentTarget.style.borderColor = C.accent; }}
         onMouseLeave={(e) => { e.currentTarget.style.borderColor = C.border; }}
       >
-        <span style={{ fontSize: 14, fontWeight: 600, color: C.text, fontFamily: "Inter, sans-serif" }}>
+        <span style={{ fontSize: 14, fontWeight: 500, color: C.text, fontFamily: "Inter, sans-serif" }}>
           Forcer les R1 setter dans mon agenda
         </span>
         <div style={{
           width: 44, height: 24, borderRadius: 999,
-          background: forceR1 ? C.accent : (darkMode ? "#3a3b48" : "#d1d5db"),
+          background: forceR1 ? C.accent : "var(--o-track)",
           position: "relative", transition: "background 0.2s", flexShrink: 0,
         }}>
           <div style={{
@@ -602,144 +442,31 @@ export default function Profile() {
   );
 
   return (
-    // Menu de gauche à la place de la navbar (09/11/2026).
+    // Menu de gauche à la place de la navbar (09/11/2026). Couleurs du CRM (11/12/2026) : toile et cartes du kit Finance.
     <PageWithSidebar darkMode={darkMode} setDarkMode={setDarkMode}>
-    <div
-      style={{
-        minHeight: "100vh",
-        background: C.surface,
-        fontFamily: "'Inter', system-ui, -apple-system, sans-serif",
-        color: C.text,
-        paddingTop: "16px",
-      }}
-    >
-
-      <div style={{ maxWidth: 1040, margin: "28px auto 64px", padding: "0 20px" }}>
-        {/* ─── Identité ─── */}
-        <div style={{ display: "flex", alignItems: "center", gap: 16, padding: "0 4px 22px" }}>
-          {session?.avatar_url ? (
-            <img src={session.avatar_url} alt="" style={{ width: 56, height: 56, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} />
-          ) : (
-            <div style={{
-              width: 56, height: 56, borderRadius: "50%", flexShrink: 0,
-              background: `linear-gradient(180deg, ${C.accent} 0%, ${darkMode ? "#4a57a0" : "#4a56a8"} 100%)`,
-              display: "flex", alignItems: "center", justifyContent: "center",
-              color: "#fff", fontSize: 22, fontWeight: 700,
-            }}>{(displayName || "?").charAt(0).toUpperCase()}</div>
-          )}
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 20, fontWeight: 700, color: C.text, letterSpacing: "-0.01em", textTransform: "capitalize" }}>{displayName}</div>
-            <div style={{ fontSize: 13, color: C.muted, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              <span style={{ wordBreak: "break-all" }}>{session?.email}</span>
-              {roleLabel && (
-                <span style={{ fontSize: 11, fontWeight: 700, color: C.accent, background: darkMode ? "rgba(124,138,219,0.16)" : "rgba(91,106,191,0.12)", borderRadius: 6, padding: "2px 8px" }}>{roleLabel}</span>
-              )}
+      <div className="fst-root ab-root pf-root">
+        <div className="pf-wrap">
+          <header className="pf-who">
+            {session?.avatar_url
+              ? <img src={session.avatar_url} alt="" />
+              : <span className="pf-initial" aria-hidden="true">{(displayName || "?").charAt(0).toUpperCase()}</span>}
+            <div style={{ minWidth: 0 }}>
+              <div className="pf-name">{displayName}</div>
+              <div className="pf-mail"><span>{session?.email}</span>{roleLabel && <Tag>{roleLabel}</Tag>}</div>
             </div>
-          </div>
-        </div>
-
-        {/* ─── Grille 2 colonnes (responsive : empile sur mobile) ─── */}
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 18, alignItems: "flex-start" }}>
-          {/* Colonne gauche : Absences + Préférences (closers) */}
-          <div style={colStyle}>
-            {absencesCard}
-            {isCloser && prefsCard}
-          </div>
-          {/* Colonne droite : Jours de travail + Mot de passe */}
-          <div style={colStyle}>
-            {workingDaysCard}
-            {passwordCard}
+          </header>
+          <div className="pf-grid">
+            <div className="pf-col">
+              {absencesCard}
+              {isCloser && prefsCard}
+            </div>
+            <div className="pf-col">
+              {workingDaysCard}
+              {passwordCard}
+            </div>
           </div>
         </div>
       </div>
-
-      {/* ─── Confirmation Modal (jours de travail) ─── */}
-      {showConfirmModal && (
-        <div
-          style={{
-            position: "fixed", inset: 0, zIndex: 9999,
-            display: "flex", alignItems: "center", justifyContent: "center",
-            animation: "modalFadeIn 0.2s ease-out",
-          }}
-        >
-          <div
-            style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.5)",
-              backdropFilter: "blur(4px)", WebkitBackdropFilter: "blur(4px)" }}
-            onClick={() => setShowConfirmModal(false)}
-          />
-          <div style={{
-            position: "relative",
-            background: darkMode
-              ? "linear-gradient(180deg, #2d3059 0%, #1e1f28 80%)"
-              : "linear-gradient(180deg, #d6daf0 0%, #ffffff 80%)",
-            borderRadius: "20px", padding: "32px", maxWidth: "440px", width: "90%",
-            border: `1px solid ${C.border}`,
-            boxShadow: darkMode ? "0 8px 32px rgba(0,0,0,0.5)" : "0 8px 32px rgba(0,0,0,0.15)",
-            textAlign: "center",
-          }}>
-            <div style={{
-              width: "48px", height: "48px", borderRadius: "50%", margin: "0 auto 16px",
-              background: darkMode ? "rgba(251,146,60,0.22)" : "rgba(251,146,60,0.12)",
-              border: `1px solid ${darkMode ? "rgba(251,146,60,0.30)" : "rgba(251,146,60,0.18)"}`,
-              display: "flex", alignItems: "center", justifyContent: "center",
-              fontSize: "20px", fontWeight: 800, color: "#f59e0b",
-            }}>
-              !
-            </div>
-            <h3 style={{ fontSize: "17px", fontWeight: 700, color: C.text, margin: "0 0 8px", fontFamily: "inherit" }}>
-              Confirmer vos jours de travail ?
-            </h3>
-            <p style={{ fontSize: "14px", color: C.secondary, margin: "0 0 24px", lineHeight: 1.5, fontFamily: "inherit" }}>
-              Vos jours de travail déterminent les jours où vous recevez des leads. Vous pouvez les modifier à tout moment.
-            </p>
-            <div style={{ display: "flex", gap: "10px", justifyContent: "center" }}>
-              <button
-                onClick={handleSaveDays}
-                style={{
-                  padding: "10px 24px", borderRadius: "12px",
-                  border: darkMode ? "1px solid rgba(124,138,219,0.35)" : "1px solid rgba(91,106,191,0.25)",
-                  borderBottom: darkMode ? "2px solid rgba(60,70,140,0.6)" : "2px solid rgba(70,80,150,0.4)",
-                  background: darkMode
-                    ? "linear-gradient(180deg, #8b96e0 0%, #5b6abf 50%, #4a57a0 100%)"
-                    : "linear-gradient(180deg, #7b8ad4 0%, #5b6abf 50%, #4a56a8 100%)",
-                  color: "#fff", fontSize: "14px", fontWeight: 600, cursor: "pointer",
-                  transition: "all 0.15s", fontFamily: "inherit",
-                  boxShadow: darkMode
-                    ? "inset 0 1px 1px rgba(255,255,255,0.25), inset 0 -2px 3px rgba(0,0,0,0.2), 0 2px 6px rgba(0,0,0,0.3)"
-                    : "inset 0 1px 1px rgba(255,255,255,0.35), inset 0 -2px 3px rgba(0,0,0,0.1), 0 2px 6px rgba(0,0,0,0.12)",
-                  textShadow: "0 1px 1px rgba(0,0,0,0.15)",
-                }}
-                onMouseEnter={(e) => { e.currentTarget.style.transform = "translateY(-1px)"; }}
-                onMouseLeave={(e) => { e.currentTarget.style.transform = "translateY(0)"; }}
-              >
-                Confirmer
-              </button>
-              <button
-                onClick={() => setShowConfirmModal(false)}
-                style={{
-                  padding: "10px 24px", borderRadius: "12px",
-                  border: `1px solid ${darkMode ? "rgba(148,163,184,0.3)" : "rgba(148,163,184,0.2)"}`,
-                  background: darkMode ? "rgba(148,163,184,0.1)" : "rgba(148,163,184,0.06)",
-                  color: C.secondary, fontSize: "14px", fontWeight: 600, cursor: "pointer",
-                  transition: "all 0.15s", fontFamily: "inherit",
-                }}
-                onMouseEnter={(e) => { e.currentTarget.style.background = darkMode ? "rgba(148,163,184,0.18)" : "rgba(148,163,184,0.12)"; }}
-                onMouseLeave={(e) => { e.currentTarget.style.background = darkMode ? "rgba(148,163,184,0.1)" : "rgba(148,163,184,0.06)"; }}
-              >
-                Annuler
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      <style>{`
-        @keyframes modalFadeIn {
-          from { opacity: 0; transform: scale(0.96); }
-          to { opacity: 1; transform: scale(1); }
-        }
-      `}</style>
-    </div>
     </PageWithSidebar>
   );
 }

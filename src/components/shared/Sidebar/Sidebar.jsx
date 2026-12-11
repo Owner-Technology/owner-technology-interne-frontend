@@ -623,10 +623,15 @@ function SidebarItem({ item, collapsed, active, onClick, C, darkMode }) {
           overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
           fontWeight: active ? 500 : 400,
           color: C.text,
-          flex: 1,
+          flex: item.building ? '0 1 auto' : 1,
         }}>
           {item.label}
         </span>
+      )}
+      {/* Page en construction (navigation/underConstruction.js) : un point orange à côté du nom, au coin de l'icône quand
+          le menu est replié. */}
+      {item.building && (
+        <span className={collapsed ? "sb-item-dot is-building" : "sb-item-building"} role="img" aria-label="En construction" title="En construction" />
       )}
       {item.badge != null && item.badge.value > 0 && (
         collapsed

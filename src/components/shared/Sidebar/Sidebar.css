@@ -1,7 +1,7 @@
 /* Menu de gauche : notifications (haut) et profil (bas), 09/11/2026. Teintes lues dans la palette de la page
    (--sb-*, posées sur .ceo-side) ; une seule couleur d'alerte, le rouge, pour ce qui reste à lire. */
-.ceo-side { --sb-red: #dc2626; --sb-red-bg: #fdecec; --sb-hover: #f5f5f4; }
-.ceo-side.is-dark { --sb-red: #f87171; --sb-red-bg: rgba(248,113,113,.14); --sb-hover: #2c2c2c; }
+.ceo-side { --sb-red: #dc2626; --sb-red-bg: #fdecec; --sb-hover: #f5f5f4; --sb-building: #eea468; }
+.ceo-side.is-dark { --sb-red: #f87171; --sb-red-bg: rgba(248,113,113,.14); --sb-hover: #2c2c2c; --sb-building: #e0a274; }
 /* Sombre façon Notion (08/12/2026) : survol et actif #2c2c2c, texte #d4d4d4, actif #e6e6e6, icônes #9b9b9b. */
 .ceo-side.is-dark .ceo-side-item:not([aria-current]):hover, .ceo-side.is-dark .ceo-icon-btn:hover { background: #2c2c2c !important; }
 .ceo-side.is-dark .ceo-side-item[aria-current="page"] { background: #2c2c2c !important; box-shadow: none; color: #e6e6e6 !important; }
@@ -174,6 +174,9 @@ div.sb-level { display: flex; flex-direction: column; }
 .sb-item-dot { position: absolute; top: 4px; right: 10px; width: 7px; height: 7px; border-radius: 50%; box-shadow: 0 0 0 2px var(--sb-bg); }
 .sb-item-dot.is-alert { background: var(--sb-red); }
 .sb-item-dot.is-muted { display: none; }
+/* Page en construction (dev 11/12/2026) : point orange collé au nom (5 px : écart du bouton 8 − 3) ; replié, au coin de l’icône. */
+.sb-item-building { flex-shrink: 0; width: 8px; height: 8px; margin-left: -3px; border-radius: 50%; background: var(--sb-building); }
+.sb-item-dot.is-building { background: var(--sb-building); }
 /* Nouveau rappel arrivé : la pastille rouge bat une fois (repris de l'ancien menu des sales). */
 .sb-item-badge.is-flash { animation: sbBadgeFlash 1.2s ease both; }
 @keyframes sbBadgeFlash { 0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239,68,68,.5); } 15% { transform: scale(1.5); box-shadow: 0 0 12px 4px rgba(239,68,68,.4); }

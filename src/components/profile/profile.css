@@ -1,0 +1,38 @@
+/* Page Profil (dev 11/12/2026 : « l'espace Mes absences n'est plus aux couleurs du CRM ») : couleurs du CRM (jetons --o-*,
+   kit fst- de la page Finance, fenêtres dc- de « Déclarer une absence »), préfixe pf-. */
+.pf-root.fst-root { min-height: 100vh; padding: 28px 28px 64px; border-radius: 0; font-family: Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif; font-size: 13.5px; -webkit-font-smoothing: antialiased; }
+.pf-wrap { max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+.pf-who { display: flex; align-items: center; gap: 16px; padding: 0 4px; }
+.pf-who img, .pf-initial { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; flex: none; }
+.pf-initial { display: grid; place-items: center; background: var(--charcoal); color: #fff; font-size: 22px; font-weight: 500; }
+.pf-name { font-size: 22px; font-weight: 500; letter-spacing: -.02em; text-transform: capitalize; }
+.pf-mail { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 3px; font-size: 13px; color: var(--muted); }
+.pf-mail > span:first-child { word-break: break-all; }
+.pf-grid { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+.pf-col { flex: 1 1 400px; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
+.pf-card .fst-card-head { align-items: center; }
+
+/* Mes absences : les lignes de « Heures et absences », sans la colonne de la personne. */
+.pf-alist .pf-arow { grid-template-columns: minmax(140px, 1fr) minmax(0, 1fr) auto; }
+.pf-alist .tt-atags > small { overflow: hidden; text-overflow: ellipsis; max-width: 160px; }
+
+/* Jours de travail : pastilles qui se remplissent d'anthracite. */
+.pf-days { display: flex; gap: 8px; flex-wrap: wrap; }
+.pf-day { position: relative; isolation: isolate; overflow: hidden; display: inline-grid; place-items: center; height: 38px; min-width: 54px; padding: 0 14px;
+  border-radius: 999px; border: 1px solid var(--line); background: var(--o-card); color: var(--ink-2); font-size: 13.5px; font-weight: 450;
+  transition: color .18s ease, border-color .18s ease, box-shadow .2s ease; }
+.pf-day:hover:not(:disabled) { border-color: #d6d1c9; box-shadow: var(--shadow-1); }
+.pf-day[data-on] { color: #fff; border-color: var(--charcoal); }
+.pf-day:disabled { cursor: not-allowed; opacity: .55; }
+.pf-day-fill { position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--charcoal); }
+.pf-day-label { position: relative; }
+.pf-days.is-summary .pf-day { height: 32px; min-width: 46px; padding: 0 10px; font-size: 12.5px; }
+.pf-lock { display: flex; align-items: center; gap: 8px; margin: 16px 0 0; font-size: 13px; color: var(--ink-2); }
+.pf-error { margin: 14px 0 0; }
+.pf-days-foot { display: flex; align-items: center; gap: 6px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line-soft); }
+.pf-confirm.dc-dialog.fst-root.fst-embed { width: min(440px, 100%); }
+
+html.dark-mode .pf-day[data-on] { color: #141414; border-color: #ededed; }
+html.dark-mode .pf-day-fill, html.dark-mode .pf-initial { background: #ededed; color: #141414; }
+html.dark-mode .pf-day:hover:not(:disabled) { border-color: #3a3a3a; }
+@media (prefers-reduced-motion: reduce) { .pf-day { transition: none; } }

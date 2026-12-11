@@ -15,10 +15,18 @@
 // la garde qui fait foi : le serveur ouvre à ces rôles les routes de lecture
 // (GET) de ces pages et refuse toute écriture (403).
 
+import { storedPermissions } from "../services/viewAs.js";
+
 export const READ_ONLY_DIRECTION_ROLES = new Set(["hr"]);
 
-export function isReadOnlyViewer(role) {
-  return READ_ONLY_DIRECTION_ROLES.has(role);
+// Compte en lecture seule (dev 11/12/2026 : « une lecture seule de la vue [de la direction]… il ne peut pas porter d’action ») :
+// le compte garde le rôle de la direction et ses pages ; le serveur sert cette permission (app/core/roles.py,
+// READ_ONLY_ACCOUNTS) et refuse ses écritures hors de son espace personnel. Ce dépôt est public : aucun nom ici.
+export const READ_ONLY_ACCOUNT_PERMISSION = "read_only_account";
+
+// `permissions` : celles du compte affiché (localStorage « permissions », ou la vue d'un autre compte).
+export function isReadOnlyViewer(role, permissions = storedPermissions()) {
+  return READ_ONLY_DIRECTION_ROLES.has(role) || permissions?.[READ_ONLY_ACCOUNT_PERMISSION] === true;
 }
 
 export const READ_ONLY_TITLE = "Lecture seule";

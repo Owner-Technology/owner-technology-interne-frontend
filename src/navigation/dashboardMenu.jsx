@@ -6,6 +6,7 @@
 import { getVisibleSections } from "../utils/sidebarPermissions";
 import { navigateBackToDashboard } from "../utils/dashboardNavigation";
 import { HOME_BY_ROLE } from "./home.js";
+import { isUnderConstruction } from "./underConstruction.js";
 
 // ── SIDEBAR TABS ──────────────────────────────────────────────────────────
 export const SIDEBAR_TABS = [
@@ -128,7 +129,7 @@ export const SIDEBAR_SECTIONS = (() => {
       if (current.items.length) sections.push(current);
       current = { key: entry.section.toLowerCase(), label: entry.section, heading: entry.heading, icon: entry.icon, items: [] };
     } else {
-      current.items.push({ id: entry.key, label: entry.label, icon: entry.icon });
+      current.items.push({ id: entry.key, label: entry.label, icon: entry.icon, building: isUnderConstruction(entry.key) });
     }
   });
   if (current.items.length) sections.push(current);
