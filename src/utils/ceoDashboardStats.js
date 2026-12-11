@@ -3,7 +3,7 @@
 // Fonctions pures, sans React : les chiffres des cartes sont testables tels quels.
 // Les règles sont celles du board (prédicats importés, jamais recopiés) : chaque
 // chiffre est vérifiable en un clic dans l'onglet correspondant du board.
-import { displayEtat, matchesSignedClient, isCurrentProductClient, isOutOfOnboarding, isOwnerClient, EXITED_ETATS } from './boardClientState.js';
+import { displayEtat, matchesSignedClient, isActedExit, isCurrentProductClient, isOutOfOnboarding, isOwnerClient, EXITED_ETATS } from './boardClientState.js';
 import { isActiveOnboardingUpcoming, isActiveOnboardingOverdue } from './boardPredicates.js';
 import { isOnboardingRemaining, onboardingSituation, parisWallTime } from './boardIntegration.js';
 import { meteoBandOf } from './meteoBands.js';
@@ -78,9 +78,9 @@ export function computeBoardStats(boardRows, etatPeriod = 'all', ownerArr = null
     if (!signedBy(r)) return false;
     const e = displayEtat(r);
     if (matchesSignedClient(r, e)) return true;
-    if (allTime || !BOARD_TERMINAL_ETATS.has(e)) return false;
+    if (allTime || !(BOARD_TERMINAL_ETATS.has(e) || isActedExit(r))) return false;
     const d = dateOnly(r.etat_date);
-    return !!d && d > end;   // sorti après la fin de période → encore actif à cette date
+    return !!d && d > end;   // sorti (ou départ acté) après la fin de période → encore actif à cette date
   };
   const actifs = ownerClients.filter(isActif).length;
 

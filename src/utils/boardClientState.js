@@ -48,12 +48,18 @@ export function createLatestRequestTracker() {
 // n'est pas encore déclarée. Un contrat encore en vol (Owner pas signé) n'est pas un client.
 export const isOwnerClient = (row) => !row.is_pending_contract || row.owner_status === 'done';
 
+// Départ acté (dev 11/12/2026 : « à partir du moment où il acte une résiliation, le client ne compte plus en signé ») :
+// une résiliation, rétractation ou liquidation posée sur la fiche, même pour une date d'effet à venir. La ligne
+// s'affiche « en cours de … » jusqu'à cette date, mais le client est déjà perdu.
+export const isActedExit = (row) => EXITED_ETATS.includes(row.etat_manuel);
+
 // Clients signés (onglet « Signé » du board, carte « Clients actifs » du dashboard CEO) : même règle que la
 // feuille Perf.Financière de la direction, « Nbr de clients signés » (dev 10/12/2026). Un client ni parti ni en
-// pause ; un départ pas encore effectif ou l'attente Opti'Lex comptent encore, la ligne garde son badge.
+// pause ; un départ annoncé mais pas acté (« en cours de … », orange chez la direction) ou l'attente Opti'Lex
+// comptent encore, la ligne garde son badge. Un départ acté ne compte plus, même avant sa date d'effet.
 const SIGNED_CLIENT_ETATS = ['Signé', "Attente Opti'Lex", ...LEAVING_ETATS];
 export function matchesSignedClient(row, displayedState) {
-  return isOwnerClient(row) && SIGNED_CLIENT_ETATS.includes(displayedState);
+  return isOwnerClient(row) && !isActedExit(row) && SIGNED_CLIENT_ETATS.includes(displayedState);
 }
 
 export function isCurrentProductClient(row, displayedState) {
