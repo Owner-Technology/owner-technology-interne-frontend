@@ -2604,7 +2604,8 @@ function ViewGroupMenu({ group, active, onChange, counts }) {
                 type="button"
                 role="menuitemradio"
                 aria-checked={on}
-                onClick={() => { onChange(key); setOpen(false); }}
+                // Un second clic sur la vue cochée la retire (demande du 11/12/2026) : retour à « Tous ».
+                onClick={() => { onChange(on ? 'all' : key); setOpen(false); }}
                 style={{
                   display: 'flex', alignItems: 'center', gap: 9, width: '100%',
                   border: 'none', borderRadius: 9, cursor: 'pointer',
