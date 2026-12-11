@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import apiClient from "../services/apiClient";
 import { isHiddenTab } from "../utils/hiddenPages.js";
+import { isUnderConstruction } from "./underConstruction.js";
 import { WEBINAR_LEADS_ROLES, opensAdsManagement } from "../utils/sidebarPermissions.js";
 
 const I = (icon) => createElement(icon, { size: 16, strokeWidth: 1.9 });
@@ -51,3 +52,7 @@ export const MY_PAGES = [
 export function myPages(user = apiClient.getUser(), currentPath = window.location.pathname) {
   return MY_PAGES.filter((p) => p.path !== currentPath && !(p.tab && isHiddenTab(p.tab, user?.role)) && p.visible(user));
 }
+
+// Une page de la liste telle que le menu l'affiche (une seule forme pour toutes les barres qui listent « Mes pages ») :
+// le point « en construction » vient de son onglet.
+export const pageMenuItem = (p) => ({ id: p.id, label: p.label, icon: p.icon, building: isUnderConstruction(p.tab) });

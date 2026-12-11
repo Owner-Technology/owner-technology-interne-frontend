@@ -16,6 +16,8 @@ import { Composer } from '../../components/automationBoard/Followup.jsx';
 import useBodyTheme from '../../components/sequences/useBodyTheme.js';
 import { AWAY, EASE } from '../Tickets/ticketMotion.js';
 import MailShare from './MailShare.jsx';
+import apiClient from '../../services/apiClient';
+import { isReadOnlyViewer } from '../../utils/readOnlyRoles.js';
 import { clientLabel, clientPath, mailApi, mailDocument, mailError, mailFullTime, personLabel, sizeLabel } from './mailModel.js';
 import '../../components/automationBoard/automation.css';
 import '../TrackingSheetFinance/components/ExchangeThread.css';
@@ -119,7 +121,10 @@ function SheetBody({ id, onRead, onArchived, onUnread }) {
       <div className="ml-actions">
         <button type="button" className="fst-btn" onClick={() => act('archive')} disabled={!!busy}><Archive size={15} />Archiver</button>
         <button type="button" className="fst-btn" onClick={() => act('unread')} disabled={!!busy}><MailOpen size={15} />Marquer non lu</button>
-        <button type="button" className="fst-btn" aria-expanded={sharing} onClick={() => setSharing((v) => !v)}><MessageSquareShare size={15} />Partager en interne</button>
+        {/* Compte en lecture seule (dev 11/12/2026) : sa boîte reste la sienne, mais partager écrit sur la fiche d'un client. */}
+        {!isReadOnlyViewer(apiClient.getUser()?.role) && (
+          <button type="button" className="fst-btn" aria-expanded={sharing} onClick={() => setSharing((v) => !v)}><MessageSquareShare size={15} />Partager en interne</button>
+        )}
         {actError && <span className="ml-error" role="alert">{actError}</span>}
       </div>
       <MailShare open={sharing} id={id} client={m.client} />

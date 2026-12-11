@@ -71,7 +71,7 @@ import {
   initialPeriodState, choosePeriodState, followCurrentMonth, withPeriodParam, parisCurrentPeriod,
 } from './periodFollow.js';
 import SharedSidebar from '../../components/shared/Sidebar/Sidebar.jsx';
-import { myPages } from '../../navigation/myPages.js';
+import { myPages, pageMenuItem } from '../../navigation/myPages.js';
 import { getColors } from '../../utils/ceoColors.js';
 import '../../index.css';
 
@@ -1928,7 +1928,7 @@ function FinanceMenu({ sections }) {
       id: it.id, label: it.label, icon: it.Icon ? <it.Icon size={16} strokeWidth={1.9} /> : null, disabled: !!it.disabled,
       badge: it.count ? { value: it.count, tone: it.alert ? 'alert' : 'muted' } : undefined,
     })) })),
-    ...(pages.length ? [{ key: 'pages', label: 'Mes pages', items: pages.map((p) => ({ id: p.id, label: p.label, icon: p.icon })) }] : []),
+    ...(pages.length ? [{ key: 'pages', label: 'Mes pages', items: pages.map(pageMenuItem) }] : []),
   ], [sections, pages]);
   const all = sections.flatMap((sec) => sec.items);
   const active = all.find((it) => it.active)?.id || null;

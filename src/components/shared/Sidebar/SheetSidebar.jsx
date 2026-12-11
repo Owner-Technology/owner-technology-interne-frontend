@@ -11,7 +11,7 @@ import {
   Shuffle, SlidersHorizontal, Sparkles, UserSearch, UsersRound, Video,
 } from "lucide-react";
 import Sidebar from "./Sidebar.jsx";
-import { myPages } from "../../../navigation/myPages.js";
+import { myPages, pageMenuItem } from "../../../navigation/myPages.js";
 import { dashboardMenuSections, hasDashboardMenu, openDashboardTab } from "../../../navigation/dashboardMenu.jsx";
 import { isHiddenTab } from "../../../utils/hiddenPages.js";
 import apiClient from "../../../services/apiClient";
@@ -63,7 +63,7 @@ export default function SheetSidebar({ title = "Ma Tracking Sheet", views: allVi
     // change pas d'une page à l'autre) ; les autres, « Mes pages ».
     if (hasDashboardMenu(role)) return [...out, ...dashboardMenuSections(role)];
     const pages = myPages();
-    if (pages.length) out.push({ key: "pages", label: "Mes pages", items: pages.map((p) => ({ id: p.id, label: p.label, icon: p.icon })) });
+    if (pages.length) out.push({ key: "pages", label: "Mes pages", items: pages.map(pageMenuItem) });
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- les vues sont recréées à chaque rendu de la page : on suit leur contenu
   }, [title, viewKey]);

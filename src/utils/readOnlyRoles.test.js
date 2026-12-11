@@ -163,3 +163,11 @@ test('board : aucune écriture centrale ne part pour un rôle en lecture seule',
   assert.ok(history > 0);
   assert.match(board.slice(history - 400, history), /if \(!num \|\| readOnly\) return;/);
 });
+
+// Compte en lecture seule (dev 11/12/2026) : rôle de la direction, permission servie par le serveur.
+test("un compte marqué en lecture seule par le serveur l'est sur toutes les pages, quel que soit son rôle", () => {
+  assert.equal(isReadOnlyViewer("ceo", { read_only_account: true }), true);
+  assert.equal(isReadOnlyViewer("ceo", {}), false);
+  assert.equal(isReadOnlyViewer("ceo", { read_only_account: "true" }), false);
+  assert.equal(isReadOnlyViewer("hr", {}), true);
+});

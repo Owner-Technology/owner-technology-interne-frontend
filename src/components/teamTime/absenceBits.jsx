@@ -27,9 +27,10 @@ export function Face({ person, size = 30 }) {
 }
 
 // Les gestes d'une absence : valider, modifier, supprimer ; approuver ou refuser une demande Finance.
-// Supprimer et refuser se confirment sur la ligne. Rien ne part avant le clic.
+// `own` (« Mes absences » du Profil) : ses propres lignes, sans validation ; une demande en attente s'annule.
+// Supprimer, refuser et annuler se confirment sur la ligne. Rien ne part avant le clic.
 // Mouvement : aucun en plus de la pression des boutons du kit ; la ligne traitée disparaît à la relecture.
-export function AbsenceActions({ row, self, onDone, onEdit }) {
+export function AbsenceActions({ row, self, own = false, onDone, onEdit }) {
   const [asking, setAsking] = useState(null);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -67,9 +68,18 @@ export function AbsenceActions({ row, self, onDone, onEdit }) {
         <button type="button" className="tt-link" onClick={() => setAsking(null)}>Annuler</button>
       </span>
     );
+  } else if (asking === "cancel") {
+    body = (
+      <span className="tt-acts">
+        <span className="tt-ask">Annuler cette demande ?</span>
+        <button type="button" className="tt-link is-danger" disabled={busy} onClick={() => act("cancel")}>Annuler la demande</button>
+        <button type="button" className="tt-link" onClick={() => setAsking(null)}>Garder</button>
+      </span>
+    );
   } else if (row.kind === "request") {
     if (row.status !== "pending") return null;
-    body = row.user_id === self?.id ? <span className="fst-cell-muted">Validation par un autre responsable</span> : (
+    if (own) body = <span className="tt-acts"><button type="button" className="tt-link" disabled={busy} onClick={() => setAsking("cancel")}>Annuler la demande</button></span>;
+    else body = row.user_id === self?.id ? <span className="fst-cell-muted">Validation par un autre responsable</span> : (
       <span className="tt-acts">
         <button type="button" className="fst-btn is-small" disabled={busy} onClick={() => act("approve")}><Check size={13} />Approuver</button>
         <button type="button" className="tt-link" disabled={busy} onClick={() => { setReason(""); setAsking("reject"); }}>Refuser</button>
@@ -78,7 +88,7 @@ export function AbsenceActions({ row, self, onDone, onEdit }) {
   } else {
     body = (
       <span className="tt-acts">
-        {row.status === "declared" && <button type="button" className="fst-btn is-small" disabled={busy} onClick={() => act("validate")}><Check size={13} />Valider</button>}
+        {row.status === "declared" && !own && <button type="button" className="fst-btn is-small" disabled={busy} onClick={() => act("validate")}><Check size={13} />Valider</button>}
         <button type="button" className="tt-icon" disabled={busy} onClick={() => onEdit(row)} title="Modifier" aria-label="Modifier l’absence"><Pencil size={15} strokeWidth={1.8} /></button>
         <button type="button" className="tt-icon" disabled={busy} onClick={() => setAsking("delete")} title="Supprimer" aria-label="Supprimer l’absence"><Trash2 size={15} strokeWidth={1.8} /></button>
       </span>
