@@ -43,13 +43,17 @@ export function createLatestRequestTracker() {
   };
 }
 
+// Un client compte dès la signature de son contrat Owner (dev 11/12/2026 : « il faut qu'on compte à la signature du
+// contrat Owner », la déclaration ajoute la fiche, pas le client) : une fiche, ou un contrat Owner signé dont la vente
+// n'est pas encore déclarée. Un contrat encore en vol (Owner pas signé) n'est pas un client.
+export const isOwnerClient = (row) => !row.is_pending_contract || row.owner_status === 'done';
+
 // Clients signés (onglet « Signé » du board, carte « Clients actifs » du dashboard CEO) : même règle que la
-// feuille Perf.Financière de la direction, « Nbr de clients signés » (dev 10/12/2026). Une fiche client ni partie ni en
+// feuille Perf.Financière de la direction, « Nbr de clients signés » (dev 10/12/2026). Un client ni parti ni en
 // pause ; un départ pas encore effectif ou l'attente Opti'Lex comptent encore, la ligne garde son badge.
-// Un contrat sans fiche (vente pas encore déclarée) n'y entre pas.
 const SIGNED_CLIENT_ETATS = ['Signé', "Attente Opti'Lex", ...LEAVING_ETATS];
 export function matchesSignedClient(row, displayedState) {
-  return !row.is_pending_contract && SIGNED_CLIENT_ETATS.includes(displayedState);
+  return isOwnerClient(row) && SIGNED_CLIENT_ETATS.includes(displayedState);
 }
 
 export function isCurrentProductClient(row, displayedState) {

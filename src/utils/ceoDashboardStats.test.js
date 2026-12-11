@@ -193,3 +193,20 @@ test('bornes de période', () => {
   assert.equal(opts.length, 25);
   assert.deepEqual(opts[1], { key: '2026-10', label: 'Octobre 2026' });
 });
+
+// Contrat Owner signé, vente pas encore déclarée (dev 11/12/2026) : un client signé, compté dans les stocks dès la
+// signature Owner ; un contrat encore en vol (Owner pas signé) reste hors périmètre.
+test('un contrat Owner signé sans fiche compte dans les clients signés', () => {
+  const signedUndeclared = row({ numero_client: null, is_pending_contract: true, owner_status: 'done',
+    etat_affiche: "Attente Opti'Lex", owner_signed_at: '2026-10-20T10:00:00+00:00' });
+  const inFlight = row({ numero_client: null, is_pending_contract: true, owner_status: 'ongoing', etat_affiche: 'En cours' });
+  const base = computeBoardStats(ROWS, 'all', ARR, NOW);
+  const s = computeBoardStats([...ROWS, signedUndeclared, inFlight], 'all', ARR, NOW);
+  assert.equal(s.actifs, base.actifs + 1);
+  assert.equal(s.total, base.total + 1);
+  assert.equal(s.meteoSigned, base.meteoSigned + 1);
+  assert.equal(s.resilies, base.resilies);
+  assert.equal(s.onboarding, base.onboarding);
+  const october = computeBoardStats([...ROWS, signedUndeclared], '2026-10', ARR, NOW);
+  assert.equal(october.actifs, computeBoardStats(ROWS, '2026-10', ARR, NOW).actifs + 1);
+});

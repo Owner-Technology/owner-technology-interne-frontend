@@ -50,16 +50,19 @@ test('les onglets et les cartes comptent avec l’état du serveur', () => {
   assert.equal(matchesUpcomingIntegration({ ...PAUSE_ENDED, ...meeting }, displayEtat(PAUSE_ENDED)), true);
 });
 
-// Même règle que la feuille Perf.Financière de la direction (« Nbr de clients signés », 10/12/2026) : une fiche client
-// ni partie ni en pause ; les départs pas encore effectifs et l'attente Opti'Lex comptent encore.
+// Même règle que la feuille Perf.Financière de la direction (« Nbr de clients signés », 10/12/2026) : un client signé
+// côté Owner (11/12/2026), ni parti ni en pause ; les départs pas encore effectifs et l'attente Opti'Lex comptent encore.
 test('les clients signés suivent la règle de la feuille Perf.Financière', () => {
   for (const state of ['Signé', "Attente Opti'Lex", 'En cours de résiliation', 'En cours de rétractation', 'En cours de liquidation'])
     assert.equal(matchesSignedClient({ numero_client: 'n°1' }, state), true, state);
   for (const state of ['Pause', 'Résiliation', 'Self-Résiliation', 'Rétractation', 'Liquidation', 'Sans suite', null])
     assert.equal(matchesSignedClient({ numero_client: 'n°1' }, state), false, String(state));
-  // Contrat Owner signé sans fiche : la vente n'est pas encore déclarée, le client compte à sa déclaration.
-  assert.equal(matchesSignedClient({ is_pending_contract: true, owner_status: 'done' }, "Attente Opti'Lex"), false);
-  assert.equal(matchesSignedClient({ is_pending_contract: true, owner_status: 'done' }, 'En cours de résiliation'), false);
+  // Contrat Owner signé sans fiche (dev 11/12/2026) : le client compte dès la signature Owner, déclaré ou non.
+  assert.equal(matchesSignedClient({ is_pending_contract: true, owner_status: 'done' }, "Attente Opti'Lex"), true);
+  assert.equal(matchesSignedClient({ is_pending_contract: true, owner_status: 'done' }, 'Signé'), true);
+  // Contrat encore en vol : Owner pas signé, pas un client.
+  assert.equal(matchesSignedClient({ is_pending_contract: true, owner_status: 'ongoing' }, 'En cours'), false);
+  assert.equal(matchesSignedClient({ is_pending_contract: true, owner_status: 'expired' }, 'Signé'), false);
 });
 
 test("après un changement d'état, la ligne prend l'état renvoyé par le serveur", () => {

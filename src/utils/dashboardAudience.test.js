@@ -17,7 +17,7 @@ test('pending exits remain signed members, acted exits do not', () => {
     assert.equal(matchesSignedClient({ is_pending_contract:false }, pending), true);
     assert.equal(matchesSignedClient({}, final), false);
   }
-  assert.equal(matchesSignedClient({ is_pending_contract:true }, 'En cours de résiliation'), false);
+  assert.equal(matchesSignedClient({ is_pending_contract:true }, 'En cours de résiliation'), false);   // contrat en vol, Owner pas signé
   assert.equal(matchesSignedClient({}, 'Pause'), false);
 });
 
