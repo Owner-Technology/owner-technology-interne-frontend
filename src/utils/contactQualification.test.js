@@ -31,6 +31,13 @@ test('a reminder carries only its date, and cannot manufacture appointments', ()
   assert.deepEqual(patch({result:'to_recontact',date:'2026-10-02'}), {first_contact_date:'2026-09-22',status:'to_recontact',recontact_date:'2026-10-02'});
   for (const date of ['', '2026-02-30','2026-10-02T09:00']) assert.throws(() => patch({result:'to_recontact',date}));
 });
+test('a lead « À relancer » taken back by « Reprendre le contact » can be given a R1 or a R2', () => {
+  const later = {...lead, status: 'to_recontact', recontact_date: '2026-10-02', first_contact_date: '2026-08-01'};
+  for (const next of ['r1','r2']) assert.deepEqual(patch({result:'reached',next,date:'2026-09-24T16:00'}, 'to_recontact', later), {
+    first_contact_date:'2026-08-01',contact_result:'reached',appointment_result:'appointment_set',status:next,[`${next}_date`]:'2026-09-24T16:00',
+  });
+  assert.deepEqual(patch({result:'to_recontact',date:'2026-10-09'}, 'to_recontact', later), {first_contact_date:'2026-08-01',status:'to_recontact',recontact_date:'2026-10-09'});
+});
 test('unknown choices or an incompatible stage cannot change the pipeline', () => {
   assert.throws(() => patch({result:''}));
   assert.throws(() => patch({result:'reached',next:'contract'}));
