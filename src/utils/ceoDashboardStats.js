@@ -3,7 +3,7 @@
 // Fonctions pures, sans React : les chiffres des cartes sont testables tels quels.
 // Les règles sont celles du board (prédicats importés, jamais recopiés) : chaque
 // chiffre est vérifiable en un clic dans l'onglet correspondant du board.
-import { displayEtat, matchesSignedClient, isActedExit, isCurrentProductClient, isOutOfOnboarding, isOwnerClient, EXITED_ETATS } from './boardClientState.js';
+import { displayEtat, matchesSignedClient, isActedExit, isCurrentProductClient, isOutOfOnboarding, isOwnerClient, EXITED_ETATS, LEAVING_ETATS } from './boardClientState.js';
 import { isActiveOnboardingUpcoming, isActiveOnboardingOverdue } from './boardPredicates.js';
 import { isOnboardingRemaining, onboardingSituation, parisWallTime } from './boardIntegration.js';
 import { meteoBandOf } from './meteoBands.js';
@@ -32,6 +32,23 @@ export const periodLabelOf = (key) => (key && key !== 'all'
 export const BOARD_TERMINAL_ETATS = new Set(['Résiliation', 'Rétractation', 'Self-Résiliation', 'Liquidation']);
 export const BOARD_RESILIE = 'Résiliation';
 export const BOARD_RETRACTE = 'Rétractation';
+
+// Chemin d'un stock (bulles du dashboard CEO, dev 10/12/2026) : un client qui n'est pas (ou plus) actif, nommé par
+// son état comme on le dit d'une personne. Un état absent d'ici garde son nom du board.
+const STOCK_LABEL = {
+  Résiliation: 'Résiliés',
+  Rétractation: 'Rétractés',
+  'Self-Résiliation': 'Self-résiliés',
+  Liquidation: 'Liquidés',
+  Pause: 'En pause',
+};
+// Lignes groupées par clé, la plus nombreuse d'abord : [{ label, count }].
+const countBy = (rows, keyOf) => {
+  const m = new Map();
+  rows.forEach((r) => { const k = keyOf(r); m.set(k, (m.get(k) || 0) + 1); });
+  return [...m].map(([label, count]) => ({ label, count }))
+    .sort((a, b) => b.count - a.count || String(a.label).localeCompare(String(b.label), 'fr'));
+};
 
 // Options du sélecteur de période : "Tout" + les 24 derniers mois (antériorité couvrant
 // largement les états datés du board, dont les plus anciens remontent à 2025).
@@ -83,6 +100,24 @@ export function computeBoardStats(boardRows, etatPeriod = 'all', ownerArr = null
     return !!d && d > end;   // sorti (ou départ acté) après la fin de période → encore actif à cette date
   };
   const actifs = ownerClients.filter(isActif).length;
+  // Comment on arrive aux deux stocks, à l'unité près : total = signés par année ; actifs = total − les clients
+  // qui ne le sont pas (ou plus) à la fin de la période, état par état. En « Tout », ce que les actifs comprennent
+  // encore (départs pas encore effectifs, attente Opti'Lex) ; pour un mois passé l'état d'alors n'est pas connu.
+  // Un départ acté pour une date à venir s'affiche « en cours de … » mais ne compte plus : il a sa propre ligne.
+  const signedRows = ownerClients.filter(signedBy);
+  const activeRows = signedRows.filter(isActif);
+  const totalPath = countBy(signedRows, (r) => (dateOnly(r.owner_signed_at) || '').slice(0, 4) || null)
+    .sort((a, b) => (a.label ?? '9999').localeCompare(b.label ?? '9999'));
+  const removedLabel = (r) => {
+    const e = displayEtat(r);
+    if (isActedExit(r) && LEAVING_ETATS.includes(e)) return 'Départs actés, effet à venir';
+    return STOCK_LABEL[e] || e || 'Sans état';
+  };
+  const actifsPath = {
+    removed: countBy(signedRows.filter((r) => !isActif(r)), removedLabel),
+    leaving: allTime ? activeRows.filter((r) => LEAVING_ETATS.includes(displayEtat(r))).length : null,
+    waitingOptilex: allTime ? activeRows.filter((r) => displayEtat(r) === "Attente Opti'Lex").length : null,
+  };
 
   // ── FLUX : les entrées dans l'état pendant la période ──
   const exitsOf = (name) => established
@@ -152,15 +187,18 @@ export function computeBoardStats(boardRows, etatPeriod = 'all', ownerArr = null
   const todayISO = parisNow.slice(0, 10);
   const retentionAsOf = allTime || end > todayISO ? todayISO : end;
   const retention = computeRetention(established, retentionAsOf, allTime ? currentMonthKey : etatPeriod);
-  // Bulle « RDV onboarding à venir » : les mêmes RDV que le compteur, rangés par échéance, et le prochain.
+  // Bulle « RDV onboarding à venir » : les mêmes RDV que le compteur, en cases qui ne se recoupent pas (en retard,
+  // puis par échéance) : leur somme fait toujours le compteur. Et le prochain.
   const inAWeek = new Date(Date.parse(`${todayISO}T00:00:00Z`) + 7 * 86400000).toISOString().slice(0, 10);
   const rdvOf = (r) => String(r.rdv_onboarding_date_manual || r.rdv_onboarding_date);
   const upcoming = established.filter((r) => isActiveOnboardingUpcoming(r, parisNow));
-  const nextRdv = upcoming.filter((r) => !isActiveOnboardingOverdue(r, parisNow)).map(rdvOf).sort()[0] || null;
+  const onTime = upcoming.filter((r) => !isActiveOnboardingOverdue(r, parisNow));
+  const nextRdv = onTime.map(rdvOf).sort()[0] || null;
   const onboardingDetail = {
-    today: upcoming.filter((r) => rdvOf(r).slice(0, 10) === todayISO).length,
-    week: upcoming.filter((r) => rdvOf(r).slice(0, 10) > todayISO && rdvOf(r).slice(0, 10) <= inAWeek).length,
-    later: upcoming.filter((r) => rdvOf(r).slice(0, 10) > inAWeek).length,
+    overdue: upcoming.length - onTime.length,
+    today: onTime.filter((r) => rdvOf(r).slice(0, 10) <= todayISO).length,
+    week: onTime.filter((r) => rdvOf(r).slice(0, 10) > todayISO && rdvOf(r).slice(0, 10) <= inAWeek).length,
+    later: onTime.filter((r) => rdvOf(r).slice(0, 10) > inAWeek).length,
     next: nextRdv,
   };
   const signedNow = ownerClients.filter((r) => matchesSignedClient(r, displayEtat(r)));
@@ -169,12 +207,17 @@ export function computeBoardStats(boardRows, etatPeriod = 'all', ownerArr = null
     .filter((s) => typeof s === 'number' && Number.isFinite(s) && s >= 1 && s <= 5);
   const meteoBands = { rouge: 0, orange: 0, vert: 0 };
   scores.forEach((s) => { const b = meteoBandOf(s); if (b) meteoBands[b] += 1; });
+  // La moyenne, note par note : Σ des notes ÷ nombre de notés.
+  const meteoNotes = [5, 4, 3, 2, 1].map((note) => ({ note, count: scores.filter((s) => Math.round(s) === note).length }));
+  const meteoSum = scores.reduce((a, b) => a + b, 0);
 
   return {
     period: etatPeriod,
     periodLabel: periodLabelOf(etatPeriod),
     total,
     actifs,
+    totalPath,
+    actifsPath,
     resilies: countEtat(BOARD_RESILIE),
     retractes: countEtat(BOARD_RETRACTE),
     resiliesSeries: resiliesExits.series,
@@ -197,6 +240,8 @@ export function computeBoardStats(boardRows, etatPeriod = 'all', ownerArr = null
     meteoAvg: scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : null,
     meteoRated: scores.length,
     meteoSigned: signedNow.length,
+    meteoNotes,
+    meteoSum,
     pendingResiliation: established.filter((r) => displayEtat(r) === 'En cours de résiliation' && signedBy(r)).length,
     pendingRetraction: established.filter((r) => displayEtat(r) === 'En cours de rétractation' && signedBy(r)).length,
     meteoBands,
@@ -289,7 +334,9 @@ export function computeRetention(established, asOf, monthKeyStr) {
   const previousKey = lastDayBefore(monthKeyStr).slice(0, 7);
 
   const inCourse = established.filter((r) => inCourseAt(r, asOf)).length;
-  const globalCount = established.filter((r) => isResiliation(r) && exitDate(r) && exitDate(r) <= asOf).length;
+  const globalRows = established.filter((r) => isResiliation(r) && exitDate(r) && exitDate(r) <= asOf);
+  const globalCount = globalRows.length;
+  const globalSelf = globalRows.filter((r) => displayEtat(r) === 'Self-Résiliation').length;
   const resiliationUndated = established.filter((r) => isResiliation(r) && !exitDate(r)).length;
 
   // Une seule mesure de la durée de vie, partagée avec la page « Analyse financière ».
@@ -301,8 +348,9 @@ export function computeRetention(established, asOf, monthKeyStr) {
     retentionMonthKey: monthKeyStr,
     resiliationMonth: monthRate(monthKeyStr, asOf),
     resiliationPreviousMonth: monthRate(previousKey, periodEndISO(previousKey)),
-    resiliationGlobal: { count: globalCount, base: inCourse, rate: inCourse ? globalCount / inCourse : null, undated: resiliationUndated },
+    resiliationGlobal: { count: globalCount, self: globalSelf, base: inCourse, rate: inCourse ? globalCount / inCourse : null, undated: resiliationUndated },
     lifetime: {
+      totalDays: durations.reduce((a, b) => a + b, 0),
       averageDays: durations.length ? durations.reduce((a, b) => a + b, 0) / durations.length : null,
       medianDays: durations.length ? durations[Math.floor(durations.length / 2)] : null,
       measured: durations.length, open, closed, unmeasured, incoherent,
@@ -363,7 +411,7 @@ export function computeOnboarding(boardRows, today = parisWallTime().slice(0, 10
 }
 
 // Dirigeants accompagnés : identités NDA (GET /ceo-dashboard/portfolio) des clients
-// du parc produit courant. `missing` = dossiers sans dirigeant documenté.
+// du parc produit courant (`clients`). `missing` = dossiers sans dirigeant documenté.
 export function computeDirectors(boardRows, identities) {
   if (!Array.isArray(boardRows) || !identities) return null;
   const clients = boardRows.filter((r) => isCurrentProductClient(r, displayEtat(r)));
@@ -372,5 +420,5 @@ export function computeDirectors(boardRows, identities) {
     totals.count += identity?.directors ?? 0;
     if (!identity?.directors_documented) totals.missing++;
     return totals;
-  }, { count: 0, missing: 0 });
+  }, { count: 0, missing: 0, clients: clients.length });
 }

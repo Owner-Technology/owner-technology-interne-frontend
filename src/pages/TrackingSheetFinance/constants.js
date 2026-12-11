@@ -388,7 +388,7 @@ const entityPosition = (r, entity) => {
     credit: Math.max(-(current + prior), 0),
   };
 };
-const scopedPosition = (r, scope, key) =>
+export const scopedPosition = (r, scope, key) =>
   (scope === 'optilex' ? 0 : entityPosition(r, 'owner')[key] || 0) +
   (scope === 'owner' ? 0 : entityPosition(r, 'optilex')[key] || 0);
 

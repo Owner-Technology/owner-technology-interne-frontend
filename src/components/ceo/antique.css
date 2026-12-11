@@ -60,18 +60,7 @@
 }
 .an-panel-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 16px; }
 .an-panel-title h3 { margin: 0; font-size: 14px; font-weight: 500; letter-spacing: -.01em; color: var(--an-ink); }
-/* Badge à gauche du titre (le coin droit est pris par l'illustration des objectifs). */
-.an-panel-title--lead { justify-content: flex-start; gap: 12px; padding-right: 56px; }
 .an-panel-title small { font-size: 12px; font-weight: 400; color: var(--an-muted); margin-left: 8px; }
-.an-panel-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; color: var(--an-verdigris); background: var(--an-verdigris-bg); border: 1px solid var(--an-stone); flex-shrink: 0; }
-/* Badges 3D : l'objet seul (rendu détouré), sans disque. L'inclinaison vers le curseur est
-   pilotée par PanelIcon (transform/filter en ligne) ; ici la base : perspective et ombre. */
-.an-panel-icon--3d { width: 48px; height: 48px; border-radius: 0; overflow: visible; background: transparent; border: 0; box-shadow: none; perspective: 420px; }
-.an-panel-icon--3d img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 4px 8px rgba(18, 27, 53, .14)); transform-style: preserve-3d; will-change: transform; opacity: 0; transition: opacity .35s ease; }
-.an-panel-icon--3d img.is-ready { opacity: 1; }
-.an-panel-icon--corner { position: absolute; top: 16px; right: 20px; z-index: 2; }
-.ceo-antique.is-dark .an-panel-icon--3d img { filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .45)); }
-@media (prefers-reduced-motion: reduce) { .an-panel-icon--3d img { transition: none !important; transform: none !important; } }
 .an-panel-foot { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--an-stone); font-size: 12px; color: var(--an-muted); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .an-link { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; padding: 0; font: inherit; font-weight: 500; font-size: 12.5px; color: var(--an-ink); cursor: pointer; }
 .an-link svg { transition: transform .2s ease; }
@@ -124,9 +113,6 @@
 .an-exit-pending strong { color: var(--an-lapis-ink); font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .an-health { display: flex; flex-direction: column; gap: 16px; }
 .an-meteo { display: flex; align-items: center; gap: 14px; }
-.an-meteo-bands { display: flex; gap: 6px; margin-top: 8px; }
-.an-meteo-band { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--an-lapis-muted); font-variant-numeric: tabular-nums; }
-.an-meteo-band i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
 .an-rdv { display: flex; flex-direction: column; gap: 12px; padding-top: 14px; border-top: 1px solid var(--an-lapis-line); }
 .an-rdv-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; column-gap: 12px; align-items: center; }
 .an-rdv-icon { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: var(--an-lapis-accent); background: rgba(255, 255, 255, .07); border: 1px solid var(--an-lapis-line); }
@@ -148,7 +134,6 @@
 .an-unit { font-size: .4em; font-weight: 400; letter-spacing: 0; color: var(--an-muted); margin-left: 6px; }
 .an-figure-cap { font-size: 12.5px; color: var(--an-muted); line-height: 1.5; }
 .an-figure-cap strong { color: var(--an-ink); font-weight: 500; }
-.an-onboarding-cap { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .an-numeral { font-variant-numeric: tabular-nums; }
 /* Largeur réservée : le texte final, invisible, dimensionne la case ; le compteur se superpose. */
 .an-numeral-slot { display: inline-grid; vertical-align: baseline; overflow: hidden; }
@@ -242,8 +227,6 @@
 .an-status-badge { width: 26px; height: 26px; flex-shrink: 0; display: grid; place-items: center; color: var(--st-ink); transform-origin: center; }
 .an-status-label { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 500; letter-spacing: -.01em; line-height: 1.25; }
 .an-status-value { font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: -.01em; white-space: nowrap; }
-.an-recovery-status { margin-top: 12px; }
-.an-recovery-foot { margin-top: 10px; }
 .an-share { display: flex; flex-direction: column; gap: 7px; margin-top: 12px; font-size: 12.5px; color: var(--an-muted); }
 .an-share strong { color: var(--an-ink); font-weight: 500; font-variant-numeric: tabular-nums; }
 .an-share-track { height: 7px; border-radius: 999px; overflow: hidden; background: var(--an-marble-3); border: 1px solid var(--an-stone); }
@@ -267,26 +250,22 @@
 .an-grid--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .an-grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .an-grid--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.an-grid--produit { grid-template-columns: minmax(0, 4fr) minmax(0, 3fr); }
-.an-figures { display: grid; gap: 18px 22px; }
+/* Parc produit et Portail client l'une sous l'autre, chacune sur toute la largeur : côte à côte, leurs libellés
+   passaient sur deux lignes et leurs légendes sur trois (dev 10/12/2026 : « l'organisation des encadrés »). */
+.an-grid--produit { grid-template-columns: minmax(0, 1fr); }
+.an-figures { display: grid; gap: 18px 44px; }
 .an-figures--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .an-figures--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .an-figures--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.an-figures > * { container-type: inline-size; }
-.an-figures > * + * { border-left: 1px solid var(--an-stone); padding-left: 22px; }
+/* Le filet entre deux chiffres est tracé au milieu de l'écart : toutes les colonnes ont la même largeur, donc les
+   chiffres d'une rangée la même taille (avant, la première colonne, sans retrait, les avait plus grands). */
+.an-figures > * { container-type: inline-size; position: relative; }
+.an-figures > * + *::after { content: ''; position: absolute; top: 0; bottom: 0; left: -22px; width: 1px; background: var(--an-stone); pointer-events: none; }
 .an-figures .an-figure-value--lg { font-size: clamp(26px, 26cqi, 44px); white-space: nowrap; }
 .an-recov { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
 .an-recov > * + * { border-left: 1px solid var(--an-stone); padding-left: 24px; }
 .an-new { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
 .an-new > * + * { border-left: 1px solid var(--an-stone); padding-left: 24px; }
-/* Objet 3D qui déborde d'une carte : coupé par le bord bas-droit, fondu vers le haut et la
-   gauche pour ne jamais gêner un chiffre ; s'incline légèrement au survol de la carte. */
-.an-panel--object { overflow: hidden; }
-.an-panel-object { position: absolute; right: -28px; bottom: -34px; width: 250px; height: auto; pointer-events: auto; cursor: default; z-index: 0; transform: rotate(-6deg); transition: transform .6s cubic-bezier(.34, 1.56, .64, 1); will-change: transform; -webkit-mask-image: linear-gradient(200deg, transparent 8%, #000 42%); mask-image: linear-gradient(200deg, transparent 8%, #000 42%); }
-.an-panel-object:hover { transform: rotate(-2deg) translate(-4px, -6px) scale(1.03); }
-.an-panel--object > *:not(.an-panel-object) { position: relative; z-index: 1; }
-.ceo-antique.is-dark .an-panel-object { opacity: .92; }
-@media (prefers-reduced-motion: reduce) { .an-panel-object { transition: none; } .an-panel-object:hover { transform: rotate(-6deg); } }
 .an-kv { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--an-muted); padding: 5px 0; border-top: 1px dashed var(--an-stone); }
 .an-kv strong { color: var(--an-ink); font-weight: 500; font-variant-numeric: tabular-nums; }
 .an-kv:first-of-type { margin-top: 10px; }
@@ -314,15 +293,12 @@
 .an-segment:hover .an-rail-fill { filter: brightness(1.15); }
 .an-segment-value { font-size: 34px; font-weight: 500; letter-spacing: -.035em; line-height: 1.05; font-variant-numeric: tabular-nums; color: var(--an-ink); }
 .an-segment-value .an-unit { display: inline; font-size: 15px; font-weight: 400; margin-left: 5px; color: var(--an-muted); }
-.an-segment-eq { font-size: 12px; color: var(--an-muted); font-variant-numeric: tabular-nums; }
 .an-rail { position: relative; height: 12px; margin: 8px 0 0; }
 .an-rail-track { position: absolute; left: 0; right: 0; top: 4px; height: 4px; border-radius: 999px; background: var(--an-track); transform-origin: left center; }
 .an-rail-fill { position: absolute; left: 0; right: 0; top: 2px; height: 8px; border-radius: 999px; background: linear-gradient(90deg, var(--an-accent-2), var(--an-accent)); box-shadow: 0 1px 4px var(--an-accent-soft); transform-origin: left center; }
 /* Médiane : un petit triangle sous le rail, qui ne chevauche jamais la barre. */
 .an-rail-median { position: absolute; top: 13px; width: 0; height: 0; margin-left: -4px; border-left: 4px solid transparent; border-right: 4px solid transparent; border-bottom: 6px solid var(--an-ink); transform-origin: bottom; display: block; }
-.an-rail-scale { position: absolute; right: 0; top: 14px; font-size: 10px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--an-faint); }
 .an-segment-none { font-size: 13px; font-weight: 500; color: var(--an-muted); letter-spacing: 0; }
-.an-segment-facts { margin: 16px 8px 0; text-align: center; font-size: 12px; color: var(--an-muted); font-variant-numeric: tabular-nums; line-height: 1.45; }
 /* Le reflet : une bande de lumière traverse le remplissage du rail en 2,4 s puis se
    repose 4,6 s ; décalée d'un segment à l'autre (--sheen-delay), elle court le long
    de la ligne. Boucle sans couture : la bande est hors cadre aux deux bouts. */
@@ -330,7 +306,6 @@
 .an-rail-fill::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .55) 50%, transparent 70%); transform: translateX(-100%); animation: an-sheen 7s cubic-bezier(.4, 0, .2, 1) infinite; animation-delay: var(--sheen-delay, 1s); }
 @keyframes an-sheen { 0% { transform: translateX(-100%); } 34% { transform: translateX(100%); } 100% { transform: translateX(100%); } }
 .ceo-antique.is-dark .an-medal { background: var(--an-marble); }
-.ceo-antique.is-dark .an-segment-facts, .ceo-antique.is-dark .an-segment-eq { color: #b4b9c9; }
 .an-branch-title { font-size: 10.5px; font-weight: 500; letter-spacing: .09em; text-transform: uppercase; color: var(--an-label); display: flex; align-items: center; gap: 10px; }
 /* Trois parcours parallèles depuis la signature Owner : chacun son départ (médaillon pointillé) et son arrivée. */
 .an-branches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 18px; }
@@ -393,9 +368,10 @@
 .an-arch-frame { position: absolute; inset: 10px; border-radius: 170px 170px 14px 14px; border: 1px solid var(--an-accent-soft); pointer-events: none; }
 .an-arch-frame::before { content: ''; position: absolute; inset: 6px; border-radius: 164px 164px 10px 10px; border: 1px solid var(--an-stone); }
 .an-arch-globe { width: 100%; height: 100%; position: relative; }
-.an-arch-globe iframe { width: 100%; height: 100%; border: 0; border-radius: 12px; background: transparent; }
+/* color-scheme : la page en sombre passe en « dark » ; une iframe d'un autre schéma est peinte opaque (carré blanc
+   sur la carte sombre). Le globe est dessiné en clair sur fond transparent : son cadre reste en clair. */
+.an-arch-globe iframe { width: 100%; height: 100%; border: 0; border-radius: 12px; background: transparent; color-scheme: light; }
 .an-arch-wait { position: absolute; inset: 0; display: grid; place-items: center; color: var(--an-faint); font-size: 12px; }
-.an-arch-menu { position: absolute; top: -10px; right: -8px; z-index: 20; }
 
 /* ── Bulles de détail ─────────────────────────────────────────────────── */
 /* Un chiffre qui a du détail le dit sans phrase : son libellé est souligné en pointillé au repos.
@@ -428,37 +404,70 @@
 .an-bubble-anchor .an-figure-label svg, .an-bubble-anchor .an-rdv-icon svg { transition: transform .3s cubic-bezier(.4, 0, .2, 1); }
 .an-bubble-anchor:hover .an-figure-label svg, .an-bubble-anchor.is-open .an-figure-label svg,
 .an-bubble-anchor:hover .an-rdv-icon svg, .an-bubble-anchor.is-open .an-rdv-icon svg { transform: translateY(-1px) scale(1.14); transition: transform .45s cubic-bezier(.34, 1.56, .64, 1); }
-.an-bubble { position: fixed; z-index: 9999; width: max-content; min-width: 220px; max-width: 320px; padding: 12px 14px 11px; border-radius: 14px; background: var(--o-card); color: var(--o-ink); border: 1px solid var(--o-line); box-shadow: 0 14px 34px rgba(28, 27, 25, .10), 0 2px 6px rgba(28, 27, 25, .04); font-size: 12.5px; display: flex; flex-direction: column; gap: 7px; pointer-events: none; transform-origin: center top; font-family: var(--an-sans, Inter, system-ui, sans-serif); }
+/* Bulle de détail en verre liquide (dev 10/12/2026 : « quelque chose de transparent, un peu comme l'île des
+   notifications… pas une boîte »). Même verre que l'île (shared/Sidebar/liquidGlass.js) : le fond est dévié sur le bord
+   bombé (Chrome, Edge), légèrement dépoli au centre pour que le calcul se lise ; liseré de lumière, reflet qui suit le
+   pointeur. Safari et Firefox : bord clair et cœur dépoli. Teinte claire en mode clair (bulles du parc comprises),
+   sombre en mode sombre. Couches, de la plus profonde à la plus proche : lens, core, tint, spec, glow. */
+.an-bubble { position: fixed; z-index: 9999; width: max-content; min-width: 220px; max-width: 320px; border-radius: 18px;
+  isolation: isolate; pointer-events: none; transform-origin: center top; font-size: 12.5px;
+  font-family: var(--an-sans, Inter, system-ui, sans-serif); color: var(--an-glass-ink);
+  --an-glass-o: 1; --an-glass-ink: #1c1b19; --an-glass-muted: rgba(28, 27, 25, .66); --an-glass-faint: rgba(28, 27, 25, .38); --an-glass-line: rgba(28, 27, 25, .1);
+  --an-glass-shadow: 0 1px 2px rgba(40, 32, 24, .10), 0 18px 40px -14px rgba(40, 32, 24, .34); }
+/* Chaque couche porte l'opacité d'ouverture : une opacité sur la bulle entière couperait le fond que le verre dévie. */
+.an-bubble > span, .an-bubble-body { opacity: var(--an-glass-o); }
 .an-bubble--top { transform-origin: center bottom; }
-.an-bubble.is-dark { background: #1e1f28; color: #eef0f6; border-color: #2a2b36; box-shadow: 0 12px 32px rgba(0, 0, 0, .45); }
-.an-bubble::before { content: ''; position: absolute; left: 50%; width: 10px; height: 10px; background: inherit; border: inherit; border-right: 0; border-bottom: 0; transform: translateX(-50%) rotate(45deg); }
-.an-bubble--bottom::before { top: -6px; }
-.an-bubble--top::before { bottom: -6px; transform: translateX(-50%) rotate(225deg); }
-.an-bubble-title { font-size: 10.5px; font-weight: 500; letter-spacing: .09em; text-transform: uppercase; color: var(--o-muted); padding-bottom: 6px; border-bottom: 1px solid var(--o-line-soft); }
-.an-bubble.is-dark .an-bubble-title { color: #a0a5b7; border-bottom-color: #2a2b36; }
+.an-bubble-body { position: relative; display: flex; flex-direction: column; gap: 7px; padding: 12px 14px 11px; }
+.an-glass-defs { position: absolute; width: 0; height: 0; pointer-events: none; }
+.an-glass-lens, .an-glass-core, .an-glass-tint, .an-glass-spec, .an-glass-glow { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+.an-glass-lens { z-index: -5; -webkit-backdrop-filter: blur(2px) saturate(170%) brightness(1.04); backdrop-filter: blur(2px) saturate(170%) brightness(1.04); }
+.an-bubble.has-lens .an-glass-core { display: none; }
+.an-glass-core { z-index: -4; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  -webkit-mask-image: linear-gradient(90deg, transparent 4px, #000 20px, #000 calc(100% - 20px), transparent calc(100% - 4px)), linear-gradient(180deg, transparent 3px, #000 14px, #000 calc(100% - 14px), transparent calc(100% - 3px));
+  mask-image: linear-gradient(90deg, transparent 4px, #000 20px, #000 calc(100% - 20px), transparent calc(100% - 4px)), linear-gradient(180deg, transparent 3px, #000 14px, #000 calc(100% - 14px), transparent calc(100% - 3px));
+  -webkit-mask-composite: source-in; mask-composite: intersect; }
+.an-glass-tint { box-shadow: var(--an-glass-shadow); background: radial-gradient(120% 140% at 50% 50%, rgba(255, 255, 255, .66) 0%, rgba(255, 255, 255, .56) 60%, rgba(255, 255, 255, .2) 100%); }
+.an-glass-spec {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .34), inset 0 1.5px 1px rgba(255, 255, 255, .95), inset 0 -1.5px 1px rgba(255, 255, 255, .5),
+    inset 0 0 9px 1px rgba(255, 255, 255, .4), inset 0 -9px 12px -9px rgba(40, 32, 24, .18), inset 0 9px 12px -10px rgba(255, 255, 255, .5); }
+.an-glass-spec::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px;
+  background: linear-gradient(125deg, rgba(255, 255, 255, 1) 0%, rgba(255, 255, 255, .35) 18%, rgba(255, 255, 255, 0) 42%, rgba(255, 255, 255, 0) 58%, rgba(255, 255, 255, .3) 82%, rgba(255, 255, 255, .95) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.an-glass-glow { opacity: 0; transition: opacity .25s ease;
+  background: radial-gradient(140px circle at var(--an-glass-mx, 50%) var(--an-glass-my, 0px), rgba(255, 255, 255, .4), rgba(255, 255, 255, 0) 70%); }
+@media (hover: hover) and (pointer: fine) { .an-bubble:hover .an-glass-glow { opacity: 1; } }
+/* Teinte sombre en mode sombre ; en clair, toutes les bulles sont claires, celles du parc comprises (dev 10/12/2026). */
+body:has(.ceo-antique.is-dark) .an-bubble {
+  --an-glass-ink: #f4f3f1; --an-glass-muted: rgba(244, 243, 241, .64); --an-glass-faint: rgba(244, 243, 241, .4); --an-glass-line: rgba(255, 255, 255, .14);
+  --an-glass-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 18px 40px -12px rgba(0, 0, 0, .55); }
+body:has(.ceo-antique.is-dark) .an-bubble .an-glass-tint {
+  background: radial-gradient(120% 140% at 50% 50%, rgba(28, 28, 30, .62) 0%, rgba(28, 28, 30, .52) 60%, rgba(28, 28, 30, .24) 100%); }
+body:has(.ceo-antique.is-dark) .an-bubble .an-glass-spec {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1), inset 0 1.5px 1px rgba(255, 255, 255, .34), inset 0 -1.5px 1px rgba(255, 255, 255, .12), inset 0 0 9px 1px rgba(255, 255, 255, .07); }
+body:has(.ceo-antique.is-dark) .an-bubble .an-glass-spec::before {
+  background: linear-gradient(125deg, rgba(255, 255, 255, .7) 0%, rgba(255, 255, 255, .14) 18%, rgba(255, 255, 255, 0) 42%, rgba(255, 255, 255, 0) 58%, rgba(255, 255, 255, .1) 82%, rgba(255, 255, 255, .45) 100%); }
+body:has(.ceo-antique.is-dark) .an-bubble .an-glass-glow {
+  background: radial-gradient(140px circle at var(--an-glass-mx, 50%) var(--an-glass-my, 0px), rgba(255, 255, 255, .13), rgba(255, 255, 255, 0) 70%); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .an-glass-tint { background: rgba(252, 251, 249, .96); }
+  body:has(.ceo-antique.is-dark) .an-bubble .an-glass-tint { background: rgba(30, 30, 30, .96); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .an-glass-lens, .an-glass-core { display: none; }
+  .an-glass-tint { background: #fcfbf9; }
+  body:has(.ceo-antique.is-dark) .an-bubble .an-glass-tint { background: #1f1f1f; }
+}
+/* Le calcul : libellés en encre secondaire, chiffres et résultat à l'encre. */
+.an-bubble-title { font-size: 10.5px; font-weight: 500; letter-spacing: .09em; text-transform: uppercase; color: var(--an-glass-muted); padding-bottom: 6px; border-bottom: 1px solid var(--an-glass-line); }
 .an-bubble-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 18px; }
-.an-bubble-row span { color: var(--o-muted); }
-.an-bubble.is-dark .an-bubble-row span { color: #a0a5b7; }
+.an-bubble-row span { color: var(--an-glass-muted); }
 .an-bubble-row strong { font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
-/* Ventilation : les parts en retrait avec leur signe, le résultat sous un filet. */
 .an-bubble-row--part { padding-left: 14px; font-size: 12px; }
 .an-bubble-row--part strong { font-weight: 500; }
-.an-bubble-sign { display: inline-block; width: 14px; margin-left: -14px; font-style: normal; font-weight: 500; color: var(--o-muted); }
-.an-bubble-row--total { padding-top: 6px; border-top: 1px solid var(--o-line-soft); }
-.an-bubble-row--total span { color: var(--o-ink); font-weight: 500; }
-.an-bubble.is-dark .an-bubble-row--total { border-top-color: #2a2b36; }
-.an-bubble.is-dark .an-bubble-row--total span { color: #eef0f6; }
-.an-bubble.is-dark .an-bubble-sign { color: #6c7185; }
-.an-bubble-note { margin: 2px 0 0; padding-top: 7px; border-top: 1px dashed var(--o-line); font-size: 12px; line-height: 1.45; color: var(--o-muted); white-space: normal; }
-.an-bubble.is-dark .an-bubble-note { border-top-color: #2a2b36; color: #a0a5b7; }
-/* Mode clair : les bulles du panneau sombre (parc clients) sont blanches comme les autres, plus de bleu nuit. */
-body:has(.ceo-antique:not(.is-dark)) .an-bubble.is-dark { background: #ffffff; color: #1c1b19; border-color: #ece9e4; box-shadow: 0 14px 34px rgba(28, 27, 25, .10), 0 2px 6px rgba(28, 27, 25, .04); }
-body:has(.ceo-antique:not(.is-dark)) .an-bubble.is-dark .an-bubble-title { color: #a8a39b; border-bottom-color: #f1eee9; }
-body:has(.ceo-antique:not(.is-dark)) .an-bubble.is-dark .an-bubble-row span { color: #8b867e; }
-body:has(.ceo-antique:not(.is-dark)) .an-bubble.is-dark .an-bubble-row--total { border-top-color: #f1eee9; }
-body:has(.ceo-antique:not(.is-dark)) .an-bubble.is-dark .an-bubble-row--total span { color: #1c1b19; }
-body:has(.ceo-antique:not(.is-dark)) .an-bubble.is-dark .an-bubble-sign { color: #a8a39b; }
-body:has(.ceo-antique:not(.is-dark)) .an-bubble.is-dark .an-bubble-note { border-top-color: #e8e4de; color: #8b867e; }
+.an-bubble-sign { display: inline-block; width: 14px; margin-left: -14px; font-style: normal; font-weight: 500; color: var(--an-glass-faint); }
+.an-bubble-row--total { padding-top: 6px; border-top: 1px solid var(--an-glass-line); }
+.an-bubble-row--total span { color: var(--an-glass-ink); font-weight: 500; }
+.an-bubble-note { margin: 2px 0 0; padding-top: 7px; border-top: 1px dashed var(--an-glass-line); font-size: 12px; line-height: 1.45; color: var(--an-glass-muted); white-space: normal; }
 
 /* ── Météo animée ─────────────────────────────────────────────────────── */
 .an-meteo-spin, .an-meteo-breathe, .an-meteo-twinkle, .an-meteo-drift, .an-meteo-rain, .an-meteo-flash { transform-box: view-box; transform-origin: 12px 12px; }
@@ -546,14 +555,17 @@ html body:has(.ceo-antique:not(.is-dark)) *::-webkit-scrollbar-thumb:hover { bac
 @media (max-width: 1240px) {
   .an-parc { grid-template-columns: 1fr 1fr; }
   .an-parc > :nth-child(3) { grid-column: 1 / -1; border-left: 0; padding-left: 0; border-top: 1px solid var(--an-lapis-line); padding-top: 20px; margin-top: 10px; }
-  .an-figures--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .an-figures--4 > :nth-child(3) { border-left: 0; padding-left: 0; }
-  .an-grid--produit, .an-grid--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .an-grid--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .an-station { width: 92px; }
 }
+@media (max-width: 1100px) {
+  .an-figures--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .an-figures--4 > :nth-child(3)::after { display: none; }
+}
 @media (max-width: 900px) {
-  .an-parc, .an-exits, .an-recov, .an-new, .an-grid--2, .an-grid--3, .an-grid--4, .an-grid--produit, .an-figures--3, .an-figures--2 { grid-template-columns: 1fr; }
+  .an-parc, .an-exits, .an-recov, .an-new, .an-grid--2, .an-grid--3, .an-grid--4, .an-figures--3, .an-figures--2 { grid-template-columns: 1fr; }
   .an-parc > * + *, .an-recov > * + *, .an-new > * + *, .an-figures > * + * { border-left: 0; padding-left: 0; border-top: 1px solid var(--an-stone); padding-top: 16px; }
+  .an-figures > * + *::after { display: none; }
   .an-parc > * + * { border-top-color: var(--an-lapis-line); }
   .an-frieze-line { flex-wrap: wrap; }
   .an-segment { flex-basis: 100%; }
@@ -567,3 +579,119 @@ html body:has(.ceo-antique:not(.is-dark)) *::-webkit-scrollbar-thumb:hover { bac
   .an-bubble-anchor::before, .an-bubble-anchor .an-figure-label::before, .an-bubble-anchor .an-cue::before,
   .an-bubble-anchor .an-figure-label svg, .an-bubble-anchor .an-rdv-icon svg { transition: none !important; }
 }
+
+/* ══ Épuration (dev 10/12/2026) ══════════════════════════════════════════════
+   Même page, mêmes blocs, même panneau sombre : seulement des détails.
+   1. Les filets horizontaux qui coupaient les blocs s'effacent : l'espace regroupe. Les séparations verticales
+      des trois zones du parc restent.
+   2. Bulles compactes, toujours au-dessus du chiffre, sans filet ni pointillé dedans.
+   3. Couleur : un chiffre est à l'encre, une couleur dit quelque chose (retard, objectif non atteint, météo).
+   4. Mode sombre en noirs neutres, comme le reste du CRM (STYLE-OWNER §17), plus de bleu nuit. */
+
+/* 1 · Filets */
+.an-parc-zone-title::after { display: none; }
+.an-stock-sub { border-top: 0; padding-top: 4px; }
+.an-lifetime { border-top: 0; }
+.an-exit-arr { border-top: 0; padding-top: 4px; }
+.an-rdv { border-top: 0; padding-top: 6px; }
+.an-panel-foot { border-top: 0; padding-top: 0; margin-top: 18px; }
+.an-kv { border-top: 0; padding: 3px 0; }
+.an-kv:first-of-type { margin-top: 8px; }
+.an-figure-value + .an-figure-cap { margin-top: 2px; }
+
+/* 2 · Bulles */
+.an-bubble { min-width: 0; max-width: 280px; font-size: 12px; line-height: 1.45; border-radius: 16px; }
+.an-bubble-body { padding: 10px 13px; gap: 4px; }
+.an-bubble-title { padding-bottom: 2px; border-bottom: 0; }
+.an-bubble-row { column-gap: 16px; }
+.an-bubble-row--part { font-size: 12px; padding-left: 12px; }
+.an-bubble-sign { width: 12px; margin-left: -12px; }
+.an-bubble-row--total { padding-top: 0; border-top: 0; }
+.an-bubble-note { margin-top: 3px; padding-top: 0; border-top: 0; max-width: 256px; }
+
+/* 3 · Couleur et rythme */
+.ceo-antique .an-money, .ceo-antique .an-numeral.an-money .an-numeral-ghost, .ceo-antique .an-numeral.an-money .an-numeral-live { background: none; color: inherit; -webkit-text-fill-color: currentColor; }
+.an-share-fill { background: var(--an-ink-2); }
+.an-share--watch .an-share-fill { background: linear-gradient(90deg, var(--an-watch-1), var(--an-watch-2)); }
+.an-pace-gap, .an-pace-gap.is-ahead { background: none; }
+.an-pace-legend { margin-top: 26px; }
+.an-pace-legend-left { color: var(--an-muted); font-weight: 400; }
+.an-pace-legend-left .an-late { color: var(--an-terra); font-weight: 500; }
+.an-pace-legend-left .an-ahead { color: var(--an-ink); font-weight: 500; }
+.an-rdv-copy small { margin-top: 2px; }
+
+/* 4 · Sombre neutre */
+.ceo-antique.is-dark {
+  --an-ink: #ededed; --an-ink-2: #cfcfcf; --an-muted: #a3a3a3; --an-faint: #6b6b6b;
+  --an-marble: #1f1f1f; --an-marble-2: #141414; --an-marble-3: #262626; --an-stone: #2e2e2e; --an-stone-2: #3a3a3a;
+  --an-lapis: #262626; --an-lapis-2: #1a1a1a; --an-lapis-3: #303030; --an-lapis-ink: #ededed; --an-lapis-muted: rgba(237, 237, 237, .6); --an-lapis-line: rgba(255, 255, 255, .1); --an-lapis-accent: #d4d4d4;
+  --an-lapis-shadow: none; --an-lapis-tip: rgba(20, 20, 20, .9);
+  --an-accent: #ededed; --an-accent-2: #a3a3a3; --an-accent-soft: rgba(237, 237, 237, .2);
+  --an-read: var(--an-ink); --an-glow: rgba(0, 0, 0, .3); --an-track: #2e2e2e; --an-terra: #e08a5a;
+  --an-shadow: none; --an-shadow-hover: none; --an-line-hover: var(--an-stone-2);
+}
+.ceo-antique.is-dark .an-pace-ghost { background: #333333; }
+/* Les libellés sur deux lignes (« Économies réalisées ») ne décalent plus leur chiffre : toute la rangée s'aligne. */
+/* Un libellé trop long pour sa colonne passe à la ligne, l'icône reste sur la première. */
+.an-figures .an-figure-label { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; line-height: 13px; }
+/* Frise et classement : le titre « Après la signature Owner » sans trait, les rangs du classement sans filet. */
+.an-branch-title::after { display: none; }
+.an-podium-row { border-bottom: 0; padding: 8px 0; }
+/* Dev 10/12/2026 (« épurer… l'organisation des encadrés ») : deux cartes côte à côte ont leur pied sur la même ligne,
+   le titre « Après la signature Owner » se rapproche des délais qu'il annonce, le globe prend la hauteur du
+   classement ; son choix de vue passe dans l'en-tête de la section, comme les mois. */
+.an-grid > .an-panel { display: flex; flex-direction: column; }
+.an-grid > .an-panel > .an-panel-foot { margin-top: auto; }
+.an-grid > .an-panel > :has(+ .an-panel-foot) { margin-bottom: 14px; }
+.an-branch-title + .an-branches { margin-top: -14px; }
+.an-bottom { align-items: stretch; }
+
+/* ── Détail au clic (dev 10/12/2026) ─────────────────────────────────────────
+   Plus de libellé souligné (ni pointillé au repos, ni trait qui se trace au survol), plus d'icône qui
+   sautille : au survol, seul le fond du chiffre se réchauffe en 0,18 s, et il reste allumé tant que sa
+   bulle est ouverte, pour qu'on voie de quel chiffre elle parle. La bulle s'ouvre au clic, sous le chiffre. */
+.an-bubble-anchor .an-figure-label::before, .an-bubble-anchor .an-figure-label::after,
+.an-bubble-anchor .an-cue::before, .an-bubble-anchor .an-cue::after { content: none; }
+.an-bubble-anchor:hover .an-figure-label svg, .an-bubble-anchor.is-open .an-figure-label svg,
+.an-bubble-anchor:hover .an-rdv-icon svg, .an-bubble-anchor.is-open .an-rdv-icon svg { transform: none; }
+.an-bubble-anchor { --an-plate: rgba(28, 27, 25, .045); }
+.ceo-antique.is-dark .an-bubble-anchor { --an-plate: rgba(255, 255, 255, .05); }
+.ceo-antique .an-panel--lapis .an-bubble-anchor { --an-plate: rgba(255, 255, 255, .07); }
+.an-bubble-anchor::before { border: 0; transform: none; transition: opacity .18s ease; }
+.an-bubble-anchor:hover::before { opacity: 1; transform: none; transition: opacity .18s ease; }
+.an-bubble-anchor.is-open::before { opacity: 1; transform: none; --an-plate: rgba(28, 27, 25, .07); }
+.ceo-antique.is-dark .an-bubble-anchor.is-open::before { --an-plate: rgba(255, 255, 255, .08); }
+.ceo-antique .an-panel--lapis .an-bubble-anchor.is-open::before { --an-plate: rgba(255, 255, 255, .11); }
+.an-bubble-anchor:focus-visible { outline: 2px solid var(--an-accent); outline-offset: 6px; border-radius: 10px; }
+.an-bubble { pointer-events: auto; cursor: default; }
+/* Calcul écrit (dev 10/12/2026) : toutes les lignes d'une bulle alignées sur la même marge, le signe (+ − × ÷ =)
+   dans la marge, le résultat à l'encre. */
+.an-bubble-title, .an-bubble-row, .an-bubble-note { padding-left: 12px; }
+.an-bubble-row--total strong { color: inherit; }
+
+/* ── Ouverture du parc comme un téléphone pliable (dev 10/12/2026, Unfold.jsx) ──
+   Un seul panneau, le vrai, à sa place ; Unfold.jsx anime la scène (recentrage), le volet et ce qu'il découvre. Ici :
+   la géométrie et l'apparence du volet, de la couleur du panneau, plus sombre vers son bord libre, liseré de lumière
+   sur ce bord. Au repos il est invisible : on ne le voit que pendant qu'il tourne. Aucun style ne reste une fois ouvert. */
+.an-fold, .an-fold-stage, .an-fold-screen { position: relative; }
+/* Pas de fondu de couleur hérité du changement de thème : à l'ouverture, le fond de l'écran s'en va dans la même image
+   (sinon un carré sombre s'effaçait 0,2 s derrière les coins arrondis). */
+.an-fold-screen { border-radius: var(--an-radius); transition: none; }
+.an-fold.is-waiting { visibility: hidden; }
+/* Le panneau fermé est décalé d'un quart vers la droite : pas de barre de défilement horizontale le temps de l'ouverture. */
+.ceo-scroll:has(.an-fold.is-folding) { overflow-x: hidden; }
+.an-fold.is-folding .an-fold-stage { transform: translateX(25%); }
+/* L'écran est doublé de la couleur du panneau : le flou fond le bord dans le panneau, jamais dans le fond clair. */
+.an-fold.is-folding .an-fold-screen { clip-path: inset(0 50% 0 0 round var(--an-radius)); background: var(--an-lapis-2); }
+.an-fold-glass { position: absolute; inset: 0; pointer-events: none; }
+.an-fold-flap { position: absolute; top: 0; bottom: 0; left: 0; width: 50%; opacity: 0; transform-origin: 100% 50%;
+  border-radius: var(--an-radius) 0 0 var(--an-radius); overflow: hidden;
+  background: linear-gradient(90deg, var(--an-lapis-2) 0%, var(--an-lapis) 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08), inset 1.5px 0 0 rgba(255, 255, 255, .34); }
+/* Plus sombre vers le bord libre, comme l'écran qui se détourne. */
+.an-fold-flap::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0, 0, 0, .38), rgba(0, 0, 0, 0) 70%); }
+.an-fold-hinge { position: absolute; top: -6%; bottom: -6%; left: calc(50% - 1px); width: 2px; border-radius: 1px; opacity: 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .8) 18%, rgba(255, 255, 255, .8) 82%, rgba(255, 255, 255, 0));
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .28); }
+/* La suite de la page attend le panneau fermé, puis Unfold.jsx la fait monter pendant que le volet s'ouvre. */
+.an-wrap:has(.an-fold.is-waiting) > .an-section ~ .an-section { opacity: 0; }

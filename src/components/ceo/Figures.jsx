@@ -53,9 +53,9 @@ export function Numeral({ value, format = intFr, className = '', unit, delay = 0
             className="an-numeral-live"
             variants={ARRIVE}
             initial={still ? false : 'initial'}
-            animate={still ? { y: seen ? '0%' : '115%' } : 'enter'}
+            animate={still ? { y: seen || reduce ? '0%' : '115%' } : 'enter'}
             exit={reduce ? undefined : 'exit'}
-            transition={{ ...SPRING_SLIDE, delay }}
+            transition={reduce ? { duration: 0 } : { ...SPRING_SLIDE, delay }}
           >
             {text}
           </motion.span>
@@ -134,6 +134,7 @@ function sparkPaths(values) {
 export function Spark({ values, labels, format = (v) => v, color = 'currentColor', height = 56, className = '' }) {
   const { line, area, last, pts } = useMemo(() => sparkPaths(values), [values]);
   const { reduce } = useMotionPrefs();
+  const [arrivedStill] = useState(reduce);
   const [scrub, setScrub] = useState(null);
   if (!line) return null;
   const readable = Array.isArray(labels) && labels.length === pts.length;
@@ -149,7 +150,7 @@ export function Spark({ values, labels, format = (v) => v, color = 'currentColor
   const xPct = p ? (p[0] / SW) * 100 : 0;
   return (
     <div
-      className={`an-spark${reduce ? ' is-still' : ''}${p ? ' is-reading' : ''}${readable ? ' is-readable' : ''} ${className}`}
+      className={`an-spark${reduce || arrivedStill ? ' is-still' : ''}${p ? ' is-reading' : ''}${readable ? ' is-readable' : ''} ${className}`}
       style={{ height }}
       aria-hidden="true"
       onPointerMove={readable ? onMove : undefined}
@@ -192,7 +193,7 @@ export function Spark({ values, labels, format = (v) => v, color = 'currentColor
 // hachurée = l'écart (rouille en retard, vert en avance). Le repère daté se pose
 // 140 ms après la barre, la hachure apparaît ensuite : le regard suit l'ordre de
 // lecture. La couleur d'alerte ne colore jamais la barre entière.
-export function PaceGauge({ ratio, benchmark, tone = 'neutral', markLabel, leftLabel, rightLabel }) {
+export function PaceGauge({ ratio, benchmark, tone = 'neutral', markLabel, leftLabel, rightLabel, ariaLabel }) {
   const { reduce } = useMotionPrefs();
   const pct = ratio == null ? 0 : Math.min(1, Math.max(0, ratio / 100));
   const pace = benchmark == null ? null : Math.min(1, Math.max(0, benchmark / 100));
@@ -202,7 +203,7 @@ export function PaceGauge({ ratio, benchmark, tone = 'neutral', markLabel, leftL
   const t = (delay, extra = {}) => (reduce ? { duration: 0 } : { ...SPRING, delay, ...extra });
   return (
     <div className={`an-pace an-pace--${tone}`}>
-      <div className="an-pace-track" role="img" aria-label={[leftLabel, rightLabel].filter(Boolean).join(' · ')}>
+      <div className="an-pace-track" role="img" aria-label={ariaLabel || [leftLabel, rightLabel].filter(Boolean).join(' · ')}>
         {pace != null && <motion.div className="an-pace-ghost" initial={reduce ? false : { scaleX: 0 }} whileInView={{ scaleX: pace }} viewport={{ once: true, amount: 0.6 }} transition={t(FOLLOW_DELAY)} />}
         <motion.div className="an-pace-fill" initial={reduce ? false : { scaleX: 0 }} whileInView={{ scaleX: pct }} viewport={{ once: true, amount: 0.6 }} transition={t(0)} />
         {pace != null && gapTo - gapFrom > 0.005 && (

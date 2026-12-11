@@ -1,20 +1,30 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import ceo5 from '../../assets/ceo5.svg';
+import { ChevronDown, Globe } from 'lucide-react';
 import { useMotionPrefs } from './motion.js';
 
 // Le globe de l'équipe, vu à travers une arche. L'iframe (three.js, chargé depuis un
 // CDN) n'est montée que lorsque la carte entre dans le champ : le haut de page ne
-// l'attend jamais. Le menu « Cabinet partenaire » remplace le globe par le plan
-// d'Opti'Lex (mapbox, chargé à la demande).
-export default function GlobeArch({ avatarMap, dark, C }) {
+// l'attend jamais. Le choix « Cabinet partenaire › Opti'Lex » (GlobeViewSelect, dans
+// l'en-tête de la section) remplace le globe par le plan d'Opti'Lex (mapbox, chargé à
+// la demande).
+export function GlobeViewSelect({ value, onChange }) {
+  return (
+    <label className="an-period">
+      <Globe size={15} aria-hidden="true" />
+      <select aria-label="Vue de la carte de l’équipe" value={value || 'globe'} onChange={(e) => onChange(e.target.value === 'globe' ? null : e.target.value)}>
+        <option value="globe">Globe</option>
+        <optgroup label="Cabinet partenaire"><option value="optilex">Opti’Lex</option></optgroup>
+      </select>
+      <ChevronDown size={14} aria-hidden="true" />
+    </label>
+  );
+}
+
+export default function GlobeArch({ avatarMap, cabinet }) {
   const { item } = useMotionPrefs();
   const hostRef = useRef(null);
   const [visible, setVisible] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [subOpen, setSubOpen] = useState(false);
-  const [cabinet, setCabinet] = useState(null);
-  const menuRef = useRef(null);
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
 
@@ -26,13 +36,6 @@ export default function GlobeArch({ avatarMap, dark, C }) {
     io.observe(el);
     return () => io.disconnect();
   }, [visible]);
-
-  useEffect(() => {
-    if (!menuOpen) return undefined;
-    const onClick = (e) => { if (menuRef.current && !menuRef.current.contains(e.target)) { setMenuOpen(false); setSubOpen(false); } };
-    document.addEventListener('mousedown', onClick);
-    return () => document.removeEventListener('mousedown', onClick);
-  }, [menuOpen]);
 
   useEffect(() => {
     if (cabinet !== 'optilex' || !mapContainerRef.current) return undefined;
@@ -78,36 +81,9 @@ export default function GlobeArch({ avatarMap, dark, C }) {
     return () => { cancelled = true; if (mapInstanceRef.current) { mapInstanceRef.current.remove(); mapInstanceRef.current = null; } };
   }, [cabinet]);
 
-  const menuItem = (label, onClick, { active, chevron } = {}) => (
-    <div onClick={onClick} style={{ padding: '9px 14px', borderRadius: 10, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, transition: 'background 0.15s' }}
-      onMouseEnter={(e) => { e.currentTarget.style.background = C.subtle; }} onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}>
-      <span style={{ fontSize: 14, color: C.text }}>{label}</span>
-      {chevron && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={C.muted} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6" /></svg>}
-      {active && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={C.accent} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}
-    </div>
-  );
-  const menuBox = { background: C.bg, border: `1px solid ${C.border}`, borderRadius: 14, padding: 6, boxShadow: C.popShadow || (dark ? '0 12px 32px rgba(0,0,0,0.45)' : '0 12px 32px rgba(0,0,0,0.10)'), animation: 'ceoFadeIn 0.2s cubic-bezier(0.16,1,0.3,1) both' };
-
   return (
-    <motion.div ref={hostRef} className="an-panel an-arch" variants={item} style={{ zIndex: menuOpen ? 100 : 'auto', aspectRatio: '1 / 1' }} aria-label="Globe de l’équipe">
+    <motion.div ref={hostRef} className="an-panel an-arch" variants={item} style={{ aspectRatio: '1 / 1' }} aria-label="Globe de l’équipe">
       <span className="an-arch-frame" aria-hidden="true" />
-      <div ref={menuRef} className="an-arch-menu">
-        <img src={ceo5} alt="" onClick={() => { setMenuOpen((o) => !o); setSubOpen(false); }}
-          style={{ width: 58, height: 55, objectFit: 'contain', cursor: 'pointer', transition: 'transform 0.2s cubic-bezier(0.34,1.56,0.64,1)', transformOrigin: 'center' }}
-          onMouseEnter={(e) => { e.currentTarget.style.transform = 'scale(1.08)'; }} onMouseLeave={(e) => { e.currentTarget.style.transform = 'scale(1)'; }} />
-        {menuOpen && (
-          <div style={{ position: 'absolute', top: 'calc(100% + 4px)', right: 0, minWidth: 220, zIndex: 2000, ...menuBox }}>
-            <div style={{ position: 'relative' }}>
-              {menuItem('Cabinet partenaire', () => setSubOpen((o) => !o), { chevron: true })}
-              {subOpen && (
-                <div style={{ position: 'absolute', left: 'calc(100% + 2px)', top: 0, minWidth: 180, ...menuBox }}>
-                  {menuItem("Opti'Lex", () => { setCabinet(cabinet === 'optilex' ? null : 'optilex'); setMenuOpen(false); setSubOpen(false); }, { active: cabinet === 'optilex' })}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
       <div className="an-arch-globe">
         {visible ? (
           <iframe

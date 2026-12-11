@@ -41,9 +41,9 @@ import { SortableContext, verticalListSortingStrategy, useSortable, arrayMove } 
 import { CSS } from "@dnd-kit/utilities";
 import apiClient from "../../../services/apiClient";
 import useGlobalNotifications from "./useGlobalNotifications.js";
-import { NotificationsPanel, NotificationsRow } from "./SidebarNotifications.jsx";
+import { NotificationsPanel } from "./SidebarNotifications.jsx";
 import { panelMemory } from "./panelMemory.js";
-import { FOLD_MS, levelMotion } from "./notificationMotion.js";
+import { FOLD_MS } from "./notificationMotion.js";
 import NotificationIsland from "./NotificationIsland.jsx";
 import { markOpened } from "./openedNotifications.js";
 import { myPages } from "../../../navigation/myPages.js";
@@ -88,7 +88,6 @@ const OWNER_C = { bg: "#faf8f6", surface: "#faf8f6", border: "#eceae8", text: "#
 // une page #191919, survol et élément actif #2c2c2c, texte #d4d4d4, icônes #9b9b9b. Plus aucun bleu.
 const OWNER_DARK_C = { bg: "#202020", surface: "#202020", border: "#2f2f2f", text: "#d4d4d4", muted: "#9b9b9b", subtle: "#2c2c2c", secondary: "#9b9b9b", accent: "#e6e6e6" };
 const EXPANDED_W = 260;   // largeur de la barre dépliée au survol
-const NOTIF_W = 380;      // largeur le temps de lire les notifications
 
 // ── Layout perso de la sidebar (ordre sections + items), fusionné avec le défaut ──
 // Les sections/items absents du layout sauvegardé sont AJOUTÉS à la fin -> rien perdu
@@ -132,12 +131,10 @@ export default function Sidebar({ width, collapsed, onToggle, sections, activeTa
   const reduced = useReducedMotion();
   const [hovered, setHovered] = useState(() => railHovered);
   const setHover = (v) => { railHovered = v; setHovered(v); };
-  // Notifications : la liste s'ouvre dans le menu, qui reste déplié et s'élargit le temps de la lecture.
+  // Notifications : la liste vit dans l'île, en haut de la page. Plus de ligne « Notifications » dans le menu (dev
+  // 11/12/2026 : « on va garder les notifications au milieu […] tu vas la retirer du menu, vu qu'elle sert à rien »).
   const navigate = useNavigate();
   const notifs = useGlobalNotifications();
-  // Ouverte, la liste le reste en ouvrant une notification et d'une page à l'autre (dev 21/11/2026 : « je ne reste pas
-  // sur la notification à gauche, ça se ferme automatiquement »). Elle se ferme par la flèche, la cloche ou Échap.
-  const [notifOpen, setNotifOpen] = useState(() => panelMemory.open);
   // Accès servis par le serveur (Paramètres, accès nominatifs) relus une fois par chargement (04/12/2026) : sur une page
   // sans garde de session (Suivi des ventes), ils dataient sinon de la dernière connexion et un accès ajouté depuis restait
   // caché.
@@ -147,30 +144,16 @@ export default function Sidebar({ width, collapsed, onToggle, sections, activeTa
     apiClient.refreshSessionOnce().then(() => { if (live) setSessionRead((n) => n + 1); });
     return () => { live = false; };
   }, []);
-  // La même liste se déploie aussi dans l'île, en haut de la page (dev 07/12/2026 : « checker mes lus et non lus
-  // directement depuis la barre en haut »). Une seule des deux est ouverte à la fois ; celle de l'île se replie quand on
-  // ouvre une notification (elle couvrirait ce qu'on vient d'ouvrir) et ne suit pas d'une page à l'autre.
+  // La liste se déploie dans l'île, en haut de la page (dev 07/12/2026 : « checker mes lus et non lus directement depuis
+  // la barre en haut »). Elle se replie quand on ouvre une notification (elle couvrirait ce qu'on vient d'ouvrir) et ne
+  // suit pas d'une page à l'autre.
   const [islandOpen, setIslandOpen] = useState(false);
   useEffect(() => {
-    panelMemory.open = notifOpen;
-    if (!notifOpen && !islandOpen) { panelMemory.current = null; panelMemory.shown = false; panelMemory.bin = false; panelMemory.scroll = 0; panelMemory.expanded = {}; notifs.rest(); }
-  }, [notifOpen, islandOpen]);   // eslint-disable-line react-hooks/exhaustive-deps -- `rest` ne change pas
+    if (!islandOpen) { panelMemory.current = null; panelMemory.shown = false; panelMemory.bin = false; panelMemory.scroll = 0; panelMemory.expanded = {}; notifs.rest(); }
+  }, [islandOpen]);   // eslint-disable-line react-hooks/exhaustive-deps -- `rest` ne change pas
   const asideRef = useRef(null);
-  const effCollapsed = collapsed && !hovered && !notifOpen;
-  const effWidth = notifOpen ? NOTIF_W : (collapsed && hovered) ? EXPANDED_W : width;
-  useEffect(() => {
-    if (!notifOpen) return undefined;
-    // Échap ferme la liste seulement si la personne y est (ou nulle part) : fermer une fenêtre de la page ne la ferme plus.
-    const onKey = (e) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
-      const at = document.activeElement;
-      if (at && at !== document.body && !asideRef.current?.contains(at)) return;
-      focusIntent.current = "bell";
-      setNotifOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [notifOpen]);
+  const effCollapsed = collapsed && !hovered;
+  const effWidth = (collapsed && hovered) ? EXPANDED_W : width;
   // Raccourci Shift+S → Tracking Sheet, repris de la navbar (jamais pendant une saisie, seulement si l'accès existe).
   useEffect(() => {
     const onKey = (e) => {
@@ -189,25 +172,10 @@ export default function Sidebar({ width, collapsed, onToggle, sections, activeTa
   const header = headerExtra
     || (usesDashboardOnlyNavbar(apiClient.getUser()) ? null : (c) => <SidebarAvailability C={C} darkMode={darkMode} collapsed={c} />);
   // Chaque ouverture repart sur « Non lues » (dev 21/11/2026).
-  const toggleNotifs = () => {
-    if (!notifOpen && notifs.view !== "unread") notifs.setView("unread");
-    focusIntent.current = notifOpen ? "bell" : "panel";
-    setIslandOpen(false);
-    setNotifOpen((o) => !o);
-  };
   const toggleIsland = (open) => {
     if (open && notifs.view !== "unread") notifs.setView("unread");
     setIslandOpen(open);
   };
-  // Clavier : à l'ouverture le focus entre dans la liste (onglet choisi), à la fermeture il revient sur la cloche. Pas au
-  // retour de la liste sur une nouvelle page (le focus n'est pas volé).
-  const focusIntent = useRef(null);
-  useEffect(() => {
-    const intent = focusIntent.current;
-    focusIntent.current = null;
-    if (intent === "panel") requestAnimationFrame(() => document.querySelector(".sb-notif-tabs .is-on")?.focus());
-    if (intent === "bell") requestAnimationFrame(() => document.querySelector(".sb-notif-btn")?.focus());
-  }, [notifOpen]);
   // « Autres pages » des rôles à tableau de bord : repliée, ouverte d'elle-même quand on est sur l'une d'elles.
   const { pathname } = useLocation();
   const others = useMemo(() => {
@@ -223,7 +191,7 @@ export default function Sidebar({ width, collapsed, onToggle, sections, activeTa
     // elle ne relit l'adresse qu'à son ouverture (`onSamePageView`, fourni par le menu des sheets).
     const url = new URL(target, window.location.origin);
     if (url.pathname === window.location.pathname && url.searchParams.get("view") && onSamePageView?.(url.searchParams.get("view"))) return;
-    navigate(target);   // la liste reste ouverte sur la notification
+    navigate(target);
   };
   // Depuis l'île (dev 07/12/2026 : « aucune notion de transition ») : elle se replie d'abord, la page change quand elle
   // est rangée. Le menu, et l'île avec lui, remontent à chaque page : un repli encore en cours serait coupé net.
@@ -268,14 +236,13 @@ export default function Sidebar({ width, collapsed, onToggle, sections, activeTa
   useEffect(() => {
     if (!collapsed) return undefined;
     const onMove = (e) => {
-      if (notifOpen) return; // liste ouverte : le menu reste déplié
       const inside = e.clientX <= (railHovered ? EXPANDED_W : width);
       if (inside !== railHovered) setHover(inside);
     };
     window.addEventListener("mousemove", onMove, { passive: true });
     return () => window.removeEventListener("mousemove", onMove);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [collapsed, width, notifOpen]);
+  }, [collapsed, width]);
 
   // ── Layout réordonnable (drag-and-drop) persistant PAR COMPTE ──
   // Layout perso mis en CACHE localStorage -> appliqué SYNCHRONE au montage : à chaque navigation
@@ -382,24 +349,10 @@ export default function Sidebar({ width, collapsed, onToggle, sections, activeTa
         {header && <div className="sb-header-extra">{header(renderCollapsed)}</div>}
         <IconRow collapsed={renderCollapsed} C={C} onHome={() => navigate(homeRouteFor(apiClient.getUser()?.role))}
           mail={hasMail ? { onClick: mailPanel.toggle, open: mailPanel.open, ref: mailButton } : null} />
-        <NotificationsRow collapsed={renderCollapsed} unread={notifs.unreadCount} open={notifOpen} onToggle={toggleNotifs} />
       </div>
 
-      {/* Menu ⇄ liste des notifications : on entre dans la liste par la droite, on revient au menu par la gauche
-          (notificationMotion.js). Rien ne joue au montage : d'une page à l'autre, ce qui était là reste là. */}
       <div className="sb-level-stage">
-      <AnimatePresence mode="popLayout" initial={false}>
-      {notifOpen ? (
-        <motion.div key="notifs" className="sb-level" variants={levelMotion(1, reduced)} initial="hidden" animate="shown" exit="gone">
-        <NotificationsPanel items={notifs.items} recent={notifs.recent} unreadCount={notifs.unreadCount} total={notifs.total} view={notifs.view} sort={notifs.sort} onSort={notifs.setSort}
-          onView={notifs.setView} onMore={notifs.showMore} loading={notifs.loading} failed={notifs.failed} onRetry={notifs.retry} onOpen={openNotification}
-          onMarkRead={notifs.markRead} onReadAll={notifs.markAllRead} onDismiss={notifs.dismiss} toast={notifs.toast}
-          trash={notifs.trash} trashKnown={notifs.trashKnown} onRestore={notifs.restore} onOpenTrash={notifs.openTrash}
-          onClose={() => { focusIntent.current = "bell"; setNotifOpen(false); }} />
-        </motion.div>
-      ) : (
-      <motion.nav key="menu" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '4px 0' }} className="sb-level ceo-side-scroll"
-        variants={levelMotion(-1, reduced)} initial="hidden" animate="shown" exit="gone">
+      <nav style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '4px 0' }} className="sb-level ceo-side-scroll">
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
           <SortableContext items={ordered.map((s) => 'sec:' + s.key)} strategy={verticalListSortingStrategy}>
             {ordered.map((sec) => (
@@ -421,9 +374,7 @@ export default function Sidebar({ width, collapsed, onToggle, sections, activeTa
             setActiveTab={(id) => { const page = others.items.find((i) => i.id === id); if (page && page.path !== pathname) navigate(page.path); }}
             C={C} darkMode={darkMode} draggable={false} />
         )}
-      </motion.nav>
-      )}
-      </AnimatePresence>
+      </nav>
       </div>
 
       <div style={{ flexShrink: 0 }}>
@@ -446,8 +397,8 @@ export default function Sidebar({ width, collapsed, onToggle, sections, activeTa
       document.body)}
       {hasMail && <MailPanel panel={mailPanel} left={effWidth} darkMode={darkMode} triggerRef={mailButton} />}
       {/* Île des notifications (07/12/2026) : la cloche du haut de page. Elle se déploie sur la même liste que le menu. */}
-      <NotificationIsland items={notifs.items} unreadCount={notifs.unreadCount} loading={!notifs.loaded} hidden={notifOpen} left={width} darkMode={darkMode}
-        panel={islandOpen && !notifOpen} onPanel={toggleIsland}
+      <NotificationIsland items={notifs.items} unreadCount={notifs.unreadCount} loading={!notifs.loaded} left={width} darkMode={darkMode}
+        panel={islandOpen} onPanel={toggleIsland}
         onOpen={openFromIsland} onSettled={(kind) => { if (kind === "pill") leave(); }} onMarkRead={(ids) => notifs.markRead(ids)}>
         <NotificationsPanel island items={notifs.items} recent={notifs.recent} unreadCount={notifs.unreadCount} total={notifs.total} view={notifs.view} sort={notifs.sort} onSort={notifs.setSort}
           onView={notifs.setView} onMore={notifs.showMore} loading={notifs.loading} failed={notifs.failed} onRetry={notifs.retry}
@@ -506,18 +457,13 @@ const HOME_FILLED = (
     <path d="M11.4 3.4a.9.9 0 0 1 1.2 0l3.9 3.3V5a.6.6 0 0 1 .6-.6h1.4a.6.6 0 0 1 .6.6v4.1l2.3 1.9a.8.8 0 0 1-.5 1.4H19v7.4a1.2 1.2 0 0 1-1.2 1.2h-3.6v-5.4a.8.8 0 0 0-.8-.8h-2.8a.8.8 0 0 0-.8.8V21H6.2A1.2 1.2 0 0 1 5 19.8v-7.4H3.1a.8.8 0 0 1-.5-1.4Z" />
   </svg>
 );
-const BUBBLE_FILLED = (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-    <path d="M12 3.6c-5.2 0-9.3 3.4-9.3 7.7 0 2.3 1.2 4.3 3.1 5.7-.2 1.3-.8 2.5-1.6 3.4-.2.3 0 .7.4.7 2-.1 3.8-.8 5-1.9.8.2 1.6.3 2.4.3 5.2 0 9.3-3.4 9.3-7.9S17.2 3.6 12 3.6Z" />
-  </svg>
-);
 
 // Boîte de réception (dev 08/12/2026 : « tu dois le mettre à la place de recherche, qui est inutile actuellement ») :
-// la loupe sort, l'icône de la boîte prend sa place pour les comptes dont le serveur a ouvert la boîte.
+// la loupe sort, l'icône de la boîte prend sa place pour les comptes dont le serveur a ouvert la boîte. La bulle
+// « Discussions », sans action, est retirée (dev 11/12/2026 : « vu qu'elle sert à rien »).
 function IconRow({ collapsed, C, onHome, mail }) {
   const items = [
     { key: 'home',   icon: HOME_FILLED,                 label: 'Accueil', onClick: onHome },
-    { key: 'chat',   icon: BUBBLE_FILLED,               label: 'Discussions' },
     ...(mail ? [{ key: 'mail', icon: <RefIcon name="inbox" size={18} />, label: 'Boîte de réception', onClick: mail.onClick, pressed: mail.open, ref: mail.ref }] : []),
   ];
   return (
