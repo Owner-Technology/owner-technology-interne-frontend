@@ -210,3 +210,16 @@ test('un contrat Owner signé sans fiche compte dans les clients signés', () =>
   const october = computeBoardStats([...ROWS, signedUndeclared], '2026-10', ARR, NOW);
   assert.equal(october.actifs, computeBoardStats(ROWS, '2026-10', ARR, NOW).actifs + 1);
 });
+
+// Départ acté pour une date à venir (dev 11/12/2026) : hors des clients actifs aujourd'hui, encore actif à la fin d'un mois
+// passé avant sa date d'effet.
+test("un départ acté sort des actifs dès qu'il est acté, pas des mois d'avant", () => {
+  const acted = row({ numero_client: 'n°90', etat_manuel: 'Résiliation', etat_date: '2026-12-31',
+    etat_affiche: 'En cours de résiliation', owner_signed_at: '2026-06-01T10:00:00+00:00' });
+  const base = computeBoardStats(ROWS, 'all', ARR, NOW);
+  const s = computeBoardStats([...ROWS, acted], 'all', ARR, NOW);
+  assert.equal(s.actifs, base.actifs);
+  assert.equal(s.meteoSigned, base.meteoSigned);
+  const october = computeBoardStats([...ROWS, acted], '2026-10', ARR, NOW);
+  assert.equal(october.actifs, computeBoardStats(ROWS, '2026-10', ARR, NOW).actifs + 1);
+});

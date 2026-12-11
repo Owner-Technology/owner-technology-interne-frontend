@@ -39,7 +39,7 @@ test("sans état calculé par le serveur, aucun état n'est inventé", () => {
 test('les onglets et les cartes comptent avec l’état du serveur', () => {
   const board = [PAUSE_ENDED, EXIT_PLANNED, EXIT_ACTED, SHEET_SAYS_SIGNED];
   const signed = board.filter((r) => matchesSignedClient(r, displayEtat(r))).map((r) => r.numero_client);
-  assert.deepEqual(signed, ['n°1', 'n°2']);
+  assert.deepEqual(signed, ['n°1']);   // n°2 : résiliation actée pour plus tard, plus comptée (dev 11/12/2026)
   const byState = {};
   for (const r of board) byState[displayEtat(r)] = (byState[displayEtat(r)] || 0) + 1;
   assert.deepEqual(byState, { 'Signé': 1, 'En cours de résiliation': 1, 'Rétractation': 1, 'Pause': 1 });
@@ -63,6 +63,18 @@ test('les clients signés suivent la règle de la feuille Perf.Financière', () 
   // Contrat encore en vol : Owner pas signé, pas un client.
   assert.equal(matchesSignedClient({ is_pending_contract: true, owner_status: 'ongoing' }, 'En cours'), false);
   assert.equal(matchesSignedClient({ is_pending_contract: true, owner_status: 'expired' }, 'Signé'), false);
+});
+
+// Départ acté pour une date à venir (dev 11/12/2026, cas réel : résiliation actée le 24/11, effective le 31/12) : la ligne
+// s'affiche « En cours de résiliation » mais ne compte plus, comme la ligne rouge « Résiliation » de la direction.
+// Un départ seulement annoncé (« en cours de … » posé à la main, orange chez la direction) compte encore.
+test('un départ acté ne compte plus en signé, même avant sa date', () => {
+  const actedLater = { numero_client: 'n°1', etat_manuel: 'Résiliation', etat_date: '2099-12-31', etat_affiche: 'En cours de résiliation' };
+  assert.equal(matchesSignedClient(actedLater, displayEtat(actedLater)), false);
+  for (const etat of ['Rétractation', 'Liquidation', 'Self-Résiliation'])
+    assert.equal(matchesSignedClient({ ...actedLater, etat_manuel: etat }, 'En cours de résiliation'), false, etat);
+  for (const etat of ['En cours de résiliation', 'En cours de rétractation', 'En cours de liquidation'])
+    assert.equal(matchesSignedClient({ numero_client: 'n°1', etat_manuel: etat, etat_affiche: etat }, etat), true, etat);
 });
 
 test("après un changement d'état, la ligne prend l'état renvoyé par le serveur", () => {
