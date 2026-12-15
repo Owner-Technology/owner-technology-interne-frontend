@@ -1,6 +1,6 @@
 import SalesEntryCard from './SalesEntryCard';
 import WeatherCaseComposer from './WeatherCaseComposer';
-import { WEATHER, weatherPresentation, weatherRatingLabel } from '../utils/weatherCase';
+import { weatherPresentation, weatherRatingLabel } from '../utils/weatherCase';
 import { SALES_LEVELS, salesScore } from '../utils/salesAssessment';
 import './integrationWallet.css';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
@@ -167,7 +167,7 @@ function IntegrationWallet({ state, error, busy, pdf, onPdf }) {
       right: entry ? <span className="iw-badge">{current ? `${salesScore(entry.score)}/5 · ${SALES_LEVELS[entry.level]}` : `${salesScore(entry.legacy_score)}/5 · ancienne note`}</span> : null,
       onClick: entry ? () => setOpen((v) => !v) : null },
     obWeather
-      ? { key: 'onboarding', tone: null, tile: WEATHER[ob.weather]?.tile, ink: WEATHER[ob.weather]?.ink, icon: <MeteoIcon score={ob.weather} size={18} color={WEATHER[ob.weather]?.ink} />,
+      ? { key: 'onboarding', tone: null, tile: obWeather.tile, ink: obWeather.ink, icon: <MeteoIcon score={ob.weather} size={18} color={obWeather.ink} />,
           title: 'Météo d’onboarding', sub: [ob.author_name, fmtShort(ob.completed_at)].filter(Boolean).join(' · '), right: <span className="iw-badge">{weatherRatingLabel(ob.weather, ob.weather_context)}</span> }
       : { key: 'onboarding', tone: 'peach', icon: W_ICONS.wait, title: 'Météo d’onboarding', sub: 'À saisir dans « Faire l’onboarding »', right: <span className="iw-badge">En attente</span> },
   ];
@@ -229,7 +229,7 @@ function miniTones(state) {
   const entry = state?.sales_entry;
   const ob = state?.onboarding;
   const entryTone = entry ? (entry.version === 1 ? LEVEL_TONE[entry.level] : 'mist') : 'mist';
-  const meteo = ob?.completed && ob.weather ? WEATHER[ob.weather]?.tile : WALLET_TONES.peach[0];
+  const meteo = (ob?.completed && ob.weather && weatherPresentation(ob.weather, ob.weather_context)?.tile) || WALLET_TONES.peach[0];
   return [WALLET_TONES.sky[0], WALLET_TONES[entryTone][0], meteo];
 }
 // Vente déclarée avant réception des documents (dev 08/12/2026 : « juste un flag, un drapeau qui wave », sans fond) :

@@ -4,7 +4,7 @@ import apiClient from '../services/apiClient';
 import MentionTextarea from './MentionTextarea';
 import { mentionedIds } from '../utils/mentions';
 import { MeteoIcon } from './meteo';
-import { WEATHER, QUALIFICATION_FIELDS, qualificationComplete } from '../utils/weatherCase';
+import { WEATHER, WEATHER_LEVELS, QUALIFICATION_FIELDS, qualificationComplete } from '../utils/weatherCase';
 import './weatherCase.css';
 
 export function WeatherQualification({ context }) {
@@ -50,7 +50,7 @@ export default function WeatherCaseComposer({ onSave, onCancel, requireNote = fa
   useImperativeHandle(controlRef, () => ({ dirty: score!=null, complete, save, reveal }));
   return <section ref={root} className="wc-composer" aria-label="Nouvelle météo client">
     <div className="wc-heading"><span className="wc-symbol"><ClipboardList size={21}/></span><div><h3>Faire le point sur le client</h3><p>À chaque échange avec le client, avant ou après l’onboarding.</p></div></div>
-    <div className="wc-choices" role="group" aria-label="Choisir la météo">{[5,4,3,2,1].map(n => <button type="button" key={n} title={WEATHER[n].description} aria-pressed={score===n} onClick={() => setScore(n)} style={{'--wc-tile':WEATHER[n].tile,'--wc-ink':WEATHER[n].ink}}><MeteoIcon score={n} size={30} color={WEATHER[n].ink}/><strong>{WEATHER[n].label}</strong><small>{n}/5</small></button>)}</div>
+    <div className="wc-choices" role="group" aria-label="Choisir la météo">{WEATHER_LEVELS.map(n => <button type="button" key={n} title={WEATHER[n].description} aria-pressed={score===n} onClick={() => setScore(n)} style={{'--wc-tile':WEATHER[n].tile,'--wc-ink':WEATHER[n].ink}}><MeteoIcon score={n} size={30} color={WEATHER[n].ink}/><strong>{WEATHER[n].label}</strong><small>{n}/5</small></button>)}</div>
     {score && <p className="wc-description" style={{'--wc-tile':WEATHER[score].tile,'--wc-ink':WEATHER[score].ink}}><ArrowDownRight size={16}/>{WEATHER[score].description}</p>}
     {score<=3 && score ? <div className="wc-form"><div className="wc-form-heading"><MessageSquare size={18}/><strong>Qualifier la situation</strong><span>3 champs obligatoires</span></div>{QUALIFICATION_FIELDS.map(([field,label,question]) => <label key={field}>{label}<MentionTextarea value={form[field]} onChange={value=>setForm({...form,[field]:value})} people={people} placeholder={question} rows={2} maxLength={1000}/></label>)}</div> : score ? <label className="wc-note">Commentaire{requireNote ? ' (obligatoire)' : ''}<MentionTextarea value={note} onChange={setNote} people={people} rows={2} placeholder="Contexte utile à partager…" maxLength={4000}/></label> : null}
     {score && <details className="wc-recipients"><summary><Users size={16}/>Mentionner un collègue {tagged.length>0?`(${tagged.length})`:''}</summary><div>{people.map(p=><label key={p.id}><input type="checkbox" checked={tagged.includes(p.id)} onChange={e=>setTagged(e.target.checked?[...tagged,p.id]:tagged.filter(id=>id!==p.id))}/><span>{p.name}<small>{p.group}</small></span></label>)}</div></details>}

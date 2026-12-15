@@ -5,7 +5,7 @@
 .wc-symbol{display:grid;place-items:center;flex-shrink:0;width:42px;height:42px;border-radius:13px;background:light-dark(#e4f0fd, var(--o-blue-bg-d));color:light-dark(#1b6fd0, var(--o-blue-d))}
 .wc-heading h3{margin:0 0 3px;font-size:17px;font-weight:500;letter-spacing:-.01em}
 .wc-heading p{margin:0;font-size:12.5px;color:var(--o-ink-3)}
-.wc-choices{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.wc-choices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .wc-choices button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:106px;padding:16px 6px 14px;border:0;border-radius:16px;background:color-mix(in srgb,var(--wc-tile) 42%,#fff);color:var(--wc-ink);font:inherit;cursor:pointer;transition:background .18s,box-shadow .2s}
 .wc-choices button:hover{background:color-mix(in srgb,var(--wc-tile) 78%,#fff)}
 .wc-choices button>svg{margin-bottom:2px}
@@ -37,7 +37,7 @@
 .wc-composer .wc-primary:disabled{border-color:var(--o-line-soft);background:var(--o-fill);color:#a8a39b;opacity:1}
 .wc-composer button:disabled{opacity:.55;cursor:default}
 .wc-error{font-size:12px;color:light-dark(#c5221f, var(--o-red-d))}
-@media(max-width:560px){.wc-choices{grid-template-columns:repeat(3,minmax(0,1fr))}.wc-heading h3{font-size:15px}}
+@media(max-width:560px){.wc-choices{grid-template-columns:repeat(2,minmax(0,1fr))}.wc-heading h3{font-size:15px}}
 .wc-summary{margin:10px 0;border:1px solid #e4e9e7;border-radius:10px;background:#f8faf9;overflow:hidden}.wc-summary>div{padding:12px 14px}.wc-summary>div+div{border-top:1px solid #e4e9e7}.wc-summary dt{font-size:11px;font-weight:500;color:#65766e;margin-bottom:5px}.wc-summary dd{margin:0;font-size:13px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}.wc-reply-context{padding:10px 12px;border-left:3px solid #648d7d;background:#f0f5f2;font-size:12px;margin-bottom:10px;display:flex;justify-content:space-between;gap:10px}.wc-reply-button{border:0;background:transparent;color:#325c4c;font:inherit;font-size:12px;cursor:pointer;padding:8px 0}.wc-linked-reply{margin-left:20px;border-left:2px solid #e0e9e3;padding-left:12px}
 
 

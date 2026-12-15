@@ -12,7 +12,7 @@ import ContactPeople from '../components/BoardContactPeople.jsx';
 import RefIcon from '../components/shared/icons/RefIcon.jsx';
 import { Barcode, OnboardedPass, OnboardedSeal } from '../components/OnboardingPass.jsx';
 import WeatherCaseComposer, { WeatherQualification } from '../components/WeatherCaseComposer';
-import { WEATHER, weatherPresentation, weatherFilter, weatherRatingLabel } from '../utils/weatherCase';
+import { WEATHER, WEATHER_LEVELS, weatherPresentation, weatherFilter, weatherRatingLabel } from '../utils/weatherCase';
 import { departementLabel } from '../utils/departements';
 import AppointmentConfirmation from "../components/booking/AppointmentConfirmation";
 import LaunchRescheduleModal from "../components/BoardLaunchReschedule";
@@ -1700,7 +1700,7 @@ export default function OptilexBoard({ embed = false }) {
   // Compteurs par bande météo (rouge 1-2 / orange 3 / vert 4-5 / "none" = non noté), calculés
   // sur la base pré-météo -> le nombre affiché sur chaque chip ne bouge pas quand on coche.
   const meteoCounts = useMemo(() => {
-    const c = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, none: 0, [REPECHE_FILTER]: 0 };
+    const c = { 2: 0, 3: 0, 4: 0, 5: 0, none: 0, [REPECHE_FILTER]: 0 };
     for (const r of preMeteoRows) {
       c[weatherFilter(r.meteo_score, r.meteo_context)]++;
       if (r.repeche) c[REPECHE_FILTER]++;   // clients repêchés (dev 17/11/2026), comptés à part des bandes
@@ -2790,7 +2790,7 @@ export default function OptilexBoard({ embed = false }) {
             {/* Météo client : puces directes (demande dev 2026-09-03), multi-sélection = union. */}
             <span className="ob-flabel">Météo</span>
             <div className="ob-fgroup" role="group" aria-label="Météo client">
-              {["5", "4", "3", "2", "1", "none"].map((b, i) => {
+              {[...WEATHER_LEVELS.map(String), "none"].map((b, i) => {
                 const st = b === "none"
                   ? { label: "Non noté", bg: "var(--o-fill)", fg: MUTED, dot: "#d8d3cb" }
                   : { label: WEATHER[b].label, bg: WEATHER[b].bg, fg: WEATHER[b].color, dot: WEATHER[b].color };
