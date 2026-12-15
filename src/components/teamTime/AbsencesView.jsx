@@ -1,8 +1,8 @@
-// Vue « Absences » de « Heures et absences » : le mois, vu par personne.
+// Vue « Indisponibilités » de « Heures et indisponibilités » : le mois, vu par personne.
 //   · en tête, les jours off du mois et les douze mois de l'année de travail (septembre → août) en barres (un clic ouvre le mois) ;
-//   · ce qui attend une décision, avec ses gestes ;
+//   · ce que la direction/RH n'a pas encore vu (« Vu » = accusé de réception, sans validation depuis le 15/12/2026) ;
 //   · le planning : une ligne par personne, une barre continue par absence, de la couleur de son type
-//     (liseré en pointillés tant qu'elle n'est pas validée) ; un clic sur un jour filtre la liste ;
+//     (liseré en pointillés tant qu'elle n'est pas vue) ; un clic sur un jour filtre la liste ;
 //   · la liste du mois ou l'historique d'une année, avec les gestes.
 // Le nom d'une personne ouvre sa fiche. Un nombre de jours écrit pour UNE absence est toujours l'absence entière
 // (absenceSpan) ; la part d'un mois porte le nom du mois.
@@ -134,7 +134,7 @@ export default function AbsencesView({ head, abs, people, today, self, onOpen, o
                   <Num className="fst-fact-value" value={monthPeople} />
                 </div>
                 <div className="fst-fact">
-                  <span className="fst-fact-label">Absents aujourd’hui</span>
+                  <span className="fst-fact-label">Indisponibles aujourd’hui</span>
                   {away.length === 0 ? <span className="fst-fact-value">0</span> : (
                     <span className="tt-faces">
                       {away.slice(0, 5).map((r) => (
@@ -146,7 +146,7 @@ export default function AbsencesView({ head, abs, people, today, self, onOpen, o
                 </div>
                 {review.length > 0 && (
                   <div className="fst-fact">
-                    <span className="fst-fact-label">À valider</span>
+                    <span className="fst-fact-label">À voir</span>
                     <Num className="fst-fact-value" value={review.length} />
                   </div>
                 )}
@@ -160,7 +160,7 @@ export default function AbsencesView({ head, abs, people, today, self, onOpen, o
       {review.length > 0 && (
         <Reveal>
           <Panel>
-            <div className="fst-micro tt-panel-label">À valider<span className="fst-num">{review.length}</span></div>
+            <div className="fst-micro tt-panel-label">À voir<span className="fst-num">{review.length}</span></div>
             <div className="tt-alist">
               {review.map((row, i) => (
                 <div key={rowKey(row)} className="tt-arow" style={{ "--i": Math.min(i, 14) }}>
@@ -189,7 +189,7 @@ export default function AbsencesView({ head, abs, people, today, self, onOpen, o
               <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher" aria-label="Rechercher une personne" />
             </label>
           </div>}
-          {persons.length === 0 ? <Empty boxed>{needle || pole ? "Aucune absence pour ce filtre." : `Aucune absence en ${monthLabel(month)}.`}</Empty> : (
+          {persons.length === 0 ? <Empty boxed>{needle || pole ? "Aucune indisponibilité pour ce filtre." : `Aucune indisponibilité en ${monthLabel(month)}.`}</Empty> : (
             <div className="tt-plan" style={{ "--days": days.length }}>
               <div className="tt-plan-row tt-plan-head">
                 <span className="tt-plan-name" />
@@ -244,7 +244,7 @@ export default function AbsencesView({ head, abs, people, today, self, onOpen, o
               {["declared", "approved", "pending", "rejected"].map((s) => <option key={s} value={s}>{STATUSES[s]}</option>)}
             </select>
           </div>
-          {listed.length === 0 ? <Empty boxed>{history ? `Aucune absence passée en ${yearLabel(pastYear)}.` : day ? `Aucune absence le ${longDay(day).toLowerCase()}.` : "Aucune absence à afficher."}</Empty> : (
+          {listed.length === 0 ? <Empty boxed>{history ? `Aucune indisponibilité passée en ${yearLabel(pastYear)}.` : day ? `Aucune indisponibilité le ${longDay(day).toLowerCase()}.` : "Aucune indisponibilité à afficher."}</Empty> : (
             <div className="tt-alist">
               {listed.slice(0, limit).map((row, i) => (
                 <div key={rowKey(row)} className="tt-arow" style={{ "--i": Math.min(i, 14) }}>

@@ -188,7 +188,7 @@ function Popover({ ev, rect, view, T, dark, onClose, onOpenLead, canOpenLead, on
     && ['upcoming', 'to_qualify', 'no_show'].includes(ev.outcome));
   const assigned = ev.assigned?.state === 'assigned' ? ev.assigned.name
     : ev.assigned?.state === 'archived' ? 'Lead archivé' : ev.assigned ? 'Non affecté' : null;
-  const kindLabel = isRdv ? `Rendez-vous ${rdvLabel(ev)}` : ev.kind === 'callback' ? 'À rappeler' : ev.kind === 'absence' ? 'Absence' : 'Google Agenda';
+  const kindLabel = isRdv ? `Rendez-vous ${rdvLabel(ev)}` : ev.kind === 'callback' ? 'À rappeler' : ev.kind === 'absence' ? 'Indisponibilité' : 'Google Agenda';
   const pill = (bg, fg) => ({
     display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 14px', borderRadius: 999, border: 'none',
     background: bg, color: fg, fontSize: 13, fontWeight: 500, fontFamily: 'inherit', cursor: 'pointer', textDecoration: 'none',
@@ -437,7 +437,7 @@ export default function InternalCalendar({ view = 'sales', C, darkMode = false, 
     { label: 'No-show', color: OUTCOME.no_show.color, hatch: true },
     !byDay && { label: 'À rappeler', color: CALLBACK_COLOR },
     view === 'sales' && { label: 'Google Agenda', color: darkMode ? GOOGLE_COLOR_DARK : GOOGLE_COLOR },
-    !byDay && { label: 'Absence', color: ABSENCE_COLOR, absence: true },
+    !byDay && { label: 'Indisponibilité', color: ABSENCE_COLOR, absence: true },
     { label: 'Honoré', mark: 'held' },
     { label: 'À qualifier', mark: 'to_qualify' },
     byDay && { label: 'À relancer par moi', mark: 'mine' },

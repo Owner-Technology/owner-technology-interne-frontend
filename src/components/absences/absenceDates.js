@@ -1,27 +1,33 @@
 // Date-only arithmetic deliberately uses UTC: no DST or browser-timezone drift.
 import { isHoliday } from "../../utils/frenchHolidays.js";
-// Libellés de tous les types connus. `conge` y reste pour que les absences déjà
+// Libellés de tous les types connus. `conge` y reste pour que les indisponibilités déjà
 // enregistrées (historique, planning, tooltips) gardent leur libellé.
+// RH 15/12/2026 : l'équipe est prestataire, pas salariée : ni « maladie » ni « absence », on parle
+// d'indisponibilité. « Maladie » ne se déclare plus et ne s'affiche plus ; les anciennes lignes
+// `maladie` se lisent « Indisponibilité », comme `absence`.
 export const TYPES = {
   conge: "Congé vacances",
-  maladie: "Maladie",
-  absence: "Absence",
+  maladie: "Indisponibilité",
+  absence: "Indisponibilité",
   autre: "Autre",
 };
-// Types proposés à la déclaration : pas de congé vacances, l'équipe est
-// entièrement prestataire.
+// Le type d'une ligne tel qu'il se montre (couleur, pictogramme) : une ancienne « maladie » est une indisponibilité.
+export const shownType = (type) => (type === "maladie" ? "absence" : type);
+// Types proposés à la déclaration : pas de congé vacances (l'équipe est entièrement prestataire), plus de maladie.
 export const DECLARABLE_TYPES = Object.fromEntries(
-  Object.entries(TYPES).filter(([type]) => type !== "conge"),
+  Object.entries(TYPES).filter(([type]) => type !== "conge" && type !== "maladie"),
 );
 export const PERIODS = {
   full: "Journée entière",
   am: "Matin",
   pm: "Après-midi",
 };
+// Plus de validation (RH 15/12/2026) : une déclaration est effective tout de suite ; « Vu » est l'accusé de réception
+// de la direction/RH (`validated_at` côté serveur).
 export const STATUSES = {
   pending: "En attente",
-  declared: "Déclarée",
-  approved: "Validée",
+  declared: "Non vue",
+  approved: "Vue",
   rejected: "Refusée",
   cancelled: "Annulée",
 };

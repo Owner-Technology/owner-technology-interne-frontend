@@ -160,7 +160,7 @@ export default function TeamTime({ embed = false }) {
         setReview(waiting.filter(isReview).sort(newestFirst));
         setYears((prev) => ({ ...prev, ...Object.fromEntries(byYear) }));
       })
-      .catch((e) => { if (alive) setAbsError(e?.message || "Impossible de charger les absences."); });
+      .catch((e) => { if (alive) setAbsError(e?.message || "Impossible de charger les indisponibilités."); });
     return () => { alive = false; };
   }, [allowed, today, wantedKey, revision]);
   useEffect(() => {
@@ -194,14 +194,14 @@ export default function TeamTime({ embed = false }) {
   const waiting = review?.length || 0;
   const views = [
     { key: "equipe", label: "Équipe" },
-    { key: "absences", label: <>Absences{waiting > 0 && <span className="tt-seg-count" title={`${waiting} à valider`}>{waiting}</span>}</> },
+    { key: "absences", label: <>Indisponibilités{waiting > 0 && <span className="tt-seg-count" title={`${waiting} à voir`}>{waiting}</span>}</> },
   ];
   const head = (controls) => (
     <header className="fst-head tt-head">
       <Segmented options={views} value={view} onChange={show} label="Vue" />
       <div className="fst-period">
         {controls}
-        <button type="button" className="fst-btn is-dark" onClick={() => setDialog(true)}><Plus size={15} />Déclarer une absence</button>
+        <button type="button" className="fst-btn is-dark" onClick={() => setDialog(true)}><Plus size={15} />Déclarer une indisponibilité</button>
       </div>
     </header>
   );

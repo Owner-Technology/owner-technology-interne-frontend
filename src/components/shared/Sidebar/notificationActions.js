@@ -15,7 +15,7 @@ export const actionOf = (n) => {
   if (n.type === "owner_rating_regression") return { target, label: "Voir la météo", Icon: TrendingDown };
   if (CLIENT_NOTIFICATION_TYPES.includes(n.type)) return { target, label: "Voir le client", Icon: User };
   if (n.type === "pool_lead") return { target, label: "Voir le pool", Icon: FileText };
-  if (n.type === "absence_declared") return { target, label: "Voir les absences", Icon: FileText };
+  if (n.type === "absence_declared") return { target, label: "Voir les indisponibilités", Icon: FileText };
   if (n.type === "perf_alert") return { target, label: "Voir les KPI", Icon: TrendingDown };
   if (n.type === "ticket") return { target, label: "Voir le ticket", Icon: FileText };
   return { target, label: "Ouvrir", Icon: FileText };

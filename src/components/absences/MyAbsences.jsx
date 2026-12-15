@@ -56,8 +56,8 @@ export default function MyAbsences({ onChanged }) {
   return (
     <section className="fst-card pf-card">
       <div className="fst-card-head">
-        <h3 className="fst-card-title">Mes absences</h3>
-        <button type="button" className="fst-btn is-dark" onClick={() => setDialog(true)}><Plus size={15} />Déclarer une absence</button>
+        <h3 className="fst-card-title">Mes indisponibilités</h3>
+        <button type="button" className="fst-btn is-dark" onClick={() => setDialog(true)}><Plus size={15} />Déclarer une indisponibilité</button>
       </div>
       {error && (
         <div className="fst-error" role="alert" style={{ marginBottom: rows ? 14 : 0 }}>
@@ -65,7 +65,7 @@ export default function MyAbsences({ onChanged }) {
         </div>
       )}
       {!rows ? (!error && <div className="fst-skel" aria-hidden="true" style={{ height: 64 }} />) : rows.length === 0 ? (
-        <Empty>Aucune absence à venir</Empty>
+        <Empty>Aucune indisponibilité à venir</Empty>
       ) : (
         <div className="tt-alist pf-alist">
           <AnimatePresence initial={false}>
