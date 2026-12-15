@@ -4,6 +4,7 @@ import { CheckCheck, History } from "lucide-react";
 import { createCalculator, money, ZERO } from "./calculation.js";
 import { emptyDraft, parseDraft, statementModel } from "./model.js";
 import {
+  addMonths,
   auditDetail,
   auditValue,
   baseCaption,
@@ -57,6 +58,8 @@ import { TeamList } from "./TeamList.jsx";
 import { PersonCalc, PersonHero } from "./PersonCard.jsx";
 import { personFigures } from "./ticket.js";
 import { SaleChoice } from "./SaleChoice.jsx";
+import { ReconcileView } from "./Reconcile.jsx";
+import { cutoffKey, cutoffsOf, paidOutOf, tiedToTier } from "./reconcile.js";
 import { payslipOf } from "./payslip.js";
 import { SalesTable } from "./SalesTable.jsx";
 import { TeamShareTable } from "./TeamShareTable.jsx";
@@ -134,6 +137,9 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
   const team = useMemo(() => teamRows(source, draft, period), [source, draft, period]);
   const totals = useMemo(() => teamTotals(team), [team]);
   const [person, setPerson] = useState(() => team[0]?.person ?? null);
+  // Vue de la page : les écarts avec le payé (dès qu'un montant payé existe pour le mois ouvert), ou les relevés.
+  const [view, setView] = useState(() => (team.some((r) => paidOutOf(statementSettings(r.statement, loaded.draft))) ? "gaps" : "statements"));
+  const [gapBusy, setGapBusy] = useState(null);
   const row = team.find((r) => r.person === person) || team[0];
   const statement = row.statement;
   const monthText = monthLabel(period);
@@ -332,13 +338,16 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
     d.settings?.[statement.id]?.tierValidate ?? null]);
   // Envoie l'état complet suivant + l'entrée d'audit ; le brouillon affiché
   // devient celui renvoyé par le serveur. Une seule écriture à la fois.
-  async function commit(next, action, detail, before, after) {
+  // options.target : le relevé (ou le réglage du mois) que l'écriture concerne, quand ce n'est pas la personne ouverte ;
+  // options.reload : le serveur applique le réglage (arrêt de la paie, alignement), la source est relue.
+  async function commit(next, action, detail, before, after, options = {}) {
+    const target = options.target || statement;
     if (blockingError) {
       notify("Rechargez cette page avant de continuer.");
       return false;
     }
     if (saving.current) return false;
-    const item = { id: crypto.randomUUID(), at: new Date().toISOString(), statementId: statement.id, person: statement.person, action, detail, before, after };
+    const item = { id: crypto.randomUUID(), at: new Date().toISOString(), statementId: target.id, person: target.person, action, detail, before, after };
     saving.current = true;
     try {
       const response = await saveDraft({ expected_revision: draft.revision, changes: next.changes, settings: next.settings, audit_item: item });
@@ -350,7 +359,7 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
       // Un choix sur une vente (ou leur remise à zéro) est appliqué par le serveur : la source est relue aussi.
       const modeOf = (d) => d.settings?.[statement.id]?.tierMode ?? null;
       if ((statement.tier?.reached && tierInputs(next) !== tierInputs(draft)) || saleChoicesOf(next) !== saleChoicesOf(draft)
-        || modeOf(next) !== modeOf(draft)) {
+        || modeOf(next) !== modeOf(draft) || cutoffsOf(next) !== cutoffsOf(draft) || options.reload) {
         try {
           const data = await reload();
           setDraft(parseDraft(data.draft));
@@ -458,6 +467,75 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
       notify("Choix enregistré, calcul mis à jour");
     }
     return saved;
+  }
+  // ── Écarts avec le payé ──
+  // Montant payé à la personne pour le mois (« paidOut » de son relevé) ; null = retiré.
+  async function savePaidOut(r, text) {
+    const current = draft.settings[r.statement.id] || {};
+    const { paidOut: _previous, ...rest } = current;
+    setGapBusy(r.person);
+    try {
+      await commit({ ...draft, settings: { ...draft.settings, [r.statement.id]: text == null ? rest : { ...rest, paidOut: text } } },
+        "Montant payé", text == null ? "Retiré" : `${text.replace(".", ",")} €`, current.paidOut ?? null, text, { target: r.statement });
+    } finally {
+      setGapBusy(null);
+    }
+  }
+  // Arrêt de la paie du mois : dernier jour dont les paiements comptent (« paie:<mois> ») ; null = fin du mois.
+  async function saveCutoff(day) {
+    const key = cutoffKey(period), nextSettings = { ...draft.settings };
+    if (day) nextSettings[key] = { cutoff: day };
+    else delete nextSettings[key];
+    setGapBusy("cutoff");
+    try {
+      await commit({ ...draft, settings: nextSettings }, "Arrêt de la paie", day ? `${dayMonthLabel(day)}` : "Fin du mois",
+        draft.settings[key]?.cutoff ?? null, day, { target: { id: key, person: "" } });
+    } finally {
+      setGapBusy(null);
+    }
+  }
+  // Lignes d'un écart rendues à leur mois : une vente (ou une part d'équipe) comptée par le calcul et pas par la paie
+  // part au mois suivant, l'inverse revient dans ce mois. Ce qui tient au palier passe le relevé « au paiement du
+  // client » ; si la paie a versé toutes ses ventes du mois pas encore payées, le palier est appliqué (la part du head
+  // reste au mois du paiement, comme dans la paie).
+  async function alignGap(r, lines) {
+    const next = addMonths(period, 1), nextSettings = { ...draft.settings };
+    const early = lines.filter((l) => l.move === "in" && l.kind === "own" && l.signedMonth === period);
+    const validateAll = early.length > 0 && !!r.statement.tier?.reached && early.length === r.heldOwn;
+    let paidMode = false;
+    for (const l of lines) {
+      if (tiedToTier(l, period)) paidMode = true;
+      else if (validateAll && early.includes(l)) continue;
+      else if (l.contractId) nextSettings[`${l.kind === "team" ? "team" : "sale"}:${l.contractId}`] = { choice: "month", month: l.move === "out" ? next : period, reason: "" };
+    }
+    // Palier non versé par la paie : si la prime suffit à le dépasser, c'est qu'elle a compté pour le palier.
+    const own = nextSettings[r.statement.id];
+    if (validateAll) nextSettings[r.statement.id] = { ...own, tierMode: "tier" };
+    else if (paidMode && r.tierBonuses?.clears) nextSettings[r.statement.id] = { ...own, tierBonuses: true };
+    else if (paidMode) nextSettings[r.statement.id] = { ...own, tierMode: "paid" };
+    setGapBusy(r.person);
+    try {
+      await commit({ ...draft, settings: nextSettings }, lines.length > 1 ? "Aligné sur le payé" : SALE_CHOICE_ACTION,
+        lines.map((l) => (l.kind === "tier" ? "Palier" : l.client)).join(", "), null, null, { target: r.statement, reload: true });
+    } finally {
+      setGapBusy(null);
+    }
+  }
+  // « La prime compte pour le palier » pour ce relevé (« tierBonuses », appliqué par le serveur).
+  async function saveTierBonuses(r, value) {
+    const current = draft.settings[r.statement.id] || {};
+    setGapBusy(r.person);
+    try {
+      await commit({ ...draft, settings: { ...draft.settings, [r.statement.id]: { ...current, tierBonuses: value } } },
+        "Palier du mois", value ? "Prime comptée pour le palier" : "Prime hors palier", current, { ...current, tierBonuses: value },
+        { target: r.statement, reload: true });
+    } finally {
+      setGapBusy(null);
+    }
+  }
+  function openStatement(name) {
+    selectPerson(name);
+    setView("statements");
   }
   async function updateSettings(next, action, detail) {
     const saved = await commit({ ...draft, settings: { ...draft.settings, [statement.id]: next } }, action, detail, settings, next);
@@ -575,6 +653,20 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
       <div className={`vr-app vr-embedded ${darkMode ? "vr-dark" : ""}`}>
         <main className="vr-main">
           {(blockingError || saveError) && <div className="vr-error vr-banner" role="alert">{blockingError || saveError}</div>}
+          <div className="vr-views" role="tablist" aria-label="Vue">
+            {[["gaps", "Écarts"], ["statements", "Relevés"]].map(([key, label]) => (
+              <button type="button" role="tab" key={key} aria-selected={view === key} className={view === key ? "active" : ""} onClick={() => setView(key)}>
+                {view === key && <Motion.span layoutId="vr-view-thumb" className="vr-pane-thumb" transition={INDICATOR} />}
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
+          {view === "gaps" ? (
+            <ReconcileView source={source} draft={draft} period={period} month={monthNav} direction={motionState.direction} busy={gapBusy}
+              onPaid={savePaidOut} onCutoff={saveCutoff} onLine={(r, line) => alignGap(r, [line])} onAlign={(r) => alignGap(r, r.explanation.lines)}
+              onTierBonuses={saveTierBonuses}
+              onOpen={openStatement} />
+          ) : (
           <div className="vr-layout">
             <TeamList source={source} period={period} rows={team} totals={totals} selected={row.person} direction={motionState.direction} onSelect={selectPerson} />
             <section className="vr-content">
@@ -692,6 +784,7 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
               )}
             </section>
           </div>
+          )}
         </main>
 
         <AnimatePresence>

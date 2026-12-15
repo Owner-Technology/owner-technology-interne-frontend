@@ -864,3 +864,93 @@ button.vr-line .vr-origin:hover, button.vr-origin:hover { background: var(--vr-a
   .vr-hero-body { grid-template-columns: minmax(0, 1fr); grid-template-areas: "balance" "actions" "bar"; gap: 20px; }
   .vr-hero-body .vr-actions { flex-wrap: wrap; }
 }
+
+/* ── Écarts avec le payé (Reconcile.jsx) : une ligne par personne, calculé, payé, écart ── */
+.vr-views { position: relative; display: inline-flex; padding: 2px; margin-bottom: 16px; border-radius: 13px; background: #ebe8e3; }
+.vr-views button {
+  position: relative; height: 32px; padding: 0 16px; border: 0; border-radius: 11px; background: transparent;
+  color: var(--vr-muted); font-size: 13.5px; font-weight: 450; cursor: pointer;
+}
+.vr-views button > span:not(.vr-pane-thumb) { position: relative; z-index: 1; }
+.vr-views button:hover { color: var(--vr-soft); }
+.vr-views button.active { color: var(--vr-text); font-weight: 500; }
+.vr-views button:focus-visible { outline: 2px solid var(--vr-text); outline-offset: 2px; }
+.vr-dark .vr-views { background: var(--vr-sunken); box-shadow: inset 0 0 0 1px var(--vr-border); }
+
+.vr-recon { display: flex; flex-direction: column; gap: 18px; max-width: 1180px; }
+.vr-recon-head { padding: 24px 28px 22px; }
+.vr-recon-top { display: flex; align-items: flex-end; gap: 40px; flex-wrap: wrap; }
+.vr-recon-score { display: flex; flex-direction: column; gap: 6px; }
+.vr-recon-score strong { display: flex; align-items: baseline; gap: 10px; font-size: 44px; font-weight: 500; letter-spacing: -0.035em; line-height: 1.05; }
+.vr-recon-score small { font-size: 15px; font-weight: 450; letter-spacing: 0; color: var(--vr-soft); }
+.vr-recon-figures { display: flex; gap: 32px; padding-bottom: 5px; }
+.vr-recon-figures .vr-figure { font-size: 12.5px; color: var(--vr-soft); }
+.vr-recon-figures b { font-size: 15px; font-weight: 500; color: var(--vr-text); }
+.vr-recon-tools { display: flex; align-items: center; gap: 10px; margin-left: auto; padding-bottom: 2px; }
+.vr-recon-chevron { color: var(--vr-muted); transition: transform 0.2s cubic-bezier(.22, 1, .36, 1); }
+.vr-action.open .vr-recon-chevron, .vr-recon-chevron.open { transform: rotate(180deg); }
+.vr-recon-days { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; padding-top: 14px; }
+.vr-recon-bar { display: flex; gap: 3px; margin-top: 20px; }
+.vr-recon-bar span { flex: 1; height: 6px; border-radius: 999px; background: var(--vr-sand-strong); transition: background-color 0.35s cubic-bezier(.22, 1, .36, 1); }
+.vr-recon-bar span.same { background: var(--vr-seg-before); }
+
+.vr-recon-table { padding: 6px 0 8px; overflow: hidden; }
+.vr-recon-row {
+  display: grid; grid-template-columns: 30px minmax(200px, 1fr) 132px 132px 132px 62px; align-items: center; column-gap: 14px;
+  padding: 0 24px; min-height: 58px;
+}
+.vr-recon-cols { min-height: 38px; font-size: 11.5px; font-weight: 450; letter-spacing: 0.07em; text-transform: uppercase; color: var(--vr-muted); }
+.vr-recon-cols span { text-align: right; }
+.vr-recon-item { border-top: 1px solid var(--vr-border); background: var(--vr-card); transition: opacity 0.18s ease; }
+.vr-recon-item.busy { opacity: 0.45; }
+.vr-recon-who { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 8px 0; border: 0; background: transparent; color: var(--vr-text); text-align: left; cursor: pointer; }
+.vr-app .vr-recon-who:disabled { cursor: default; opacity: 1; color: var(--vr-text); }
+.vr-recon-days .vr-month-pill.active:hover { background: var(--vr-accent); }
+.vr-recon-table { transition: opacity 0.18s ease; }
+.vr-recon.busy .vr-recon-table, .vr-recon.busy .vr-recon-score, .vr-recon.busy .vr-recon-figures { opacity: 0.45; }
+.vr-recon-who strong { font-size: 13.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.vr-recon-who small { font-size: 12px; color: var(--vr-soft); }
+.vr-recon-who:focus-visible, .vr-recon-paid:focus-visible { outline: 2px solid var(--vr-text); outline-offset: 2px; border-radius: 8px; }
+.vr-recon-amount { font-size: 13.5px; color: var(--vr-text); text-align: right; justify-self: end; }
+.vr-recon-paid {
+  justify-self: end; height: 32px; min-width: 104px; padding: 0 10px; border: 1px solid transparent; border-radius: 9px; background: transparent;
+  color: var(--vr-text); font-size: 13.5px; text-align: right; cursor: text; transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.vr-recon-paid.empty { color: var(--vr-soft); border-color: var(--vr-border-strong); border-style: dashed; text-align: center; cursor: pointer; }
+.vr-recon-paid:hover:not(:disabled) { background: var(--vr-sunken); border-color: var(--vr-border-strong); }
+.vr-recon-input {
+  justify-self: end; width: 118px; height: 32px; padding: 0 10px; border: 1px solid var(--vr-accent); border-radius: 9px; background: var(--vr-card);
+  color: var(--vr-text); font: inherit; font-size: 13.5px; text-align: right; outline: none; box-shadow: var(--vr-focus);
+}
+.vr-recon-input.invalid { border-color: var(--vr-danger); }
+.vr-recon-gap { display: flex; justify-content: flex-end; min-height: 26px; }
+.vr-recon-pill { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px; background: var(--st-waiting-bg); color: var(--st-waiting); font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+.vr-recon-pill.open { background: var(--st-lost-bg); color: var(--st-lost); }
+.vr-recon-same { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: var(--st-paid-bg); color: var(--st-paid); }
+.vr-recon-end { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+
+.vr-recon-detail { padding: 4px 24px 20px 68px; display: flex; flex-direction: column; gap: 16px; }
+.vr-recon-group { display: flex; flex-direction: column; }
+.vr-recon-group > .vr-kicker { padding-bottom: 6px; }
+.vr-recon-line {
+  display: grid; grid-template-columns: minmax(180px, 1.4fr) minmax(130px, 1fr) 110px 190px; align-items: center; column-gap: 14px;
+  min-height: 44px; border-top: 1px solid var(--vr-border);
+}
+.vr-recon-client { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.vr-recon-client strong { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vr-recon-client small, .vr-recon-status { font-size: 12.5px; color: var(--vr-soft); }
+.vr-recon-line .vr-button { justify-self: end; height: 30px; font-size: 12.5px; }
+.vr-recon-tag { justify-self: end; font-size: 12px; color: var(--vr-soft); padding: 0 10px; height: 24px; display: inline-flex; align-items: center; border-radius: 999px; background: var(--vr-accent-soft); }
+.vr-recon-foot { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 10px 16px; }
+.vr-recon-choice { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; font-size: 13px; color: var(--vr-text); }
+.vr-recon-choice span { margin-right: 6px; }
+.vr-recon-choice .vr-month-pill.active:hover { background: var(--vr-accent); }
+.vr-recon-none { margin: 0; font-size: 13px; color: var(--vr-soft); }
+@media (max-width: 1040px) {
+  .vr-recon-row { grid-template-columns: 30px minmax(120px, 1fr) 104px 112px 104px 56px; column-gap: 8px; padding: 0 14px; }
+  .vr-recon-detail { padding-left: 14px; padding-right: 14px; }
+  .vr-recon-line { grid-template-columns: minmax(120px, 1fr) 110px 92px; row-gap: 4px; padding: 8px 0; }
+  .vr-recon-line .vr-button, .vr-recon-tag { grid-column: 1 / -1; justify-self: start; }
+  .vr-recon-tools { margin-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .vr-recon-bar span, .vr-recon-chevron, .vr-recon-item { transition: none; } }

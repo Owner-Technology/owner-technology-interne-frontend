@@ -1,0 +1,257 @@
+// Écarts du mois avec le montant payé (dev 15/12/2026 : « during the call, we see the page and we already see the gap
+// and why there is that gap […] "this one, we don't consider it this month. We consider it the next month" »).
+// Une ligne par personne : calculé, payé, écart ; l'écart s'ouvre sur les ventes qui le font, au centime.
+// Mouvement :
+// - arrivée, une fois : les lignes montent de 8 px en cascade (22 ms, 14 au plus) ;
+// - un écart qui tombe à zéro : sa pastille devient une coche, la ligne glisse vers les identiques (FLIP), son segment
+//   de la barre passe au vert ; les montants roulent d'une valeur à l'autre ;
+// - le détail d'une personne et les jours de l'arrêt de paie s'ouvrent en hauteur ;
+// - « La prime compte pour le palier » : la pastille choisie se remplit, les lignes du palier quittent l'écart.
+// Mouvement réduit : aucun déplacement, les valeurs changent dans l'image.
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion as Motion, useReducedMotion } from "framer-motion";
+import { ArrowUpRight, CalendarDays, Check, ChevronDown } from "lucide-react";
+import { money, ZERO } from "./calculation.js";
+import { FLIP, GLIDE, SPRING_UI } from "./motion.js";
+import { addMonths, dayMonthLabel, monthName } from "./presentation.js";
+import { ProfileAvatar } from "./profileAvatar.jsx";
+import { cutoffOf, reconcileRows, reconcileSummary, tiedToTier } from "./reconcile.js";
+import { Collapse, Roll } from "./transitions.jsx";
+import { IconButton } from "./ui.jsx";
+
+const signed = (amount) => (amount.n > 0n ? `+${money(amount)}` : money(amount).replace(/^-/, "−"));
+const shortDay = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
+// « 2 paiements du 30/11 », « Palier non versé », « Toutes ses ventes du mois versées » : la raison de l'écart, lue dans
+// ses lignes.
+function causeOf(row, period) {
+  const { explanation } = row;
+  if (explanation.rest) return "Sans explication";
+  const parts = [];
+  const late = explanation.lines.filter((l) => l.move === "out" && !tiedToTier(l, period));
+  const days = [...new Set(late.map((l) => l.paidOn))].sort().reverse();
+  if (late.length) {
+    const count = plural(late.length, "paiement", "paiements");
+    parts.push(days.length === 1 ? `${count} du ${shortDay(days[0])}` : `${count}, du ${shortDay(days.at(-1))} au ${shortDay(days[0])}`);
+  }
+  if (explanation.lines.some((l) => tiedToTier(l, period))) parts.push("Palier non versé");
+  const more = explanation.lines.filter((l) => l.move === "in");
+  const early = more.filter((l) => l.kind === "own" && l.signedMonth === period);
+  const all = early.length > 0 && !!row.statement.tier?.reached && early.length === row.heldOwn;
+  if (all) parts.push("Toutes ses ventes du mois versées");
+  const others = all ? more.length - early.length : more.length;
+  if (others) parts.push(`${more.every((l) => l.kind === "own") ? plural(others, "vente", "ventes") : plural(others, "ligne", "lignes")} en plus`);
+  if (row.tierBonuses?.chosen && row.tierBonuses.value) parts.push("Prime comptée pour le palier");
+  return parts.join(", ");
+}
+const statusOf = (line) =>
+  line.kind === "tier" ? "Complément de palier" : line.paidOn ? `Payée le ${shortDay(line.paidOn)}` : "Pas encore payée";
+
+export function ReconcileView({ source, draft, period, month, direction, busy, onPaid, onCutoff, onLine, onAlign, onTierBonuses, onOpen }) {
+  const reduce = useReducedMotion();
+  const rows = useMemo(() => reconcileRows(source, draft, period), [source, draft, period]);
+  const summary = useMemo(() => reconcileSummary(rows), [rows]);
+  // Mois sans montant payé : le total calculé de l'équipe, en attendant la saisie.
+  const calculated = useMemo(() => rows.reduce((sum, r) => (r.total ? sum.add(r.total) : sum), ZERO), [rows]);
+  const [open, setOpen] = useState(null);
+  const [picking, setPicking] = useState(false);
+  const cutoff = cutoffOf(draft, period);
+  const lastDay = new Date(Number(period.slice(0, 4)), Number(period.slice(5, 7)), 0).getDate();
+  const days = Array.from({ length: 7 }, (_, i) => `${period}-${String(lastDay - 6 + i).padStart(2, "0")}`);
+  const chosen = cutoff || days.at(-1);
+  // Barre : un segment par personne comparée, dans un ordre qui ne bouge pas (le nom), pour que la teinte change sur place.
+  const segments = useMemo(() => rows.filter((r) => r.gap).sort((a, b) => a.name.localeCompare(b.name, "fr")), [rows]);
+  // Cascade d'arrivée une seule fois ; ensuite les lignes ne font que glisser vers leur rang.
+  const arrived = useRef(false);
+  useEffect(() => { arrived.current = true; }, []);
+  const expanded = rows.some((r) => r.person === open) ? open : null;
+
+  return (
+    <div className={`vr-recon ${busy === "cutoff" ? "busy" : ""}`}>
+      <section className="vr-card vr-recon-head" aria-label="Écarts avec le payé">
+        <div className="vr-recon-top">
+          {summary.compared ? (
+            <>
+              <div className="vr-recon-score">
+                <span className="vr-kicker">Identiques au payé</span>
+                <strong className="vr-num">
+                  <Roll id={`${summary.same}`} direction={direction}>{summary.same}</Roll>
+                  <small>sur {summary.compared}</small>
+                </strong>
+              </div>
+              <div className="vr-recon-figures">
+                <span className="vr-figure">Calculé <b className="vr-num">{money(summary.total)}</b></span>
+                <span className="vr-figure">Payé <b className="vr-num">{money(summary.paid)}</b></span>
+                <span className="vr-figure">Écart <b className="vr-num">{signed(summary.gap)}</b></span>
+              </div>
+            </>
+          ) : (
+            <div className="vr-recon-score">
+              <span className="vr-kicker">Calculé, {plural(rows.length, "personne", "personnes")}</span>
+              <strong className="vr-num"><Roll id={money(calculated)} direction={direction}>{money(calculated)}</Roll></strong>
+            </div>
+          )}
+          <div className="vr-recon-tools">
+            {month}
+            <button type="button" className={`vr-action ${picking ? "open" : ""}`} aria-expanded={picking} onClick={() => setPicking((v) => !v)}>
+              <CalendarDays size={15} />
+              <span>Paiements jusqu’au {dayMonthLabel(chosen)}</span>
+              <ChevronDown size={14} className="vr-recon-chevron" />
+            </button>
+          </div>
+        </div>
+        <Collapse open={picking}>
+          <div className="vr-recon-days" role="group" aria-label="Dernier jour de paiement compté dans la paie du mois">
+            {days.map((day) => (
+              <button type="button" key={day} className={`vr-month-pill ${day === chosen ? "active" : ""}`} disabled={!!busy}
+                aria-pressed={day === chosen} onClick={() => day !== chosen && onCutoff(day === days.at(-1) ? null : day)}>
+                {dayMonthLabel(day)}
+              </button>
+            ))}
+          </div>
+        </Collapse>
+        {segments.length > 0 && (
+          <div className="vr-recon-bar" aria-hidden="true">
+            {segments.map((r) => <span key={r.person} className={r.explanation.same ? "same" : "gap"} title={r.name} />)}
+          </div>
+        )}
+      </section>
+
+      <section className="vr-card vr-recon-table" aria-label="Une ligne par personne">
+        <div className="vr-recon-row vr-recon-cols" aria-hidden="true">
+          <span /><span /><span>Calculé</span><span>Payé</span><span>Écart</span><span />
+        </div>
+        {rows.map((r, i) => {
+          // Une ligne identique reste ouvrable si le palier y a été choisi à la main : on peut revenir dessus.
+          const isOpen = expanded === r.person, canOpen = !!r.gap && (!r.explanation.same || !!r.tierBonuses?.chosen);
+          const cause = canOpen ? causeOf(r, period) : "";
+          return (
+            <Motion.div key={r.person} layout={reduce ? false : "position"} className={`vr-recon-item ${busy === r.person ? "busy" : ""}`}
+              initial={arrived.current || reduce ? false : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0, transition: { ...GLIDE, duration: 0.3, delay: Math.min(i, 14) * 0.022 } }}
+              transition={{ layout: FLIP }}>
+              <div className="vr-recon-row">
+                <ProfileAvatar source={source} person={r.person} />
+                <button type="button" className="vr-recon-who" aria-expanded={canOpen ? isOpen : undefined} disabled={!canOpen}
+                  onClick={() => setOpen(isOpen ? null : r.person)}>
+                  <strong>{r.name}</strong>
+                  {cause && <small>{cause}</small>}
+                </button>
+                <span className="vr-num vr-recon-amount">{r.total ? <Roll id={money(r.total)} direction={direction} align="end">{money(r.total)}</Roll> : "—"}</span>
+                <PaidCell row={r} disabled={!!busy} onSave={(text) => onPaid(r, text)} />
+                <GapCell row={r} />
+                <span className="vr-recon-end">
+                  {canOpen && <ChevronDown size={15} className={`vr-recon-chevron ${isOpen ? "open" : ""}`} aria-hidden="true" />}
+                  <IconButton label={`Ouvrir le relevé de ${r.name}`} onClick={() => onOpen(r.person)}><ArrowUpRight size={15} /></IconButton>
+                </span>
+              </div>
+              <Collapse open={isOpen && canOpen}>
+                {canOpen && <GapLines row={r} period={period} disabled={!!busy} onLine={onLine} onAlign={onAlign} onTierBonuses={onTierBonuses} />}
+              </Collapse>
+            </Motion.div>
+          );
+        })}
+      </section>
+    </div>
+  );
+}
+
+// Écart : pastille signée, ou coche quand le calculé vaut le payé ; l'une remplace l'autre sur place.
+function GapCell({ row }) {
+  const reduce = useReducedMotion();
+  if (!row.gap) return <span className="vr-recon-gap" />;
+  const same = row.explanation.same;
+  const pop = reduce ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } }
+    : { initial: { opacity: 0, scale: 0.9 }, animate: { opacity: 1, scale: 1 }, exit: { opacity: 0, scale: 0.9, transition: { duration: 0.12 } } };
+  return (
+    <span className="vr-recon-gap">
+      <AnimatePresence mode="popLayout" initial={false}>
+        {same ? (
+          <Motion.span key="same" className="vr-recon-same" {...pop} transition={SPRING_UI} aria-label="Identique"><Check size={13} strokeWidth={2.4} /></Motion.span>
+        ) : (
+          <Motion.span key="gap" className={`vr-recon-pill vr-num ${row.explanation.rest ? "open" : ""}`} {...pop} transition={SPRING_UI}>{signed(row.gap)}</Motion.span>
+        )}
+      </AnimatePresence>
+    </span>
+  );
+}
+
+// Montant payé : se saisit sur place (Entrée enregistre, Échap annule) ; vide = retiré.
+function PaidCell({ row, disabled, onSave }) {
+  const [text, setText] = useState(null);
+  const [invalid, setInvalid] = useState(false);
+  const left = useRef(false);   // Échap : la saisie est abandonnée, la perte de focus n'enregistre pas
+  const shown = row.paid ? money(row.paid) : null;
+  if (text == null)
+    return (
+      <button type="button" className={`vr-recon-paid vr-num ${shown ? "" : "empty"}`} disabled={disabled} title="Modifier le montant payé"
+        aria-label={`Montant payé à ${row.name} : ${shown || "à saisir"}`}
+        onClick={() => { left.current = false; setInvalid(false); setText(row.paid ? row.paid.toFixed(2).replace(".", ",") : ""); }}>
+        {shown || "Saisir"}
+      </button>
+    );
+  const submit = () => {
+    const clean = text.replace(/[\s\u00a0\u202f€]/g, "").replace(",", ".");
+    if (clean && !/^\d+(\.\d{1,2})?$/.test(clean)) return setInvalid(true);
+    const next = clean ? Number(clean).toFixed(2) : null;
+    setText(null);
+    if (next !== (row.paid ? row.paid.toFixed(2) : null)) onSave(next);
+  };
+  return (
+    <input autoFocus className={`vr-recon-input vr-num ${invalid ? "invalid" : ""}`} inputMode="decimal" aria-label={`Montant payé à ${row.name}`}
+      aria-invalid={invalid || undefined} value={text} onChange={(e) => { setInvalid(false); setText(e.target.value); }}
+      onBlur={() => { if (!left.current) submit(); }}
+      onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { left.current = true; setText(null); } }} />
+  );
+}
+
+// Les lignes qui font l'écart : ce que le calcul compte et que la paie n'a pas versé, puis l'inverse.
+function GapLines({ row, period, disabled, onLine, onAlign, onTierBonuses }) {
+  const { lines, rest } = row.explanation;
+  const prime = row.tierBonuses;
+  const next = monthName(addMonths(period, 1), period), current = monthName(period, period);
+  const groups = [["out", "Dans le calcul, pas dans le payé"], ["in", "Dans le payé, pas dans le calcul"]]
+    .map(([move, label]) => ({ move, label, lines: lines.filter((l) => l.move === move) })).filter((g) => g.lines.length);
+  return (
+    <div className="vr-recon-detail">
+      {rest !== 0 && <p className="vr-recon-none">Aucune combinaison de lignes ne fait cet écart.</p>}
+      {groups.map((g) => (
+        <div key={g.move} className="vr-recon-group">
+          <span className="vr-kicker">{g.label}</span>
+          {g.lines.map((l) => (
+            <div key={`${l.kind}:${l.ref}`} className="vr-recon-line">
+              <span className="vr-recon-client">
+                <strong>{l.kind === "tier" ? "Palier" : l.client}</strong>
+                {l.kind === "team" && <small>Part d’équipe{l.seller ? `, vente de ${l.seller}` : ""}</small>}
+              </span>
+              <span className="vr-recon-status">{statusOf(l)}</span>
+              <span className="vr-num vr-recon-amount">{g.move === "out" ? "−" : "+"}{money(l.amount)}</span>
+              {tiedToTier(l, period) ? <span className="vr-recon-tag">Palier</span> : (
+                <button type="button" className="vr-button" disabled={disabled} onClick={() => onLine(row, l)}>
+                  Compter en {g.move === "out" ? next : current}
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      ))}
+      {(lines.length > 0 || prime) && (
+        <div className="vr-recon-foot">
+          {prime && (
+            <div className="vr-recon-choice" role="group" aria-label="La prime compte pour le palier">
+              <span>La prime compte pour le palier</span>
+              {[[true, "Oui"], [false, "Non"]].map(([value, label]) => (
+                <button type="button" key={label} className={`vr-month-pill ${prime.value === value ? "active" : ""}`}
+                  aria-pressed={prime.value === value} disabled={disabled}
+                  onClick={() => { if (prime.value !== value) onTierBonuses(row, value); }}>{label}</button>
+              ))}
+            </div>
+          )}
+          {lines.length > 0 && (
+            <button type="button" className="vr-button primary" disabled={disabled} onClick={() => onAlign(row)}>Aligner sur le payé</button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
