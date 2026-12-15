@@ -114,9 +114,9 @@ function Body({ id, person, info, rows, yearNum, today, periodTitle, mode, serie
       </section>
 
       <section className="tt-block">
-        <h4 className="fd-block-title"><CalendarOff size={16} strokeWidth={1.7} />Absences{mine.length > 0 && <span className="tt-block-count fst-num">{mine.length}</span>}</h4>
+        <h4 className="fd-block-title"><CalendarOff size={16} strokeWidth={1.7} />Indisponibilités{mine.length > 0 && <span className="tt-block-count fst-num">{mine.length}</span>}</h4>
         <div className="tt-block-body">
-          {mine.length === 0 ? <Empty boxed>Aucune absence en {yearLabel(yearNum)}.</Empty> : mine.map((row) => {
+          {mine.length === 0 ? <Empty boxed>Aucune indisponibilité en {yearLabel(yearNum)}.</Empty> : mine.map((row) => {
             const inYear = row.kind === "absence" ? daysWithin(row, first, last, row.working_days) : null;
             const whole = absenceSpan(row, row.working_days).days;
             return (

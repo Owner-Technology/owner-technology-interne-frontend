@@ -47,7 +47,7 @@ export function Spark({ cells, max, today, rows, labels = false }) {
         const now = c.days ? c.days.includes(today) : c.day === today;
         const empty = c.beforeStart || (c.future && !c.vacAll);
         const share = c.vacAll ? 1 : Math.min(1, (c.hours || 0) / (max || 1));
-        const title = `${c.title || c.label} · ${c.beforeStart ? "avant l’arrivée" : c.vacAll ? "absent" : c.future ? "à venir" : fmtH(c.hours || 0)}`;
+        const title = `${c.title || c.label} · ${c.beforeStart ? "avant l’arrivée" : c.vacAll ? "indisponible" : c.future ? "à venir" : fmtH(c.hours || 0)}`;
         return (
           <div key={c.key} title={title} data-now={now || undefined}>
             {labels && <b className="fst-num">{empty || c.vacAll ? "" : c.hours ? fmtH(c.hours) : "–"}</b>}

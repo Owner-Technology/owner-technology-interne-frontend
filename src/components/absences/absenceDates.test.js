@@ -11,14 +11,14 @@ import {
   absenceSpan,
   daysWithin,
   spanLabel,
+  shownType,
 } from "./absenceDates.js";
-test("pas de congé vacances à la déclaration, mais les anciennes absences gardent leur libellé", () => {
-  assert.deepEqual(Object.keys(DECLARABLE_TYPES), [
-    "maladie",
-    "absence",
-    "autre",
-  ]);
+test("ni congé vacances ni maladie à la déclaration ; une ancienne maladie se lit « Indisponibilité »", () => {
+  assert.deepEqual(Object.keys(DECLARABLE_TYPES), ["absence", "autre"]);
   assert.equal(TYPES.conge, "Congé vacances");
+  assert.equal(TYPES.absence, "Indisponibilité");
+  assert.equal(TYPES.maladie, "Indisponibilité");
+  assert.equal(shownType("maladie"), "absence");
 });
 test("Finance : bornes exactes, mois court et années bissextiles", () => {
   for (const [start, end, expected] of [

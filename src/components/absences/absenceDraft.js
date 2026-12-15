@@ -1,13 +1,13 @@
-// Une absence en cours de saisie : la règle d'enregistrement, écrite une seule fois. Sert la fenêtre de la page
+// Une indisponibilité en cours de saisie : la règle d'enregistrement, écrite une seule fois. Sert la fenêtre de la page
 // « Heures et absences » (teamTime/DeclareDialog.jsx) et l'ancien formulaire (AbsencePanel.jsx : Profil, sheet des sales).
 // - Règle de la personne (`absence-policy`) : son rythme, « finance » (périodes sensibles du 1er au 5 et des 5 derniers
-//   jours du mois : motif et validation direction/RH), la date du jour à Paris.
+//   jours du mois : un motif, sans validation depuis le 15/12/2026), la date du jour à Paris.
 // - `save(after)` : vérifie, envoie (déclaration, demande exceptionnelle ou modification), puis appelle `after(message)`.
 import { useEffect, useRef, useState } from "react";
 import apiClient from "../../services/apiClient";
 import { DECLARABLE_TYPES, TYPES, absenceSpan, restrictedFinance, todayParis } from "./absenceDates";
 
-export const loadError = (e) => e?.message || "Impossible de charger les absences. Réessayez.";
+export const loadError = (e) => e?.message || "Impossible de charger les indisponibilités. Réessayez.";
 
 const blank = () => ({ start_date: todayParis(), end_date: todayParis(), period: "full", absence_type: "absence", description: "", exceptional: false });
 
@@ -15,7 +15,10 @@ export function useAbsenceDraft({ userId, initial }) {
   const [policy, setPolicy] = useState(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState(() => (initial ? { ...initial, description: initial.description || "", exceptional: false } : blank()));
+  // Une ancienne « maladie » se modifie en indisponibilité (le type n'existe plus, RH 15/12/2026).
+  const [form, setForm] = useState(() => (initial
+    ? { ...initial, absence_type: initial.absence_type === "maladie" ? "absence" : initial.absence_type, description: initial.description || "", exceptional: false }
+    : blank()));
   const touched = useRef(false);
 
   useEffect(() => {
@@ -34,9 +37,9 @@ export function useAbsenceDraft({ userId, initial }) {
     return () => { active = false; };
   }, [userId]); // eslint-disable-line react-hooks/exhaustive-deps -- la règle dépend de la personne seule
 
-  // Une absence existante peut porter un type qui n'est plus proposé (« Congé vacances ») : il reste choisissable le
+  // Une indisponibilité existante peut porter un type qui n'est plus proposé (« Congé vacances ») : il reste choisissable le
   // temps de la modifier, sinon on afficherait un autre type que celui enregistré.
-  const legacyType = initial?.absence_type && !DECLARABLE_TYPES[initial.absence_type] ? initial.absence_type : null;
+  const legacyType = initial?.absence_type && initial.absence_type !== "maladie" && !DECLARABLE_TYPES[initial.absence_type] ? initial.absence_type : null;
   const typeOptions = legacyType ? { ...DECLARABLE_TYPES, [legacyType]: TYPES[legacyType] || legacyType } : DECLARABLE_TYPES;
   const scheduleChanged = !initial || ["start_date", "end_date", "period", "absence_type"].some((k) => form[k] !== initial[k]);
   const restricted = Boolean(scheduleChanged && policy?.finance && restrictedFinance(form.start_date, form.end_date));
@@ -84,12 +87,10 @@ export function useAbsenceDraft({ userId, initial }) {
         absence_type: form.absence_type,
         description: form.description?.trim() || null,
       };
+      // Plus de demande à valider (RH 15/12/2026) : la période Finance s'enregistre tout de suite, avec son motif.
       if (initial) await apiClient.patch(`/api/v1/users/${userId}/unavailability/${initial.id}`, payload);
-      else if (exceptional) await apiClient.post(`/api/v1/users/${userId}/absence-requests`, { ...payload, exceptional: true });
       else await apiClient.post(`/api/v1/users/${userId}/unavailability`, payload);
-      await after?.(exceptional && !initial
-        ? "Demande envoyée à la direction/RH. Elle ne sera effective qu’après validation."
-        : "Absence enregistrée.");
+      await after?.("Indisponibilité enregistrée.");
       return true;
     } catch (e) {
       setError(loadError(e));

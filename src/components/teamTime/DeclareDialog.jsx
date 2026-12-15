@@ -1,4 +1,4 @@
-// Déclarer (ou modifier) une absence, depuis « Heures et absences ». Une fenêtre = un geste : la personne, la durée, les
+// Déclarer (ou modifier) une indisponibilité, depuis « Heures et indisponibilités » ou le Profil. Une fenêtre = un geste : la personne, la durée, les
 // jours sur un calendrier, le type, un commentaire ; le décompte et la reprise se lisent dans le pied, qui reste en place.
 // La règle d'enregistrement (périodes Finance, demande exceptionnelle) vient de absences/absenceDraft.js, comme l'ancien
 // formulaire du Profil. Une fenêtre avec une saisie ne se ferme pas d'un clic à côté : la croix, Annuler ou Échap.
@@ -22,7 +22,7 @@ import { useAbsenceDraft } from "../absences/absenceDraft";
 import { useDialogKeys } from "../absences/dialogKeys";
 import { isHoliday } from "../../utils/frenchHolidays.js";
 import { Face } from "./absenceBits.jsx";
-import { TYPE_ICON, capital, datesLabel, typeTone } from "./labels.js";
+import { capital, datesLabel, typeIcon, typeTone } from "./labels.js";
 import "./declare.css";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -96,8 +96,8 @@ function Dialog({ initial, people, onClose, onSaved }) {
     if (ok) onSaved?.();
   };
 
-  const action = initial ? "Enregistrer" : exceptional ? "Envoyer pour validation" : "Déclarer";
-  const title = initial ? "Modifier l’absence" : "Déclarer une absence";
+  const action = initial ? "Enregistrer" : "Déclarer";
+  const title = initial ? "Modifier l’indisponibilité" : "Déclarer une indisponibilité";
   const half = form.period !== "full";
 
   return (
@@ -118,9 +118,9 @@ function Dialog({ initial, people, onClose, onSaved }) {
           <Calendar start={form.start_date} end={form.end_date} single={half} today={today} workingDays={policy?.working_days}
             taken={taken} onPick={draft.setRange} onPreview={setPreview} />
 
-          <div className="dc-types" role="radiogroup" aria-label="Type d’absence">
+          <div className="dc-types" role="radiogroup" aria-label="Type d’indisponibilité">
             {Object.entries(draft.typeOptions).map(([key, label]) => {
-              const Icon = TYPE_ICON[key];
+              const Icon = typeIcon(key);
               const on = form.absence_type === key;
               return (
                 <button key={key} type="button" role="radio" aria-checked={on} className={`dc-type${on ? " fst-tag" : ""}`} data-tone={typeTone(key)}
@@ -139,7 +139,7 @@ function Dialog({ initial, people, onClose, onSaved }) {
                 : (
                   <label className="dc-check">
                     <input type="checkbox" checked={form.exceptional} onChange={(e) => draft.set("exceptional", e.target.checked)} />
-                    <span>Demande exceptionnelle, validée par la direction</span>
+                    <span>Période Finance : je confirme le caractère exceptionnel</span>
                   </label>
                 )}
             </div>
@@ -162,7 +162,7 @@ function Dialog({ initial, people, onClose, onSaved }) {
             <span className={done ? undefined : "is-hidden"}>
               <Motion.span className="dc-tick" initial={false} animate={done ? { scale: 1, opacity: 1 } : { scale: 0.4, opacity: 0 }}
                 transition={{ type: "spring", stiffness: 420, damping: 16 }}><Check size={15} strokeWidth={2.4} /></Motion.span>
-              {initial ? "Enregistrée" : exceptional ? "Envoyée" : "Déclarée"}
+              {initial ? "Enregistrée" : "Déclarée"}
             </span>
           </button>
         </footer>
@@ -340,7 +340,7 @@ function Calendar({ start, end, single, today, workingDays = [1, 2, 3, 4, 5], ta
                 <button key={day} type="button" className="dc-day" data-day={day} tabIndex={day === focusDay ? 0 : -1}
                   data-in={inside || undefined} data-edge={inside ? edge || "mid" : undefined} data-off={off || holiday || undefined}
                   data-holiday={holiday || undefined} data-today={day === today || undefined}
-                  aria-pressed={inside} aria-label={`${name}${holiday ? ", férié" : ""}${busy ? `, déjà ${TYPES[busy.absence_type] || "absent"}` : ""}`}
+                  aria-pressed={inside} aria-label={`${name}${holiday ? ", férié" : ""}${busy ? `, déjà ${TYPES[busy.absence_type] || "indisponible"}` : ""}`}
                   title={holiday ? "Férié" : busy ? TYPES[busy.absence_type] || undefined : undefined}
                   onClick={() => pick(day)} onMouseEnter={() => anchor && setHover(day)} onFocus={() => setCursor(day)}>
                   <span>{Number(day.slice(8))}</span>

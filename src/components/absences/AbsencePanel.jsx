@@ -44,14 +44,14 @@ export function AbsenceForm({ userId, initial, onSaved, onCancel }) {
     <form className="abs-form" onSubmit={submit}>
       <div className="abs-section-title">
         <Plus size={17} />{" "}
-        {initial ? "Modifier l’absence" : "Déclarer une absence"}
+        {initial ? "Modifier l’indisponibilité" : "Déclarer une indisponibilité"}
       </div>
       <fieldset disabled={saving || !policy}>
-        <legend className="abs-sr">Période et motif de l’absence</legend>
+        <legend className="abs-sr">Période et motif de l’indisponibilité</legend>
         <div
           className="abs-segments"
           role="group"
-          aria-label="Durée de l’absence"
+          aria-label="Durée de l’indisponibilité"
         >
           {Object.entries(PERIODS).map(([value, label]) => (
             <button
@@ -66,7 +66,7 @@ export function AbsenceForm({ userId, initial, onSaved, onCancel }) {
         </div>
         <div className="abs-form-grid">
           <label htmlFor={`${id}-start`}>
-            {form.period === "full" ? "Premier jour d’absence" : "Le"}
+            {form.period === "full" ? "Premier jour d’indisponibilité" : "Le"}
             <input
               id={`${id}-start`}
               type="date"
@@ -77,7 +77,7 @@ export function AbsenceForm({ userId, initial, onSaved, onCancel }) {
           </label>
           {form.period === "full" ? (
             <label htmlFor={`${id}-end`}>
-              Dernier jour d’absence
+              Dernier jour d’indisponibilité
               <input
                 id={`${id}-end`}
                 type="date"
@@ -99,7 +99,7 @@ export function AbsenceForm({ userId, initial, onSaved, onCancel }) {
           )}
         </div>
         <label htmlFor={`${id}-type`}>
-          Type d’absence
+          Type d’indisponibilité
           <select
             id={`${id}-type`}
             value={form.absence_type}
@@ -120,8 +120,8 @@ export function AbsenceForm({ userId, initial, onSaved, onCancel }) {
             <div>
               <strong>Périodes sensibles Finance</strong>
               <p>
-                Du 1er au 5 et les 5 derniers jours du mois : une absence
-                nécessite un motif et une validation direction/RH.
+                Du 1er au 5 et les 5 derniers jours du mois : une
+                indisponibilité nécessite un motif.
               </p>
             </div>
           </div>
@@ -134,7 +134,7 @@ export function AbsenceForm({ userId, initial, onSaved, onCancel }) {
               onChange={(e) => set("exceptional", e.target.checked)}
               required
             />{" "}
-            Je confirme qu’il s’agit d’une demande exceptionnelle.
+            Je confirme qu’il s’agit d’une indisponibilité exceptionnelle.
           </label>
         )}
         <label htmlFor={`${id}-description`}>
@@ -146,7 +146,7 @@ export function AbsenceForm({ userId, initial, onSaved, onCancel }) {
             required={exceptional}
             value={form.description || ""}
             onChange={(e) => set("description", e.target.value)}
-            placeholder="Précisez le contexte utile à l’équipe RH, sans détail médical confidentiel."
+            placeholder="Précisez le contexte utile à l’équipe RH."
           />
         </label>
         <div className="abs-form-footer">
@@ -163,11 +163,9 @@ export function AbsenceForm({ userId, initial, onSaved, onCancel }) {
             >
               {saving
                 ? "Enregistrement…"
-                : exceptional && !initial
-                  ? "Soumettre à validation"
-                  : initial
-                    ? "Enregistrer"
-                    : "Ajouter l’absence"}
+                : initial
+                  ? "Enregistrer"
+                  : "Ajouter l’indisponibilité"}
             </button>
           </div>
         </div>
@@ -252,7 +250,7 @@ export default function AbsencePanel({
       !window.confirm(
         row.kind === "request"
           ? "Annuler cette demande en attente ?"
-          : "Supprimer cette absence ? Cette période sera de nouveau disponible.",
+          : "Supprimer cette indisponibilité ? Cette période sera de nouveau disponible.",
       )
     )
       return;
@@ -279,8 +277,8 @@ export default function AbsencePanel({
           <CalendarDays size={25} />
         </span>
         <div>
-          <h2>Mes absences</h2>
-          <p>Journées, demi-journées et demandes exceptionnelles.</p>
+          <h2>Mes indisponibilités</h2>
+          <p>Journées et demi-journées.</p>
         </div>
       </header>
       {allowManage && users.length > 1 && (
@@ -321,14 +319,14 @@ export default function AbsencePanel({
       )}
       {loading ? (
         <div className="abs-empty" role="status">
-          Chargement des absences…
+          Chargement des indisponibilités…
         </div>
       ) : (
         <div className="abs-list">
           {rows.length === 0 ? (
             <div className="abs-empty">
               <CalendarDays size={28} />
-              <strong>Aucune absence à venir</strong>
+              <strong>Aucune indisponibilité à venir</strong>
               <span>Planifiez une journée ou une demi-journée ci-dessous.</span>
             </div>
           ) : (
@@ -355,7 +353,7 @@ export default function AbsencePanel({
                     <button
                       className="abs-icon-button"
                       disabled={busy}
-                      aria-label={`Modifier l’absence du ${rangeLabel(row)}`}
+                      aria-label={`Modifier l’indisponibilité du ${rangeLabel(row)}`}
                       onClick={() => setEditing(row)}
                     >
                       <Pencil size={16} />
@@ -386,10 +384,6 @@ export default function AbsencePanel({
           onCancel={editing ? () => setEditing(null) : undefined}
         />
       )}
-      <p className="abs-footnote">
-        Les demandes Finance en attente ne modifient ni les disponibilités, ni
-        le décompte des absences.
-      </p>
     </section>
   );
 }
@@ -429,7 +423,7 @@ export function Overlay({ label, onClose, dark = false, children }) {
 
 export function AbsenceDialog({ onClose, onChanged, dark = false }) {
   return (
-    <Overlay label="Mes absences" onClose={onClose} dark={dark}>
+    <Overlay label="Mes indisponibilités" onClose={onClose} dark={dark}>
       <AbsencePanel allowManage onChanged={onChanged} dark={dark} />
     </Overlay>
   );

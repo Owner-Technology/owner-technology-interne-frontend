@@ -137,12 +137,12 @@ export default function TeamView({ head, hours, year, yearNum, today, away, wait
                   <span className="fst-fact-note">{counted.length} {counted.length >= 2 ? "personnes" : "personne"}</span>
                 </div>
                 <button type="button" className="fst-fact tt-fact-btn" onClick={onAbsences} title={away.map((r) => r.full_name || r.email).join(", ") || undefined}>
-                  <span className="fst-fact-label">Absents aujourd’hui</span>
+                  <span className="fst-fact-label">Indisponibles aujourd’hui</span>
                   <Num className="fst-fact-value" value={away.length} />
                 </button>
                 {waiting > 0 && (
                   <button type="button" className="fst-fact tt-fact-btn" onClick={onAbsences}>
-                    <span className="fst-fact-label">Absences à valider</span>
+                    <span className="fst-fact-label">Indisponibilités à voir</span>
                     <Num className="fst-fact-value" value={waiting} />
                   </button>
                 )}
@@ -168,7 +168,7 @@ export default function TeamView({ head, hours, year, yearNum, today, away, wait
           </div>
           {visible.length === 0 ? <Empty boxed>Personne dans ce pôle.</Empty> : (
             <div className="tt-scroll">
-              <div className="tt-list" role="table" aria-label="Heures et absences par personne">
+              <div className="tt-list" role="table" aria-label="Heures et indisponibilités par personne">
                 <div className="tt-row is-head" role="row">
                   <input type="checkbox" className="tt-check" checked={allOn} ref={(el) => { if (el) el.indeterminate = !allOn && !noneOn; }} onChange={toggleAll}
                     aria-label="Compter toutes les personnes affichées" title="Compter tout le monde dans le total" />
@@ -178,11 +178,11 @@ export default function TeamView({ head, hours, year, yearNum, today, away, wait
                   <div className="tt-spark-head" style={{ "--n": cells.length }}>
                     {cells.map((c) => <span key={c.key} data-now={c.days.includes(today) || undefined}>{week || yearly ? c.label.slice(0, 1).toUpperCase() : c.label.replace(/\s.*/, "")}</span>)}
                   </div>
-                  <SortHead id="total" sort={sort} onSort={onSort} title={yearly ? "Heures de l’année, face aux heures attendues à ce jour (absences déduites)" : "Heures de la période, face aux heures attendues (absences déduites)"}>{week ? "Semaine" : yearly ? "Année" : "Mois"}</SortHead>
+                  <SortHead id="total" sort={sort} onSort={onSort} title={yearly ? "Heures de l’année, face aux heures attendues à ce jour (indisponibilités déduites)" : "Heures de la période, face aux heures attendues (indisponibilités déduites)"}>{week ? "Semaine" : yearly ? "Année" : "Mois"}</SortHead>
                   <SortHead id="avg" sort={sort} onSort={onSort} num title={`Moyenne par semaine en ${yearLabel(yearNum)}, sur les semaines terminées`}>Moy. / sem.</SortHead>
                   <div className="tt-year-head">
                     <FriseHead yearNum={yearNum} today={today} />
-                    <SortHead id="off" sort={sort} onSort={onSort} num title={`Jours d’absence posés sur ${yearLabel(yearNum)}, pris et à venir`}>Off</SortHead>
+                    <SortHead id="off" sort={sort} onSort={onSort} num title={`Jours d’indisponibilité posés sur ${yearLabel(yearNum)}, pris et à venir`}>Off</SortHead>
                   </div>
                   <span />
                 </div>

@@ -9,7 +9,7 @@ import { StopButton } from "./AutoAssignControls";
 
 const fullUrl = (u) => (u ? (/^https?:\/\//i.test(u) ? u : apiClient.baseUrl + u) : null);
 const ROLE = { sales: "Commercial", head_of_sales: "Manager", head_of_sales_manager: "Manager", admin: "Admin" };
-const TYPE_LABEL = { conge: "Congé", maladie: "Maladie", absence: "Absence", autre: "Autre", rtt: "RTT", stop_auto_assign: "Stoppé" };
+const TYPE_LABEL = { conge: "Congé", maladie: "Indisponibilité", absence: "Indisponibilité", autre: "Autre", rtt: "RTT", stop_auto_assign: "Stoppé" };
 const fmtD = (iso) => new Date(iso + "T00:00:00").toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "2-digit" });
 const fmtDT = (iso) => { const d = new Date(iso); return d.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" }) + " à " + d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }).replace(":", "h"); };
 
@@ -41,7 +41,7 @@ export default function SalesDrawer({ sales, C, darkMode, isAdmin, onClose, onCh
   let status = { txt: "Actif aujourd'hui", color: C.ok };
   if (sales.stopped) status = { txt: "Stoppé" + (sales.stopped_since ? " depuis le " + fmtDT(sales.stopped_since) : ""), color: C.slate };
   else if (sales.active_today === false) status = sales.absent_until
-    ? { txt: "Absent jusqu'au " + fmtD(sales.absent_until), color: C.warn }
+    ? { txt: "Indisponible jusqu'au " + fmtD(sales.absent_until), color: C.warn }
     : { txt: "En repos aujourd'hui", color: C.muted };
 
   const absences = detail?.absences || [];
@@ -50,7 +50,7 @@ export default function SalesDrawer({ sales, C, darkMode, isAdmin, onClose, onCh
   const absenceRow = (a, i) => {
     const stop = a.is_stop;
     const chip = a.current ? { t: "En cours", c: stop ? C.slate : C.warn } : (new Date(a.start_date) > new Date() ? { t: "À venir", c: C.muted } : { t: "Passée", c: C.muted });
-    const title = stop ? "Stoppé" : (TYPE_LABEL[a.type] || a.type || "Absence");
+    const title = stop ? "Stoppé" : (TYPE_LABEL[a.type] || a.type || "Indisponibilité");
     const sub = stop
       ? (a.current ? "Depuis le " + (a.created_at ? fmtDT(a.created_at) : fmtD(a.start_date)) : "Terminé")
       : "Du " + fmtD(a.start_date) + " au " + fmtD(a.end_date) + " · " + a.days + " j";
@@ -104,9 +104,9 @@ export default function SalesDrawer({ sales, C, darkMode, isAdmin, onClose, onCh
 
         {/* Historique des absences */}
         <div style={{ padding: "8px 22px 20px", borderTop: "1px solid " + C.border }}>
-          {sectionTitle("Absences & arrêts")}
+          {sectionTitle("Indisponibilités")}
           {loading && <div style={{ fontSize: 12.5, color: C.muted, padding: "6px 0" }}>Chargement...</div>}
-          {!loading && absences.length === 0 && <div style={{ fontSize: 12.5, color: C.muted, padding: "6px 0" }}>Aucune absence enregistrée.</div>}
+          {!loading && absences.length === 0 && <div style={{ fontSize: 12.5, color: C.muted, padding: "6px 0" }}>Aucune indisponibilité enregistrée.</div>}
           {!loading && absences.map(absenceRow)}
         </div>
 
