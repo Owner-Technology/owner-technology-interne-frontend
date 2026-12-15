@@ -155,7 +155,7 @@ export default function VerifyPanel({ open, model: pageModel, period: pagePeriod
                             <td>{r.ref}</td>
                             <td>{r.sales}</td>
                             <td className="ps2-num">{r.date ? `${r.date.slice(8, 10)}/${r.date.slice(5, 7)}${r.date.length > 10 ? ` ${r.date.slice(11, 16)}` : ''}` : '–'}</td>
-                            <td><span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span className="ps2-swatch" style={{ background: sourceOf(r.source).color }} />{sourceOf(r.source).label}</span></td>
+                            <td><span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span className="ps2-swatch" style={{ background: sourceOf(r.source).color }} />{sourceOf(r.source).label}</span>{r.signed_origin && <span className="ps2-tag">signé sur la fiche {r.signed_origin}</span>}{r.entry_origin && <span className="ps2-tag">origine de la vente : {r.entry_origin}</span>}</td>
                             <td>{r.status}{r.setter && <span className="ps2-tag">setter</span>}{r.early && <span className="ps2-tag is-warn">avant sa date</span>}
                               {r.amount != null && <span className="ps2-soft"> · {fr(r.amount)} €</span>}</td>
                           </tr>
