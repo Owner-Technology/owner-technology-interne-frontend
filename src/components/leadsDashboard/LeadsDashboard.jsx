@@ -1326,7 +1326,8 @@ const BOARD_ORDER = ['meta_ads', 'webinar', 'cold_call', 'setters', 'organic', '
 
 // Les ventes de la période, rangées sales par sales (la feuille « Apports d'affaires » du CEO) : le client, le canal et sa
 // part (cohorte du webinaire…), l'origine, l'effectif, l'ARR Owner, la commission et l'état. Chaque sales se déplie ; un
-// filtre par canal et une recherche (client ou sales).
+// filtre par canal et une recherche (client ou sales). Le canal et l'origine sont ceux de la première entrée du mois avant
+// la signature (sinon la dernière) ; quand ce n'est pas la fiche signée, `entry` dit sur quelle fiche la vente s'est faite.
 const BOARD_VIEWS = [{ key: 'people', label: 'Par sales' }, { key: 'all', label: 'Toutes les ventes' }];
 // L'origine écrite sur la fiche, en clair : « cc » et « setter » sont des codes du CRM.
 const ORIGIN_NAMES = { cc: 'Cold call sales', 'cold call': 'Cold call sales', 'lien sales': 'Cold call sales', lien_sales: 'Cold call sales', setter: 'Cold call setter', ccs: 'Cold call setter', 'cold call setter': 'Cold call setter' };
@@ -1361,6 +1362,7 @@ function SaleRow({ sale, who = false, avatar = null }) {
             <Tag tone={sale.webinar.via.startsWith('Setter') ? 'yellow' : 'green'}>{sale.webinar.via}</Tag>
           </span>
         )}
+        {sale.entry && <small className="ld-sale-part">Signé sur la fiche {sale.entry.signed_channel_label}</small>}
       </td>
       <td className="is-nowrap is-heavy">{sale.headcount || <span className="fst-cell-muted">–</span>}</td>
       <td className="is-num ld-pay-amount">{euros(sale.arr_eur)}</td>

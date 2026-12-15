@@ -2837,7 +2837,7 @@ export default function Leaderboard() {
 
                               <td>{fmtDate(r.date)}</td><td>{r.client_name || "—"}</td><td>{r.sold_by || "—"}</td><td>{r.setter || "—"}</td>{current.key === "cold_call_setter" && <td>{CCS_KIND_LABEL[r.ccs_kind] || "—"}</td>}
 
-                              <td>{r.origin || (r.declared_channel ? `Déclaré : ${r.declared_channel}` : "—")}</td>{current.key === "referral" && <td>{r.referrer || "—"}</td>}
+                              <td>{r.origin || (r.declared_channel ? `Déclaré : ${r.declared_channel}` : "—")}{r.signed_origin ? ` · signé sur la fiche ${r.signed_origin}` : ""}{r.entry_origin ? ` · origine de la vente : ${r.entry_origin}` : ""}</td>{current.key === "referral" && <td>{r.referrer || "—"}</td>}
 
                               <td className="num">{Math.round(r.amount).toLocaleString("fr-FR")} €</td>
 
