@@ -946,6 +946,7 @@ button.vr-line .vr-origin:hover, button.vr-origin:hover { background: var(--vr-a
 .vr-recon-choice span { margin-right: 6px; }
 .vr-recon-choice .vr-month-pill.active:hover { background: var(--vr-accent); }
 .vr-recon-none { margin: 0; font-size: 13px; color: var(--vr-soft); }
+.vr-recon-why { margin: 0; max-width: 78ch; font-size: 13.5px; line-height: 1.5; color: var(--vr-text); }
 @media (max-width: 1040px) {
   .vr-recon-row { grid-template-columns: 30px minmax(120px, 1fr) 104px 112px 104px 56px; column-gap: 8px; padding: 0 14px; }
   .vr-recon-detail { padding-left: 14px; padding-right: 14px; }

@@ -11,7 +11,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion as Motion, useReducedMotion } from "framer-motion";
 import { ArrowUpRight, CalendarDays, Check, ChevronDown } from "lucide-react";
-import { money, ZERO } from "./calculation.js";
+import { money, Rational, ZERO } from "./calculation.js";
 import { FLIP, GLIDE, SPRING_UI } from "./motion.js";
 import { addMonths, dayMonthLabel, monthName } from "./presentation.js";
 import { ProfileAvatar } from "./profileAvatar.jsx";
@@ -38,11 +38,26 @@ function causeOf(row, period) {
   const more = explanation.lines.filter((l) => l.move === "in");
   const early = more.filter((l) => l.kind === "own" && l.signedMonth === period);
   const all = early.length > 0 && !!row.statement.tier?.reached && early.length === row.heldOwn;
-  if (all) parts.push("Toutes ses ventes du mois versées");
+  if (all) parts.push("Palier atteint : toutes ses ventes du mois versées");
   const others = all ? more.length - early.length : more.length;
   if (others) parts.push(`${more.every((l) => l.kind === "own") ? plural(others, "vente", "ventes") : plural(others, "ligne", "lignes")} en plus`);
   if (row.tierBonuses?.chosen && row.tierBonuses.value) parts.push("Prime comptée pour le palier");
   return parts.join(", ");
+}
+// Le pourquoi d'un écart de palier, en une phrase (dev 15/12/2026 : « ce serait bien de mettre un petit message comme
+// ça. On va le voir pour qu'on sache »). Les autres écarts se lisent dans leurs lignes (jour du paiement).
+function whyOf(row, period) {
+  const tier = row.statement.tier, lines = row.explanation.lines;
+  if (!tier?.reached) return "";
+  const sales = plural(tier.monthSales ?? tier.reached.sales, "vente", "ventes");
+  const early = lines.filter((l) => l.move === "in" && l.kind === "own" && l.signedMonth === period);
+  if (early.length > 0 && early.length === row.heldOwn)
+    return `Palier atteint avec ${sales} : la paie a versé toutes ses ventes du mois, dont ${early.length} avant le paiement du client.`;
+  if (!lines.some((l) => tiedToTier(l, period))) return "";
+  const amount = money(Rational.from(tier.reached.amount));
+  return row.tierBonuses?.clears
+    ? `Palier de ${amount} atteint avec ${sales}. Sans la prime, le total du mois est en dessous : le calcul verse le palier. Avec la prime, il est au-dessus : la paie ne l’a pas versé.`
+    : `Palier de ${amount} atteint avec ${sales} : le calcul le verse, la paie ne l’a pas versé.`;
 }
 const statusOf = (line) =>
   line.kind === "tier" ? "Complément de palier" : line.paidOn ? `Payée le ${shortDay(line.paidOn)}` : "Pas encore payée";
@@ -146,7 +161,7 @@ export function ReconcileView({ source, draft, period, month, direction, busy, o
                 </span>
               </div>
               <Collapse open={isOpen && canOpen}>
-                {canOpen && <GapLines row={r} period={period} disabled={!!busy} onLine={onLine} onAlign={onAlign} onTierBonuses={onTierBonuses} />}
+                {canOpen && <GapLines row={r} period={period} disabled={!!busy} onLine={onLine} onAlign={onAlign} onTierBonuses={onTierBonuses} onOpen={onOpen} />}
               </Collapse>
             </Motion.div>
           );
@@ -206,14 +221,15 @@ function PaidCell({ row, disabled, onSave }) {
 }
 
 // Les lignes qui font l'écart : ce que le calcul compte et que la paie n'a pas versé, puis l'inverse.
-function GapLines({ row, period, disabled, onLine, onAlign, onTierBonuses }) {
+function GapLines({ row, period, disabled, onLine, onAlign, onTierBonuses, onOpen }) {
   const { lines, rest } = row.explanation;
-  const prime = row.tierBonuses;
+  const prime = row.tierBonuses, why = whyOf(row, period);
   const next = monthName(addMonths(period, 1), period), current = monthName(period, period);
   const groups = [["out", "Dans le calcul, pas dans le payé"], ["in", "Dans le payé, pas dans le calcul"]]
     .map(([move, label]) => ({ move, label, lines: lines.filter((l) => l.move === move) })).filter((g) => g.lines.length);
   return (
     <div className="vr-recon-detail">
+      {why && <p className="vr-recon-why">{why}</p>}
       {rest !== 0 && <p className="vr-recon-none">Aucune combinaison de lignes ne fait cet écart.</p>}
       {groups.map((g) => (
         <div key={g.move} className="vr-recon-group">
@@ -235,23 +251,22 @@ function GapLines({ row, period, disabled, onLine, onAlign, onTierBonuses }) {
           ))}
         </div>
       ))}
-      {(lines.length > 0 || prime) && (
-        <div className="vr-recon-foot">
-          {prime && (
-            <div className="vr-recon-choice" role="group" aria-label="La prime compte pour le palier">
-              <span>La prime compte pour le palier</span>
-              {[[true, "Oui"], [false, "Non"]].map(([value, label]) => (
-                <button type="button" key={label} className={`vr-month-pill ${prime.value === value ? "active" : ""}`}
-                  aria-pressed={prime.value === value} disabled={disabled}
-                  onClick={() => { if (prime.value !== value) onTierBonuses(row, value); }}>{label}</button>
-              ))}
-            </div>
-          )}
-          {lines.length > 0 && (
-            <button type="button" className="vr-button primary" disabled={disabled} onClick={() => onAlign(row)}>Aligner sur le payé</button>
-          )}
-        </div>
-      )}
+      <div className="vr-recon-foot">
+        {prime && (
+          <div className="vr-recon-choice" role="group" aria-label="La prime compte pour le palier">
+            <span>La prime compte pour le palier</span>
+            {[[true, "Oui"], [false, "Non"]].map(([value, label]) => (
+              <button type="button" key={label} className={`vr-month-pill ${prime.value === value ? "active" : ""}`}
+                aria-pressed={prime.value === value} disabled={disabled}
+                onClick={() => { if (prime.value !== value) onTierBonuses(row, value); }}>{label}</button>
+            ))}
+          </div>
+        )}
+        <button type="button" className="vr-button" onClick={() => onOpen(row.person)}>Ouvrir le relevé</button>
+        {lines.length > 0 && (
+          <button type="button" className="vr-button primary" disabled={disabled} onClick={() => onAlign(row)}>Aligner sur le payé</button>
+        )}
+      </div>
     </div>
   );
 }
