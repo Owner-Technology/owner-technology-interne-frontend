@@ -141,6 +141,8 @@ test("comptes masqués : retirés du tableau et des totaux, par leur nom entier 
   assert.equal(isHiddenSetter({ name: 'Vincent Kobylarz' }), true);
   assert.equal(isHiddenSetter({ name: '  sarra   NEKHILI ' }), true);
   assert.equal(isHiddenSetter({ name: 'Sàrra Nékhili' }), true);
+  assert.equal(isHiddenSetter({ name: 'Hannah Pilo' }), true);
+  assert.equal(isHiddenSetter({ name: 'alexis  CHATAIL' }), true);
   assert.equal(isHiddenSetter({ name: 'Vincent' }), false);                  // un morceau du nom ne suffit pas
   assert.equal(isHiddenSetter({ name: 'Sarra Nekhili-Martin' }), false);
   assert.equal(isHiddenSetter({ name: null }), false);
