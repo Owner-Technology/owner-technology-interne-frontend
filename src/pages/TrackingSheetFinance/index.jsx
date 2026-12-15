@@ -83,6 +83,7 @@ import DetailPanel from './DetailPanel.jsx';
 import { matchesLateOnboarding, matchesAnnualRenewal, isRetractedEtat } from './followupFilters.js';
 import { displayEtat, ETAT_STYLE, MeteoIcon, METEO_BANDS, meteoBandOf, secteurLabel, SectorIcon } from '../OptilexBoard.jsx';
 import { SECTOR_PREFIX, matchesSectors, sectorCounts, sectorSelection } from './sectorFilter.js';
+import { PARRAINAGE_FILTER, isParrainage, parrainageCount } from './parrainageFilter.js';
 import {
   ALLOWED_ROLES,
   formatEUR,
@@ -906,6 +907,14 @@ export default function TrackingSheetFinance() {
     }));
   }, [rows, pendingRows, boardMap]);
 
+  // Filtre « Parrainage » (dev 15/12/2026) : les clients du mois que le Client Success a signalés en parrainage sur le
+  // board. Toujours proposé, avec son volume (0 compris), pour qu'on le retrouve même quand personne n'est signalé.
+  const parrainageFilterOptions = useMemo(() => [{
+    value: PARRAINAGE_FILTER,
+    label: `Parrainage (${parrainageCount(rows.map((r) => ((r.client?.numero_client && boardMap) ? boardMap.get(r.client.numero_client) : null)))})`,
+    Icon: Handshake,
+  }], [rows, boardMap]);
+
   // Compteurs du sous-filtre, sur toute la vue « Attente Opti'Lex ».
   const optilexPhaseCounts = useMemo(() => {
     const counts = { all: 0, done: 0, past: 0, upcoming: 0, none: 0 };
@@ -1011,6 +1020,8 @@ export default function TrackingSheetFinance() {
         ? boardMap.get(r.client.numero_client) : null;
       const etat = br ? displayEtat(br) : null;
       if (etat && tableFilters.has(`etat:${etat}`)) return true;
+      // Client signalé en parrainage par le Client Success.
+      if (tableFilters.has(PARRAINAGE_FILTER) && isParrainage(br)) return true;
       // Filtres par météo client (clés « meteo:rouge », « meteo:none »…).
       if (tableFilters.has(`meteo:${meteoBandOf(br?.meteo_score) || 'none'}`)) return true;
       // Filtres personnels : chacun est une définition à évaluer.
@@ -1719,6 +1730,7 @@ export default function TrackingSheetFinance() {
             responsibleOptions={responsibleFilterOptions}
             meteoOptions={meteoFilterOptions}
             sectorOptions={sectorFilterOptions}
+            parrainageOptions={parrainageFilterOptions}
             hiddenColsInfo={hiddenColsInfo}
             onShowAllCols={() => showAllColsRef.current?.()}
             onShowCol={(key) => showColRef.current?.(key)}
@@ -2862,7 +2874,7 @@ const FILTER_OPTIONS = [
 ];
 
 function FilterDropdown({
-  values, onToggle, etatOptions = [], responsibleOptions = [], meteoOptions = [], sectorOptions = [],
+  values, onToggle, etatOptions = [], responsibleOptions = [], meteoOptions = [], sectorOptions = [], parrainageOptions = [],
   savedFilters = [], onCreateSavedFilter, onRemoveSavedFilter,
   readOnly = false,   // rôles en lecture seule : créer / supprimer un filtre visibles, désactivés
 }) {
@@ -2892,8 +2904,8 @@ function FilterDropdown({
   // comme eux en union.
   // Idem pour les responsables : la liste suit ce qui est réellement posé.
   const allOptions = useMemo(
-    () => [...FILTER_OPTIONS, ...etatOptions, ...responsibleOptions],
-    [etatOptions, responsibleOptions],
+    () => [...FILTER_OPTIONS, ...parrainageOptions, ...etatOptions, ...responsibleOptions],
+    [parrainageOptions, etatOptions, responsibleOptions],
   );
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -3345,6 +3357,7 @@ function TabRow({
   responsibleOptions = [],
   meteoOptions = [],
   sectorOptions = [],
+  parrainageOptions = [],
   scope, setScope, canGlobalScope,
 }) {
   // Trois onglets, trois contenus. « Par état » et « Mes clients » ne
@@ -3524,6 +3537,7 @@ function TabRow({
           responsibleOptions={responsibleOptions}
           meteoOptions={meteoOptions}
           sectorOptions={sectorOptions}
+          parrainageOptions={parrainageOptions}
           savedFilters={savedFilters}
           onCreateSavedFilter={onCreateSavedFilter}
           onRemoveSavedFilter={onRemoveSavedFilter}
