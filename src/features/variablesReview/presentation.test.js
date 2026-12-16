@@ -120,13 +120,6 @@ test("sale without Finance record: « Vente non déclarée » only when the back
   assert.equal(financeBadge({ status: "paid" }, "not_declared").key, "paid");
 });
 
-test("custom sale (declaration only, no contract): « Sur mesure »", () => {
-  const badge = financeBadge(null, "custom");
-  assert.deepEqual([badge.key, badge.label, badge.tone], ["custom", "Sur mesure", "neutral"]);
-  assert.match(badge.hint, /montant et mois/);
-  assert.equal(saleState({ finance: null, unlinkedReason: "custom" }, "2026-12").short, "Sur mesure");
-});
-
 test("history never shows cell references or raw formulas", () => {
   assert.equal(auditDetail("E123456789 · Ajustement validé"), "Ajustement validé");
   assert.equal(auditDetail("H12 · Fixe"), "Fixe");

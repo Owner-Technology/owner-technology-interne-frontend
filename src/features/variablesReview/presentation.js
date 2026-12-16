@@ -181,12 +181,8 @@ export const UNMATCHED = "unmatched";
 export const NOT_DECLARED_HINT =
   "Contrat signé, vente pas encore déclarée dans le CRM : pas de fiche client, donc pas de suivi Finance.";
 // Sans fiche Finance, le back précise pourquoi (entry.unlinkedReason) : « not_declared »
-// (contrat signé, vente jamais déclarée), « no_client » ou « custom » (vente sur mesure, ligne de déclaration
-// seule). Sans le champ : « À rapprocher ».
-export const CUSTOM_HINT = "Vente sur mesure sans contrat ni fiche client : montant et mois de versement à fixer.";
+// (contrat signé, vente jamais déclarée) ou « no_client ». Sans le champ : « À rapprocher ».
 export function financeBadge(finance, unlinkedReason) {
-  if (!finance && unlinkedReason === "custom")
-    return { key: "custom", label: "Sur mesure", tone: "neutral", hint: CUSTOM_HINT };
   if (!finance && unlinkedReason === "not_declared")
     return { key: "not_declared", label: "Vente non déclarée", tone: "neutral", hint: NOT_DECLARED_HINT };
   const key = typeof finance?.status === "string" ? finance.status : "";
@@ -200,7 +196,7 @@ export function financeBadge(finance, unlinkedReason) {
 // « non payée » : « 1re échéance en janvier ». currentMonth : mois de lecture des données (AAAA-MM).
 const SHORT_STATUS = {
   paid: "Payée", lost: "Client perdu", onboarding_pending: "Onboarding", first_due_unpaid: "Non payée",
-  no_schedule: "Sans échéance", not_declared: "Non déclarée", custom: "Sur mesure", unmatched: "À rapprocher",
+  no_schedule: "Sans échéance", not_declared: "Non déclarée", unmatched: "À rapprocher",
 };
 // Board (entry.finance.boardState, boardLost) : client fini au board = raison de la perte (« Rétractation ») ;
 // client en pause = « En pause ».
