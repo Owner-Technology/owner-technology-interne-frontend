@@ -33,3 +33,10 @@ export const dayTitle = (day, today) => {
   const name = dayName(day, today);
   return name === "Aujourd'hui" || name === 'Hier' ? `${name}, ${dayShort(day)}` : dayShort(day);
 };
+
+// Les statuts d'un RDV, dans l'ordre de lecture : (clé, libellé, couleur). Une couleur = un statut, sur la carte Présence
+// comme sur un lead du panneau d'un canal.
+export const RDV_PARTS = [
+  ['held', 'Honorés', '#4cc96f'], ['no_show', 'Absents', '#f0a3a0'], ['cancelled', 'Annulés', '#d8d3cb'],
+  ['to_reschedule', 'À reprogrammer', '#e8e2d8'], ['to_qualify', 'À qualifier', '#f3dc8c'], ['upcoming', 'À venir', '#c7bce4'],
+];
