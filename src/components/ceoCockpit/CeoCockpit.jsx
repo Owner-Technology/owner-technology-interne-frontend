@@ -30,7 +30,7 @@ import CreativeThumb from '../../pages/MetaAds/CreativeThumb.jsx';
 import { cockpitTheme } from '../../pages/MetaAds/theme.js';
 import AdSwitch from './AdSwitch.jsx';
 import { AdsRights } from './adsRights.js';
-import { FacebookMark, InstagramMark, MetaLogo, TiktokMark, YoutubeMark } from './AdsMark.jsx';
+import { FacebookMark, InstagramMark, LinkedinMark, MetaLogo, TiktokMark, YoutubeMark } from './AdsMark.jsx';
 import './cockpit.css';
 
 // La page Meta Ads, chargée seulement à l'ouverture de son onglet.
@@ -242,11 +242,12 @@ function ProfitBlock({ p }) {
 // ses leads, chacun avec où il en est (les couleurs de la carte Présence). La somme des sources = les leads de la ligne.
 // Un lien porte aussi ses visites (calendrier ouvert), dans l'ordre du parcours : visites, leads, R1 honorés, ventes.
 const SOURCE_ICON = {
-  site: Globe, instagram: InstagramMark, facebook: FacebookMark, youtube: YoutubeMark, tiktok: TiktokMark, simulator: Calculator,
+  site: Globe, instagram: InstagramMark, facebook: FacebookMark, linkedin: LinkedinMark, youtube: YoutubeMark, tiktok: TiktokMark,
+  simulator: Calculator,
 };
 const SOURCE_TONE = {
   site: ['#bfe7ed', '#22626b'], instagram: ['#f4c2d4', '#86304f'], facebook: ['#b8d2f4', '#1f4c85'],
-  youtube: ['#f7cdc2', '#8c3b2a'], tiktok: ['#ddd9d3', '#3f3c38'], simulator: ['#d9c7ee', '#55358a'],
+  linkedin: ['#f0dfb4', '#6e5516'], youtube: ['#f7cdc2', '#8c3b2a'], tiktok: ['#ddd9d3', '#3f3c38'], simulator: ['#d9c7ee', '#55358a'],
 };
 const RDV_COLOR = Object.fromEntries(RDV_PARTS.map(([k, , color]) => [k, color]));
 const RDV_NAME = { r1: 'R1', r2: 'R2' };
