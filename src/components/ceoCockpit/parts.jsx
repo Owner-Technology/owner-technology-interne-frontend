@@ -1,6 +1,6 @@
 // Pièces communes des onglets du tableau de bord CEO : la carte, le petit chiffre, la présence aux RDV.
 import { Reveal } from '../../pages/TrackingSheetFinance/components/PageKit.jsx';
-import { pct1 } from './figures.js';
+import { RDV_PARTS, pct1 } from './figures.js';
 
 // Une carte se montre dès qu'elle entre dans l'écran (1 % de sa hauteur) : à l'ouverture, le haut de la rangée suivante
 // se voit en bas de page et donne envie de descendre, au lieu d'un vide (une carte haute attendait 15 % de sa hauteur).
@@ -23,11 +23,6 @@ export const Mini = ({ label, value, sub }) => (
 );
 
 // Présence aux RDV du mois (R1 et R2 dont la date tombe dans le mois), tous canaux ou un canal choisi.
-const RDV_PARTS = [
-  ['held', 'Honorés', '#4cc96f'], ['no_show', 'Absents', '#f0a3a0'], ['cancelled', 'Annulés', '#d8d3cb'],
-  ['to_reschedule', 'À reprogrammer', '#e8e2d8'], ['to_qualify', 'À qualifier', '#f3dc8c'], ['upcoming', 'À venir', '#c7bce4'],
-];
-
 export function RdvBlock({ title, b }) {
   const parts = RDV_PARTS.filter(([k]) => b[k]);
   return (

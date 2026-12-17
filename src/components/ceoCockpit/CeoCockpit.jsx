@@ -2,29 +2,35 @@
 // ventes, les ads Meta et leur closing (leads du mois et des mois d'avant), la présence aux RDV et la paie des
 // setters. Le serveur compte (/api/v1/lead-statistics/cockpit), la page montre.
 // Style Owner (kit Finance) ; les canaux en étiquettes « ticket » aux couleurs des canaux d'acquisition.
+// Mouvement (dev 17/12/2026 : « le détail des leads […] bien intégré avec le style de la page ») : dans le panneau de
+// l'organique, une source se déplie en hauteur sur ses leads et son chevron tourne ; ouvrir une source referme
+// l'autre. Mouvement réduit : le chevron ne tourne plus, la liste apparaît en fondu.
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion as Motion } from 'framer-motion';
 import {
   ArrowUpRight, CalendarCheck, ChevronLeft, ChevronRight, Briefcase, Gift, Globe, Handshake, Megaphone, Phone, PhoneOutgoing,
   Presentation, Trophy, Users, UtensilsCrossed, HardHat, Ambulance, Baby, Pill, Truck, HandHeart, Laptop, Building2, KeyRound, Store,
-  TrendingUp, TrendingDown, ChevronRight as Chevron, X,
+  TrendingUp, TrendingDown, ChevronRight as Chevron, X, Calculator,
 } from 'lucide-react';
 import apiClient from '../../services/apiClient';
 import { EASE } from '../perfSales/motion.jsx';
 import { Num, Page, Segmented } from '../../pages/TrackingSheetFinance/components/PageKit.jsx';
-import { count, eur, plural } from '../../pages/TrackingSheetFinance/statistics/model.js';
+import { Collapse } from '../../pages/TrackingSheetFinance/statistics/parts.jsx';
+import { count, dayShort, eur, plural } from '../../pages/TrackingSheetFinance/statistics/model.js';
 import { acquisitionColor, acquisitionFamily } from '../../utils/acquisitionColors.js';
 import { parisToday } from '../../utils/parisDates.js';
 import { Box, Mini, RdvBlock } from './parts.jsx';
-import { cpl, dayName, dayTitle, daysIn, eur2, euros, monthName, monthRange, pct1, perDay, shiftDay, shiftMonth } from './figures.js';
+import {
+  RDV_PARTS, cpl, dayName, dayTitle, daysIn, eur2, euros, monthName, monthRange, pct1, perDay, shiftDay, shiftMonth,
+} from './figures.js';
 import BudgetsCard from './BudgetsCard.jsx';
 import WebinarTab, { CohortPick } from './WebinarTab.jsx';
 import CreativeThumb from '../../pages/MetaAds/CreativeThumb.jsx';
 import { cockpitTheme } from '../../pages/MetaAds/theme.js';
 import AdSwitch from './AdSwitch.jsx';
 import { AdsRights } from './adsRights.js';
-import { MetaLogo } from './AdsMark.jsx';
+import { FacebookMark, InstagramMark, MetaLogo } from './AdsMark.jsx';
 import './cockpit.css';
 
 // La page Meta Ads, chargée seulement à l'ouverture de son onglet.
@@ -231,6 +237,90 @@ function ProfitBlock({ p }) {
   );
 }
 
+// Les leads d'un canal, source par source (dev 17/12/2026, l'organique : les liens du site et des réseaux, le simulateur).
+// Même lecture que la carte Ads Meta par secteur : une barre de couleur, une ligne par source ; une source se déplie sur
+// ses leads, chacun avec où il en est (les couleurs de la carte Présence). La somme des sources = les leads de la ligne.
+const SOURCE_ICON = { site: Globe, instagram: InstagramMark, facebook: FacebookMark, simulator: Calculator };
+const SOURCE_TONE = {
+  site: ['#bfe7ed', '#22626b'], instagram: ['#f4c2d4', '#86304f'], facebook: ['#b8d2f4', '#1f4c85'], simulator: ['#d9c7ee', '#55358a'],
+};
+const RDV_COLOR = Object.fromEntries(RDV_PARTS.map(([k, , color]) => [k, color]));
+const RDV_NAME = { r1: 'R1', r2: 'R2' };
+
+// Où en est un lead : signé, sinon son dernier RDV et son statut, sinon l'étape écrite sur sa fiche.
+function leadState(l) {
+  if (l.step === 'signed') return { label: 'Signé', signed: true };
+  const k = RDV_NAME[l.step];
+  if (!k) return { label: l.status || 'Sans RDV' };
+  const label = {
+    held: `${k} honoré`, no_show: `Absent au ${k}`, cancelled: `${k} annulé`, to_reschedule: `${k} à reprogrammer`,
+    to_qualify: `${k} à qualifier`, upcoming: `${k} le ${dayShort(l.rdv_at)}`,
+  }[l.state] || k;
+  return { label, color: RDV_COLOR[l.state] };
+}
+
+function SourceTicket({ k, label }) {
+  const Icon = SOURCE_ICON[k] || Globe;
+  const tone = SOURCE_TONE[k] || SECTOR_OTHER;
+  return (
+    <span className="cp-ticket is-small" style={{ '--tk-bg': tone[0], '--tk-ink': tone[1] }}>
+      <span className="cp-ticket-icon"><Icon size={13} strokeWidth={2.2} /></span>
+      <span className="cp-ticket-label">{label}</span>
+    </span>
+  );
+}
+
+function ChannelLeads({ detail }) {
+  const [open, setOpen] = useState(null);
+  const total = detail.sources.reduce((t, x) => t + x.leads, 0);
+  const bySource = useMemo(() => detail.leads.reduce((acc, l) => { (acc[l.source] ||= []).push(l); return acc; }, {}), [detail.leads]);
+  return (
+    <section className="cp-leads">
+      <span className="cp-drawer-eyebrow">Leads par source</span>
+      {total > 0 && (
+        <div className="cp-stack is-thin" aria-hidden="true">
+          {detail.sources.filter((x) => x.leads).map((x) => <i key={x.key} style={{ flexGrow: x.leads, background: (SOURCE_TONE[x.key] || SECTOR_OTHER)[0] }} />)}
+        </div>
+      )}
+      <div className="cp-sources">
+        {detail.sources.map((x) => {
+          const shown = open === x.key;
+          const Row = x.leads ? 'button' : 'div';
+          return (
+            <div key={x.key} className="cp-source">
+              <Row className={`cp-source-row${x.leads ? ' is-link' : ' is-none'}${shown ? ' is-open' : ''}`}
+                {...(x.leads ? { type: 'button', 'aria-expanded': shown, onClick: () => setOpen(shown ? null : x.key) } : {})}>
+                <span className="cp-channel-name"><SourceTicket k={x.key} label={x.label} /></span>
+                <span className="cp-channel-n fst-num"><b>{plural(x.leads, 'lead')}</b><small>{x.leads ? `${plural(x.held, 'R1 honoré')}` : ''}</small></span>
+                <span className="cp-source-sales fst-num">{plural(x.sales, 'vente')}</span>
+                <Chevron className="cp-source-go" size={15} aria-hidden="true" />
+              </Row>
+              <Collapse open={shown}>
+                <div className="cp-source-leads">
+                  {(bySource[x.key] || []).map((l) => {
+                    const st = leadState(l);
+                    return (
+                      <div key={l.id} className="cp-srclead">
+                        <div className="cp-sale-main">
+                          <b>{l.name || l.company || 'Sans nom'}</b>
+                          <span>{[l.name ? l.company : null, dayLabel(l.at), l.sales].filter(Boolean).join(' · ')}</span>
+                        </div>
+                        <span className={`cp-srcstate${st.signed ? ' is-signed' : ''}`}>
+                          {st.color && <i style={{ background: st.color }} aria-hidden="true" />}{st.label}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </Collapse>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 function ChannelDrawer({ d, channel, month, onClose }) {
   useEffect(() => {
     if (!channel) return undefined;
@@ -241,6 +331,7 @@ function ChannelDrawer({ d, channel, month, onClose }) {
   const c = d.channels.find((x) => x.key === channel);
   const p = (d.profit || {})[channel];
   const rows = (d.channel_sales || {})[channel] || [];
+  const leads = (d.channel_leads || {})[channel];
   return createPortal(
     <AnimatePresence>
       {c && (
@@ -257,6 +348,7 @@ function ChannelDrawer({ d, channel, month, onClose }) {
             </header>
             <div className="cp-drawer-body">
               {p && <ProfitBlock p={p} />}
+              {leads && <ChannelLeads key={`${channel}-${month}`} detail={leads} />}
               <span className="cp-drawer-eyebrow">Ventes signées</span>
               {rows.map((r) => (
                 <div key={`${r.signed_at}-${r.client}`} className={`cp-sale${r.retracted ? ' is-retracted' : ''}`}>
