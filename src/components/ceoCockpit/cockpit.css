@@ -318,6 +318,12 @@
 .cp-source-row.is-link:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .cp-source-row.is-none .cp-channel-n b, .cp-source-row.is-none .cp-source-sales { color: var(--ink-2); font-weight: 400; }
 .cp-source-sales { text-align: right; font-size: 13px; color: var(--ink-2); white-space: nowrap; }
+.cp-source-row.has-visits { grid-template-columns: minmax(0, 1fr) 68px auto 66px 16px; }
+.cp-source-visits { text-align: right; font-size: 12.5px; color: var(--ink-2); white-space: nowrap; }
+/* Les chiffres tombent en colonnes d'une source à l'autre : leads à droite, R1 honorés à gauche. */
+.cp-source-row .cp-channel-n { display: grid; grid-template-columns: 64px 86px; column-gap: 8px; align-items: baseline; }
+.cp-source-row .cp-channel-n b { text-align: right; white-space: nowrap; }
+.cp-source-row .cp-channel-n small { text-align: left; white-space: nowrap; }
 .cp-source-go { color: var(--muted); transition: transform .22s var(--ease, ease); }
 .cp-source-row.is-none .cp-source-go { visibility: hidden; }
 .cp-source-row.is-open .cp-source-go { transform: rotate(90deg); }

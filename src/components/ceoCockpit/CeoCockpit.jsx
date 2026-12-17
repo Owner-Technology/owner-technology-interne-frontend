@@ -30,7 +30,7 @@ import CreativeThumb from '../../pages/MetaAds/CreativeThumb.jsx';
 import { cockpitTheme } from '../../pages/MetaAds/theme.js';
 import AdSwitch from './AdSwitch.jsx';
 import { AdsRights } from './adsRights.js';
-import { FacebookMark, InstagramMark, MetaLogo } from './AdsMark.jsx';
+import { FacebookMark, InstagramMark, MetaLogo, TiktokMark, YoutubeMark } from './AdsMark.jsx';
 import './cockpit.css';
 
 // La page Meta Ads, chargée seulement à l'ouverture de son onglet.
@@ -240,9 +240,13 @@ function ProfitBlock({ p }) {
 // Les leads d'un canal, source par source (dev 17/12/2026, l'organique : les liens du site et des réseaux, le simulateur).
 // Même lecture que la carte Ads Meta par secteur : une barre de couleur, une ligne par source ; une source se déplie sur
 // ses leads, chacun avec où il en est (les couleurs de la carte Présence). La somme des sources = les leads de la ligne.
-const SOURCE_ICON = { site: Globe, instagram: InstagramMark, facebook: FacebookMark, simulator: Calculator };
+// Un lien porte aussi ses visites (calendrier ouvert), dans l'ordre du parcours : visites, leads, R1 honorés, ventes.
+const SOURCE_ICON = {
+  site: Globe, instagram: InstagramMark, facebook: FacebookMark, youtube: YoutubeMark, tiktok: TiktokMark, simulator: Calculator,
+};
 const SOURCE_TONE = {
-  site: ['#bfe7ed', '#22626b'], instagram: ['#f4c2d4', '#86304f'], facebook: ['#b8d2f4', '#1f4c85'], simulator: ['#d9c7ee', '#55358a'],
+  site: ['#bfe7ed', '#22626b'], instagram: ['#f4c2d4', '#86304f'], facebook: ['#b8d2f4', '#1f4c85'],
+  youtube: ['#f7cdc2', '#8c3b2a'], tiktok: ['#ddd9d3', '#3f3c38'], simulator: ['#d9c7ee', '#55358a'],
 };
 const RDV_COLOR = Object.fromEntries(RDV_PARTS.map(([k, , color]) => [k, color]));
 const RDV_NAME = { r1: 'R1', r2: 'R2' };
@@ -273,6 +277,7 @@ function SourceTicket({ k, label }) {
 function ChannelLeads({ detail }) {
   const [open, setOpen] = useState(null);
   const total = detail.sources.reduce((t, x) => t + x.leads, 0);
+  const counted = detail.sources.some((x) => x.visits != null);   // les visites des liens, quand le serveur les connaît
   const bySource = useMemo(() => detail.leads.reduce((acc, l) => { (acc[l.source] ||= []).push(l); return acc; }, {}), [detail.leads]);
   return (
     <section className="cp-leads">
@@ -288,9 +293,10 @@ function ChannelLeads({ detail }) {
           const Row = x.leads ? 'button' : 'div';
           return (
             <div key={x.key} className="cp-source">
-              <Row className={`cp-source-row${x.leads ? ' is-link' : ' is-none'}${shown ? ' is-open' : ''}`}
+              <Row className={`cp-source-row${x.leads ? ' is-link' : ' is-none'}${shown ? ' is-open' : ''}${counted ? ' has-visits' : ''}`}
                 {...(x.leads ? { type: 'button', 'aria-expanded': shown, onClick: () => setOpen(shown ? null : x.key) } : {})}>
                 <span className="cp-channel-name"><SourceTicket k={x.key} label={x.label} /></span>
+                {counted && <span className="cp-source-visits fst-num">{x.visits != null ? plural(x.visits, 'visite') : ''}</span>}
                 <span className="cp-channel-n fst-num"><b>{plural(x.leads, 'lead')}</b><small>{x.leads ? `${plural(x.held, 'R1 honoré')}` : ''}</small></span>
                 <span className="cp-source-sales fst-num">{plural(x.sales, 'vente')}</span>
                 <Chevron className="cp-source-go" size={15} aria-hidden="true" />
