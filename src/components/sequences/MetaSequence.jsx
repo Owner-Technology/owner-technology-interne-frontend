@@ -100,10 +100,10 @@ const Qualifications = memo(function Qualifications({ seq }) {
 
 const PerEmail = memo(function PerEmail({ seq }) {
   const sent = seq.stats.sent;
-  const rows = useMemo(() => perEmailOf(seq, 10), [seq]);
+  const rows = useMemo(() => perEmailOf(seq, seq.emails || 10), [seq]);
   return (
     <Card title="Funnel par email" className="seq-span-12" delay={5}
-      hintTitle="Funnel par email" hint="Envoyés, clics et RDV pour chacun des 10 emails."
+      hintTitle="Funnel par email" hint={`Envoyés, clics et RDV pour chacun des ${seq.emails || 10} emails.`}
       right={<div className="seq-legend-inline"><span><i style={{ background: 'linear-gradient(180deg, var(--c-blue-solid), var(--c-blue-bg))' }} />Envoyés</span><span><i style={{ background: 'var(--c-blue-fg)', opacity: 0.7 }} />Dont cliqués</span></div>}>
       {!sent ? <Empty>Aucun envoi pour l’instant.</Empty> : (
         <div className="seq-emails">

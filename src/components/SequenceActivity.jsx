@@ -54,13 +54,13 @@ export function EmailActivity({ seqKey, delay = 0 }) {
           <div className="seq-lists">
             <List title="Derniers envois" empty="Aucun email envoyé." rows={data.recent || []}
               render={(r) => <Row key={`${r.lead_id}-${r.email_num}`} left={fmtWhen(r.sent_at)} main={r.full_name || r.email}
-                sub={`email ${r.email_num}/10${r.sales ? ` · ${r.sales}` : ''}`}
+                sub={`email ${r.email_num}/${data.emails || 10}${r.sales ? ` · ${r.sales}` : ''}`}
                 right={r.clicked_at ? 'cliqué' : 'envoyé'} tone={r.clicked_at ? 'good' : 'muted'} />} />
             <List title={`Prochains envois (${num(data.upcoming_total)})`} empty={data.enabled ? 'Personne en attente.' : 'Séquence en pause : aucun envoi programmé.'} rows={data.upcoming || []}
               render={(u) => {
                 const late = isLate(u.due_at, now);
                 return <Row key={u.lead_id} left={fmtWhen(u.due_at)} main={u.full_name || u.email}
-                  sub={`${u.state === 'en_file' ? '1er email' : `a reçu ${u.received}/10`} · ${u.sales || 'sans sales'}`}
+                  sub={`${u.state === 'en_file' ? '1er email' : `a reçu ${u.received}/${data.emails || 10}`} · ${u.sales || 'sans sales'}`}
                   right={`${late ? 'en retard · ' : ''}email ${u.next_num}`} tone={late ? 'warn' : undefined} />;
               }} />
           </div>
