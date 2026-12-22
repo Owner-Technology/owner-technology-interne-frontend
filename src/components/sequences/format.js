@@ -232,7 +232,7 @@ export const effectiveView = (seq, chosen) => chosen || (seq && seq.enabled ? 'i
 export const STATE_META = [
   ['en_cours', 'En cours', 'ont reçu au moins un email, la suite est programmée', 'blue'],
   ['en_file', 'En file', 'vont recevoir leur 1er email', 'violet'],
-  ['termine', 'Terminés', '10 emails reçus', 'green'],
+  ['termine', 'Terminés', 'Séquence finie', 'green'],
   ['sorti', 'Sortis', 'RDV repris, signés, désabonnés ou requalifiés', 'grey'],
   ['hors_cible', 'Hors cible', 'entrés en qualification avant l’activation', 'grey'],
   ['recupere', 'Repris', 'récupérés dans le pool commun par un autre sales : séquence coupée', 'orange-soft'],
