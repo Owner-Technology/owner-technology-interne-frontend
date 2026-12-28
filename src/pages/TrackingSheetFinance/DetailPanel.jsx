@@ -110,6 +110,7 @@ import BoardEtatCell from './components/BoardEtatCell.jsx';
 import ExitClientDialog from './components/ExitClientDialog.jsx';
 import FreeMonthDialog from './components/FreeMonthDialog.jsx';
 import { freeMonthsFromOps } from './freeMonth.js';
+import { contractTermTotals } from './contractEnd.js';
 import { modeAtMonth, optilexKeptMode } from './modeSchedule.js';
 import StateReview from './components/StateReview.jsx';
 import { CalendarClockIcon, NoShowIcon, RecoveredIcon } from './components/FinanceIcons.jsx';
@@ -462,6 +463,8 @@ export default function DetailPanel({
   // Encaissé et Restant dû portent sur la MÊME fenêtre : sinon un client
   // entré dans sa deuxième année afficherait un faux trop-perçu, son
   // encaissé cumulé dépassant l'engagement d'une seule année.
+  // Une fin de contrat déplacée (créances reportées à la fin, date choisie) change la durée : le serveur la donne.
+  const contractTerm = profile?.contract_term || null;
   const kpis = useMemo(() => {
     const byMonth = new Map();
     for (const p of periods) {
@@ -488,6 +491,7 @@ export default function DetailPanel({
     const yearly = normalizePaymentMode(
       focusedRow?.payment_mode || client?.payment_mode,
     ) === 'YEARLY';
+    if (contractTerm && !yearly) return contractTermTotals(periods, scope, contractTerm);
 
     let total = 0;
     let encaisse = 0;
@@ -503,7 +507,7 @@ export default function DetailPanel({
       }
     }
     return { total, encaisse, restant: total - encaisse };
-  }, [periods, scope, client, focusedRow]);
+  }, [periods, scope, client, focusedRow, contractTerm]);
 
   // Échéancier « État de compte » — une entrée par période à montant
   // (attendu ou reçu), triée chronologiquement et numérotée. Statuts :
@@ -1185,6 +1189,7 @@ export default function DetailPanel({
             deferrals={profile?.deferrals || []}
             outstanding={profile?.outstanding_corrections || []}
             reports={profile?.reports || []}
+            contractEndSlots={profile?.contract_end_slots || null}
             billingStart={profile?.billing_start || null}
             billingLastMonth={profile?.billing_last_month || null}
             loss={profile?.loss || null}
@@ -1825,6 +1830,9 @@ function ContractInfoList({
   const [editKey, setEditKey] = useState(null);
   const toggleEdit = useCallback((key) => setEditKey((current) => (current === key ? null : key)), []);
   useEffect(() => { setEditKey(null); }, [clientId]);
+  // Fin du contrat modifiable : client au mois, et pas de créance déjà reportée à la fin (elle fixe la date).
+  const endEditable = Boolean(profile?.contract_end_slots?.owner && profile.contract_end_slots.optilex
+    && (profile.contract_end_manual || profile.contract_end === profile.contract_end_auto));
   // numero_client contient déjà le préfixe « n° » en base (ex. « n°691 »).
   const numeroValue = client?.numero_client
     ? String(client.numero_client).replace(/^n°\s*/i, '')
@@ -2028,6 +2036,40 @@ function ContractInfoList({
         </span>
       ) : undefined,
     },
+    // Anniversaire de la signature, sauf créances reportées à la fin ou date choisie (direction finance, 23/12/2026).
+    // Vider la date rend l'automatique. Un client à l'année renouvelle à son échéance : pas de date à choisir.
+    ...(profile?.contract_end ? [{
+      Icon: CalendarCheckIcon,
+      label: 'Fin du contrat',
+      copyValue: formatDateLongFR(profile.contract_end),
+      node: (editKey === 'contractEnd' && canEditMoney && endEditable) ? (
+        <EditableDate
+          value={profile.contract_end}
+          onCommit={async (value) => {
+            try {
+              await apiClient.put(`/api/v1/finance-periods/client/${clientId}/contract-end`, { end: value });
+              await onProfileChanged?.();
+              onContractChanged?.();
+            } catch (e) {
+              onShowToast?.(e?.data?.detail || 'Modification de la date impossible', 'error');
+              throw e;
+            }
+          }}
+          width="auto"
+        />
+      ) : (
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <span style={{ whiteSpace: 'nowrap' }}>{formatDateLongFR(profile.contract_end)}</span>
+          {profile.contract_end !== profile.contract_end_auto && (
+            <span title={`Sans changement : ${formatDateLongFR(profile.contract_end_auto)}`}
+              style={{ fontSize: 10.5, color: N.textFaint }}>
+              {profile.contract_end_manual ? 'modifiée' : 'créances reportées'}
+            </span>
+          )}
+        </span>
+      ),
+      edit: endEditable ? { key: 'contractEnd', allowed: canEditMoney, label: 'Modifier la fin du contrat' } : null,
+    }] : []),
     // Sous le sales, son dernier commentaire facturation (dev 17/11/2026) : extrait et date ; un clic ouvre les Échanges dessus.
     { Icon: PersonIcon, label: 'Sales',                value: profile?.sales_name,
       node: salesNote ? (

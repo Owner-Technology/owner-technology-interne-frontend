@@ -56,6 +56,7 @@ import apiClient from '../../../services/apiClient.js';
 import { formatEUR, formatMonthLabel, formatDateFR, currentPeriod, deferralsByMonth, deferralLinks, outstandingByMonth, reportsByMonth, deMonthLabel } from '../constants.js';
 import { EXPLAIN_OPS_LIMIT, expectedOpsByMonth, explainExpectedMonth } from '../expectedExplain.js';
 import { buildStatement } from '../statement.js';
+import { endReportMonths } from '../contractEnd.js';
 import { receiptEditable, FUTURE_RECEIPT_TITLE, FUTURE_RECEIPT_MESSAGE } from '../futureReceipt.js';
 
 const N = {
@@ -88,11 +89,14 @@ const fmtWhen = (iso) => {
   return d.toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 };
 
+// Destination « À la fin du contrat » du report, à côté des mois de l'échéancier.
+const CONTRACT_END = 'contract-end';
+
 const MODES = [
   { key: 'statement', label: 'Relevé',   Icon: ReceiptText,     hint: 'Ce que chaque mois a demandé et reçu, et le solde qu’il laisse. Lecture seule : pour changer un montant, passer par les onglets suivants.' },
   { key: 'edit',     label: 'Modifier',   Icon: Pencil,          hint: 'Fixer l’attendu, le reçu ou le reste dû d’un mois. La valeur fait foi : ni la grille ni le classeur ne la réécriront. Un reste dû corrigé devient un ajustement de créance : l’attendu et le reçu du mois ne bougent pas.' },
   { key: 'discount', label: 'Réduire',    Icon: Percent,         hint: 'Appliquer une réduction du catalogue à des mois. Réutilisable d’un client à l’autre.' },
-  { key: 'defer',    label: 'Reporter',   Icon: CornerDownRight, hint: 'Reporter déplace l’attendu : les mois cochés perdent ce qui leur reste dû, le mois de destination le reçoit en plus du sien. Le total dû ne change pas. Supprimer en perte est une option à part.' },
+  { key: 'defer',    label: 'Reporter',   Icon: CornerDownRight, hint: 'Reporter déplace l’attendu : les mois cochés perdent ce qui leur reste dû, le mois de destination le reçoit en plus du sien. À la fin du contrat, chaque mois prend la suite du dernier. Le total dû ne change pas. Supprimer en perte est une option à part.' },
   { key: 'pause',    label: 'Pause',      Icon: PauseCircle,     hint: 'Suspendre l’exigibilité : les mois restent comptés, sans retard ni créance tant que la pause dure.' },
   { key: 'history',  label: 'Historique', Icon: History,         hint: 'Chaque geste peut être annulé tant que ses mois n’ont pas été retouchés depuis : l’état d’avant revient au centime.' },
 ];
@@ -155,6 +159,7 @@ export default function ExpectedManager({
   currentUserId = null,
   // Repères du client (profil), pour dire d'où vient un mois à 0 € : début de
   // facturation, dernier mois facturé fixé par la direction, perte déclarée.
+  contractEndSlots = null, // { volet: « AAAA-MM » } : premier mois libre après la fin du contrat
   billingStart = null,
   billingLastMonth = null,
   loss = null,
@@ -498,13 +503,16 @@ export default function ExpectedManager({
   const lastPicked = picked.reduce((m, r) => (r.key > m ? r.key : m), '');
   const targetOptions = lastPicked ? rows.filter((r) => r.key > lastPicked) : [];
   const deferTarget = deferTo ? byId.get(deferTo) : null;
+  // Premier mois libre après la fin du contrat (serveur) ; absent = client à l'année ou facturation arrêtée.
+  const endSlot = contractEndSlots?.[entity] || null;
+  const toEnd = deferTo === CONTRACT_END && !!endSlot && lastPicked < endSlot;
   useEffect(() => {
     if (deferTarget && lastPicked && deferTarget.key <= lastPicked) setDeferTo('');
   }, [deferTarget, lastPicked]);
   // Ce que le report va faire, comme le serveur : chaque mois coché perd au plus
   // ce qui lui reste dû, le mois de destination reçoit la somme en plus du sien.
   const reportPlan = useMemo(() => {
-    if (!isReport || !deferTarget) return null;
+    if (!isReport || !(deferTarget || toEnd)) return null;
     const moves = picked
       .map((r) => ({ r, moved: round2(Math.min(round2(drafts[r.id] ?? r.reste), r.reste)) }))
       .filter((m) => m.moved > 0);
@@ -512,9 +520,14 @@ export default function ExpectedManager({
     const total = round2(moves.reduce((acc, m) => acc + m.moved, 0));
     const after = {};
     for (const { r, moved } of moves) after[r.id] = round2(r.attendu - moved);
+    // À la fin du contrat : chaque mois sur le sien, à son montant.
+    if (toEnd) {
+      const months = endReportMonths(endSlot, moves.length);
+      return { moves, total, after, arrivals: moves.map((m, i) => ({ key: months[i], amount: m.moved })) };
+    }
     after[deferTarget.id] = round2(deferTarget.attendu + total);
     return { moves, total, after };
-  }, [isReport, deferTarget, picked, drafts]);
+  }, [isReport, deferTarget, toEnd, endSlot, picked, drafts]);
   const pausedRows = rows.filter((r) => r.pauseActive);
   const editCount = edits.length + recEdits.length + resteEdits.length;
 
@@ -562,6 +575,7 @@ export default function ExpectedManager({
     if (mode === 'defer') {
       if (deferIsLoss) return deferTotal ? `${p}supprimer ${formatEUR(deferTotal)} (perte)` : 'Cocher des mois';
       if (!picked.length) return 'Cocher les mois à reporter';
+      if (toEnd && reportPlan) return `${p}reporter ${formatEUR(reportPlan.total)} à la fin du contrat`;
       if (!deferTarget) return 'Choisir le mois de destination';
       return `${p}reporter ${formatEUR(reportPlan?.total ?? deferTotal)} sur ${deferTarget.label.toLowerCase()}`;
     }
@@ -648,10 +662,10 @@ export default function ExpectedManager({
         const r = await apiClient.post(`${base}/expected-correction`, {
           entity,
           removals: reportPlan.moves.map(({ r: row, moved }) => ({ period_id: row.id, amount: moved })),
-          defer_to: deferTo,
+          ...(toEnd ? { to_contract_end: true } : { defer_to: deferTo }),
           reason: note,
         });
-        afterSuccess(`${formatEUR(r?.retire ?? reportPlan.total)} reporté sur ${deferTarget.label.toLowerCase()}`, [r]);
+        afterSuccess(`${formatEUR(r?.retire ?? reportPlan.total)} reporté ${toEnd ? 'à la fin du contrat' : `sur ${deferTarget.label.toLowerCase()}`}`, [r]);
         setDeferTo('');
       } else if (mode === 'pause') {
         const r = await apiClient.post(`${base}/expected/pause`, {
@@ -664,7 +678,7 @@ export default function ExpectedManager({
     } finally {
       setSaving(false);
     }
-  }, [ready, saving, base, reason, mode, edits, recEdits, resteEdits, editCount, entity, picked, discount, deferIsLoss, deferTo, deferTarget, reportPlan, drafts, deferTotal, pauseUntil, pauseOwed, onShowToast]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ready, saving, base, reason, mode, edits, recEdits, resteEdits, editCount, entity, picked, discount, deferIsLoss, deferTo, deferTarget, toEnd, reportPlan, drafts, deferTotal, pauseUntil, pauseOwed, onShowToast]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const resume = useCallback(async (keys) => {
     try {
@@ -890,6 +904,7 @@ export default function ExpectedManager({
                       style={{ ...input, minWidth: 230, borderColor: deferTo ? N.text : N.border, opacity: picked.length ? 1 : 0.5 }}
                     >
                       <option value="">{picked.length ? 'Choisir le mois de destination…' : 'Cocher d’abord les mois'}</option>
+                      {endSlot && lastPicked < endSlot && <option value={CONTRACT_END}>À la fin du contrat</option>}
                       {targetOptions.map((r) => (
                         <option key={r.id} value={r.id}>{r.label}{r.courant ? ' (ce mois-ci)' : ''} · {formatEUR(r.attendu)}</option>
                       ))}
@@ -1263,9 +1278,11 @@ export default function ExpectedManager({
             {isReport && reportPlan && (
               <span style={{ flexBasis: '100%', fontSize: 12, color: N.textMuted, lineHeight: 1.5 }}>
                 <strong style={{ color: N.text }}>Avant d’enregistrer :</strong>
-                {' '}{[...reportPlan.moves.map(({ r: row }) => row), deferTarget]
-                  .map((row) => `${row.label.toLowerCase()} ${formatEUR(row.attendu)} → ${formatEUR(reportPlan.after[row.id])}`)
-                  .join(' · ')}
+                {' '}{[
+                  ...[...reportPlan.moves.map(({ r: row }) => row), ...(reportPlan.arrivals ? [] : [deferTarget])]
+                    .map((row) => `${row.label.toLowerCase()} ${formatEUR(row.attendu)} → ${formatEUR(reportPlan.after[row.id])}`),
+                  ...(reportPlan.arrivals || []).map((a) => `${formatMonthLabel(a.key).toLowerCase()} ${formatEUR(a.amount)}`),
+                ].join(' · ')}
                 {' · le total dû ne change pas'}
                 {!canApply && <> · envoyé à la direction pour validation</>}
               </span>
