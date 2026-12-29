@@ -56,7 +56,7 @@ import apiClient from '../../../services/apiClient.js';
 import { formatEUR, formatMonthLabel, formatDateFR, currentPeriod, deferralsByMonth, deferralLinks, outstandingByMonth, reportsByMonth, deMonthLabel } from '../constants.js';
 import { EXPLAIN_OPS_LIMIT, expectedOpsByMonth, explainExpectedMonth } from '../expectedExplain.js';
 import { buildStatement } from '../statement.js';
-import { endReportMonths } from '../contractEnd.js';
+import { endReportMonths, monthsToContractEnd } from '../contractEnd.js';
 import { receiptEditable, FUTURE_RECEIPT_TITLE, FUTURE_RECEIPT_MESSAGE } from '../futureReceipt.js';
 
 const N = {
@@ -160,6 +160,7 @@ export default function ExpectedManager({
   // Repères du client (profil), pour dire d'où vient un mois à 0 € : début de
   // facturation, dernier mois facturé fixé par la direction, perte déclarée.
   contractEndSlots = null, // { volet: « AAAA-MM » } : premier mois libre après la fin du contrat
+  contractLastMonths = null, // { volet: « AAAA-MM » } : dernier mois du contrat, limite d'un report
   billingStart = null,
   billingLastMonth = null,
   loss = null,
@@ -502,7 +503,14 @@ export default function ExpectedManager({
   // Mois de destination possibles : après le dernier mois coché.
   const lastPicked = picked.reduce((m, r) => (r.key > m ? r.key : m), '');
   const targetOptions = lastPicked ? rows.filter((r) => r.key > lastPicked) : [];
-  const deferTarget = deferTo ? byId.get(deferTo) : null;
+  // Au-delà de l'échéancier, jusqu'à la fin du contrat : repérés par leur mois, ils n'ont pas encore de ligne.
+  const lastMonth = contractLastMonths?.[entity] || null;
+  const laterMonths = useMemo(() => monthsToContractEnd(rows[rows.length - 1]?.key, lastMonth), [rows, lastMonth]);
+  const deferTarget = useMemo(() => {
+    if (!deferTo) return null;
+    if (laterMonths.includes(deferTo)) return { key: deferTo, label: formatMonthLabel(deferTo), later: true };
+    return byId.get(deferTo) || null;
+  }, [deferTo, laterMonths, byId]);
   // Premier mois libre après la fin du contrat (serveur) ; absent = client à l'année ou facturation arrêtée.
   const endSlot = contractEndSlots?.[entity] || null;
   const toEnd = deferTo === CONTRACT_END && !!endSlot && lastPicked < endSlot;
@@ -525,6 +533,7 @@ export default function ExpectedManager({
       const months = endReportMonths(endSlot, moves.length);
       return { moves, total, after, arrivals: moves.map((m, i) => ({ key: months[i], amount: m.moved })) };
     }
+    if (deferTarget.later) return { moves, total, after, arrivals: [{ key: deferTarget.key, amount: total, added: true }] };
     after[deferTarget.id] = round2(deferTarget.attendu + total);
     return { moves, total, after };
   }, [isReport, deferTarget, toEnd, endSlot, picked, drafts]);
@@ -662,7 +671,7 @@ export default function ExpectedManager({
         const r = await apiClient.post(`${base}/expected-correction`, {
           entity,
           removals: reportPlan.moves.map(({ r: row, moved }) => ({ period_id: row.id, amount: moved })),
-          ...(toEnd ? { to_contract_end: true } : { defer_to: deferTo }),
+          ...(toEnd ? { to_contract_end: true } : { [deferTarget.later ? 'defer_to_month' : 'defer_to']: deferTo }),
           reason: note,
         });
         afterSuccess(`${formatEUR(r?.retire ?? reportPlan.total)} reporté ${toEnd ? 'à la fin du contrat' : `sur ${deferTarget.label.toLowerCase()}`}`, [r]);
@@ -908,6 +917,7 @@ export default function ExpectedManager({
                       {targetOptions.map((r) => (
                         <option key={r.id} value={r.id}>{r.label}{r.courant ? ' (ce mois-ci)' : ''} · {formatEUR(r.attendu)}</option>
                       ))}
+                      {picked.length > 0 && laterMonths.map((key) => <option key={key} value={key}>{formatMonthLabel(key)}</option>)}
                     </select>
                   </div>
                 ) : (
@@ -1281,7 +1291,7 @@ export default function ExpectedManager({
                 {' '}{[
                   ...[...reportPlan.moves.map(({ r: row }) => row), ...(reportPlan.arrivals ? [] : [deferTarget])]
                     .map((row) => `${row.label.toLowerCase()} ${formatEUR(row.attendu)} → ${formatEUR(reportPlan.after[row.id])}`),
-                  ...(reportPlan.arrivals || []).map((a) => `${formatMonthLabel(a.key).toLowerCase()} ${formatEUR(a.amount)}`),
+                  ...(reportPlan.arrivals || []).map((a) => `${formatMonthLabel(a.key).toLowerCase()} ${a.added ? '+ ' : ''}${formatEUR(a.amount)}`),
                 ].join(' · ')}
                 {' · le total dû ne change pas'}
                 {!canApply && <> · envoyé à la direction pour validation</>}

@@ -34,3 +34,12 @@ export const contractTermTotals = (periods, scope, term) => {
 export const endReportMonths = (firstSlot, count) => (
   firstSlot ? Array.from({ length: count }, (_, i) => shiftMonth(firstSlot, i)) : []
 );
+
+// Les mois du contrat que l'échéancier n'a pas encore : un report peut les viser, le serveur les crée à ce moment-là
+// (équipe finance, 29/12/2026 : la liste s'arrêtait à mai 2027).
+export const monthsToContractEnd = (lastKey, endKey) => {
+  const out = [];
+  if (!lastKey || !endKey) return out;
+  for (let m = shiftMonth(lastKey, 1); m <= endKey; m = shiftMonth(m, 1)) out.push(m);
+  return out;
+};

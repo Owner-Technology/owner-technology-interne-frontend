@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { contractTermTotals, endReportMonths } from './contractEnd.js';
+import { contractTermTotals, endReportMonths, monthsToContractEnd } from './contractEnd.js';
 
 const row = (period, eo, ex, ro = null, rx = null) => ({
   period: `${period}-01`, expected_owner: eo, expected_optilex_ttc: ex, received_owner: ro, received_optilex_ttc: rx,
@@ -30,4 +30,11 @@ test('chaque volet garde sa durée : Opti’Lex reste à douze mois', () => {
 test('chaque mois reporté a son mois d’arrivée, l’année suivante comprise', () => {
   assert.deepEqual(endReportMonths('2027-12', 3), ['2027-12', '2028-01', '2028-02']);
   assert.deepEqual(endReportMonths(undefined, 2), []);
+});
+
+test('un report peut viser chaque mois du contrat que l’échéancier n’a pas encore', () => {
+  assert.deepEqual(monthsToContractEnd('2027-05', '2027-09'), ['2027-06', '2027-07', '2027-08', '2027-09']);
+  assert.deepEqual(monthsToContractEnd('2027-11', '2028-01'), ['2027-12', '2028-01']);
+  assert.deepEqual(monthsToContractEnd('2027-05', '2027-03'), []);
+  assert.deepEqual(monthsToContractEnd('2027-05', null), []);
 });

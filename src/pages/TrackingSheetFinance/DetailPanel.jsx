@@ -1190,6 +1190,7 @@ export default function DetailPanel({
             outstanding={profile?.outstanding_corrections || []}
             reports={profile?.reports || []}
             contractEndSlots={profile?.contract_end_slots || null}
+            contractLastMonths={profile?.contract_last_months || null}
             billingStart={profile?.billing_start || null}
             billingLastMonth={profile?.billing_last_month || null}
             loss={profile?.loss || null}
