@@ -6,6 +6,8 @@ import { fr } from './model';
 import { flowLayout } from './flowLayout';
 import { COLUMNS, flowGraph, nodeDetail, nodeText } from './flowData';
 import { nodeLeads } from './intakeData';
+import LeadStar from '../../leadCount/LeadStar.jsx';
+import { leadCountRows } from '../../leadCount/model.js';
 
 // Schéma « Fiches reçues » : données dans flowData.js, agencement dans flowLayout.js.
 
@@ -84,12 +86,13 @@ function Diagram({ graph, layout: L, month, onLeads }) {
     const extra = node.id === 'root'
       ? [['Leads reçus de Funnel Leads', fr(f.received)], ['1 à 2 / moins de 100 k€', fr(f.small)], ['Sans 1 à 2 / moins de 100 k€', fr(f.without)],
         ['Clean (tél FR)', fr(f.clean)], ['… dont ADS traitables', fr(f.cleanAds)], ['… dont autres canaux', fr(f.clean - f.cleanAds)]]
+      : node.counted ? (leadCountRows(node.counted) || []).map((r) => [r.label, r.value])
       : node.funnel === 'fr' ? [['Clean (tél FR) de Funnel Leads, tous canaux', fr(f.clean)], ['… dont ADS', fr(f.cleanAds)]] : [];
-    const lines = node.id === 'root' ? ['Mêmes filtres et mêmes bornes que Funnel Leads : fiches entrantes créées dans le mois, hors cold call et setters.'] : node.lines || [];
+    const lines = node.id === 'root' ? ['Mêmes filtres que Funnel Leads : fiches entrantes créées dans le mois, hors cold call et setters.'] : node.lines || [];
     // Le détail fiche par fiche (dev 16/10/2026 : « le détail des leads affectés, même s'ils ne sont plus dans les tracking sheets »).
     const action = onLeads && node.value > 0 ? (close) => (
       <button type="button" className="ps2-link" onClick={() => { close(); onLeads(nodeLeads(node, month)); }}>{node.value > 1 ? `Voir les ${fr(node.value)} fiches` : 'Voir la fiche'}</button>) : null;
-    open(e.currentTarget, (close) => <Detail kicker={COLUMNS[node.col]} title={node.id === 'root' ? `Fiches reçues en ${month}` : nodeText(node)} value={fr(node.value)}
+    open(e.currentTarget, (close) => <Detail kicker={COLUMNS[node.col]} title={node.id === 'root' ? `Fiches reçues en ${month}` : nodeText(node)} value={fr(node.shown ?? node.value)}
       rows={[...extra, ...rows]} lines={lines} action={action?.(close)} />);
   };
   const dim = (id) => Boolean(lit) && !lit.nodes.has(id);
@@ -133,7 +136,7 @@ function Diagram({ graph, layout: L, month, onLeads }) {
           initial={{ opacity: 0, scaleY: 0.7 }} animate={drawn ? { opacity: dim(n.id) ? 0.4 : 1, scaleY: 1 } : {}}
           transition={{ duration: 0.6, ease: EASE, delay: drawn && !hover ? delayOf(n.col) : 0 }}
           onMouseEnter={() => setHover(n.id)} onFocus={() => setHover(n.id)} onClick={(e) => openNode(e, n.id)}>
-          <b className="ps2-num"><CountUp value={n.value} format={(v) => fr(Math.round(v))} delay={Math.round(delayOf(n.col) * 1000)} /></b>
+          <b className="ps2-num"><CountUp value={n.shown ?? n.value} format={(v) => fr(Math.round(v))} delay={Math.round(delayOf(n.col) * 1000)} />{n.counted && <LeadStar counted={n.counted} nested />}</b>
           <span className="ps2-flow-block-label">{n.short || n.label}</span>
         </Motion.button>
       ))}
@@ -159,13 +162,13 @@ function FlowList({ graph }) {
     const nodes = graph.nodes.filter((n) => n.col === col);
     if (!nodes.length) return;
     rows.push({ head: true, key: `h-${col}`, label: title });
-    nodes.forEach((n) => rows.push({ key: n.id, label: n.id === 'root' ? 'Fiches reçues' : nodeText(n), value: n.value, color: n.color }));
+    nodes.forEach((n) => rows.push({ key: n.id, label: n.id === 'root' ? 'Fiches reçues' : nodeText(n), value: n.value, shown: n.shown, counted: n.counted, color: n.color }));
   });
   return (
     <div className="ps2-flow-list" role="list">
       {rows.map((n, i) => (n.head ? <div key={n.key} className="ps2-flow-list-head">{n.label}</div> : (
         <div key={n.key} role="listitem" className="ps2-flow-row">
-          <span>{n.label}</span><b className="ps2-num">{fr(n.value)}</b>
+          <span>{n.label}</span><b className="ps2-num">{fr(n.shown ?? n.value)}{n.counted && <LeadStar counted={n.counted} />}</b>
           <span className="ps2-flow-bar"><Motion.i style={{ background: n.color }} initial={{ width: 0 }}
             animate={{ width: drawn ? `${(n.value / graph.total) * 100}%` : 0 }} transition={{ duration: 0.8, ease: EASE, delay: 0.1 + i * 0.03 }} /></span>
         </div>

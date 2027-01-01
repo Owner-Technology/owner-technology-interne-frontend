@@ -21,6 +21,7 @@ import {
   byWeek, headcountText, provenanceColor, revenueText,
 } from './model.js';
 import LeadHistoryPanel from '../perfSales/v2/LeadHistory.jsx';
+import LeadStar from '../leadCount/LeadStar.jsx';
 import '../perfSales/v2/v2.css';
 import './leads.css';
 
@@ -187,9 +188,12 @@ function LeadsCard({ state, prev, cmp, when, onPickDay, onSeeLeads, only = false
       {d && (
         <>
           <div className="ld-hero">
-            <button type="button" className="ld-hero-btn" onClick={() => onSeeLeads(null)} title="Voir les leads">
-              <BigNumber value={d.total.leads} />
-            </button>
+            <div className="ld-hero-line">
+              <button type="button" className="ld-hero-btn" onClick={() => onSeeLeads(null)} title="Voir les leads">
+                <BigNumber value={d.total.leads} />
+              </button>
+              {d.channels.length > 0 && d.channels.every((c) => c.key === 'meta_ads') && <LeadStar counted={d.ads_lead_count} />}
+            </div>
             <div className="ld-hero-sub">
               <span>{d.total.leads > 1 ? 'leads reçus' : 'lead reçu'} {when}</span>
               <Versus value={d.total.leads} previous={prev?.total?.leads} cmp={cmp} />
@@ -223,14 +227,14 @@ function LeadsCard({ state, prev, cmp, when, onPickDay, onSeeLeads, only = false
 // ── Ads Meta ──────────────────────────────────────────────────────────────────────────────────────
 
 // Pour rapprocher les chiffres de l'équipe ads : chaque compte des deux portefeuilles Owner, et ce qui est arrivé chez
-// nous (fiches brutes, doublons écartés).
-function AdsCheck({ meta, channels }) {
+// nous (leads uniques, avec leur détail à l'astérisque).
+function AdsCheck({ meta, channels, counted }) {
   const accounts = meta?.accounts || [];
   const by = byKey(channels);
   const ads = by.meta_ads || { raw: 0, duplicates: 0 };
   const web = by.webinar || { raw: 0, duplicates: 0, details: [] };
   const direct = (web.details || []).flatMap((x) => x.children).filter((x) => x.label === "Page d'inscription").reduce((sum, x) => sum + x.count, 0);
-  const dups = ads.duplicates + web.duplicates;
+  const dups = (counted?.duplicates ?? ads.duplicates) + web.duplicates;
   return (
     <div className="ld-check">
       <Branch label="Par compte et doublons" note={`${plural(accounts.length, 'compte')} · ${dups ? plural(dups, 'doublon') : 'aucun doublon'}`}>
@@ -246,7 +250,7 @@ function AdsCheck({ meta, channels }) {
           </tbody>
         </table>
         <dl className="fst-kv">
-          <dt>Fiches des ads reçues chez nous</dt><dd className="fst-num">{count(ads.raw)} · {ads.duplicates ? plural(ads.duplicates, 'doublon') : 'aucun doublon'}</dd>
+          <dt>Leads uniques des ads, hors webinaire</dt><dd className="fst-num">{count(ads.total || 0)}<LeadStar counted={counted} /></dd>
           <dt>Inscrits au webinaire (landing)</dt><dd className="fst-num">{count(web.raw)}{direct ? `, dont ${count(direct)} en direct` : ''} · {web.duplicates ? plural(web.duplicates, 'doublon') : 'aucun doublon'}</dd>
         </dl>
       </Branch>
@@ -259,14 +263,13 @@ function AdsCheck({ meta, channels }) {
 // période comparée. Une catégorie qui dépense sans lead ressort en rouge.
 const colorOfCategory = (category) => (category === 'WEBINAIRE' ? channelColor('webinar') : categoryColor(category));
 
-// Ce qui est arrivé chez nous par les ads Meta (fiches des ads et inscrits venus du formulaire Meta), à côté des leads
-// comptés par Meta ; les inscrits en direct sur la LP du webinaire n'en font pas partie, ni le simulateur du site
-// (organique).
+// Ce qui est arrivé chez nous par les ads Meta, à côté des leads comptés par Meta : les leads uniques, puis à part les
+// inscrits au webinaire (par le formulaire Meta, en direct sur la LP). Le simulateur du site n'en fait pas partie (organique).
 function arrivedFromAds(channels) {
   const by = byKey(channels);
   const children = (by.webinar?.details || []).flatMap((x) => x.children || []);
   const sum = (label) => children.filter((x) => x.label === label).reduce((total, x) => total + x.count, 0);
-  return { meta: (by.meta_ads?.total || 0) + sum('Formulaire Meta'), direct: sum("Page d'inscription") };
+  return { meta: by.meta_ads?.total || 0, webinar: sum('Formulaire Meta'), direct: sum("Page d'inscription") };
 }
 
 function AdsCard({ state, prev, cmp, campaignsOpen, onCampaigns }) {
@@ -292,7 +295,7 @@ function AdsCard({ state, prev, cmp, campaignsOpen, onCampaigns }) {
               <BigNumber value={total?.cpl_eur} money="cents" />
               <div className="ld-hero-sub"><span>{euros(total?.spend_eur || 0)} dépensés · {plural(total?.leads || 0, 'lead Meta', 'leads Meta')}</span></div>
               <div className="ld-hero-sub ld-arrived">
-                <span>Reçus chez nous : <b className="fst-num">{count(arrived.meta)}</b> par Meta{arrived.direct ? <> + <b className="fst-num">{count(arrived.direct)}</b> via la LP du webinaire</> : null}</span>
+                <span>Reçus chez nous : <b className="fst-num">{count(arrived.meta)}</b><LeadStar counted={d.ads_lead_count} /> par Meta{arrived.webinar ? <> + <b className="fst-num">{count(arrived.webinar)}</b> {arrived.webinar > 1 ? 'inscrits' : 'inscrit'} au webinaire</> : null}{arrived.direct ? <> + <b className="fst-num">{count(arrived.direct)}</b> via la LP du webinaire</> : null}</span>
               </div>
               <div className="ld-hero-sub"><Versus value={total?.cpl_eur} previous={before?.cpl_eur} cmp={cmp} invert money /></div>
             </div>
@@ -325,7 +328,7 @@ function AdsCard({ state, prev, cmp, campaignsOpen, onCampaigns }) {
               )}
             </tfoot>
           </table>
-          <AdsCheck meta={meta} channels={d.channels} />
+          <AdsCheck meta={meta} channels={d.channels} counted={d.ads_lead_count} />
           <div className="fst-chart">
             <div className="fst-chart-title"><span>{h.weeks ? 'CPL semaine par semaine' : 'CPL jour par jour'}</span></div>
             <DayBars short days={h.days} inPeriod={h.in_period} values={values} format={(n) => count(Math.round(n))} weeks={h.weeks}
@@ -466,7 +469,7 @@ function ChannelsCard({ state, prev, cmp, onSeeLeads }) {
                       <tr className="ld-line" data-can={can || undefined} data-open={isOpen || undefined} aria-expanded={can ? isOpen : undefined}
                         onClick={can ? () => setOpen(isOpen ? null : c.key) : undefined} onMouseEnter={() => setHover(c.key)} onMouseLeave={() => setHover(null)}>
                         <td><ChannelTag channel={c.key} label={c.label} /></td>
-                        <td className="fst-num is-strong">{count(c.total)}</td>
+                        <td className="fst-num is-strong">{count(c.total)}{c.key === 'meta_ads' && <LeadStar counted={d.ads_lead_count} />}</td>
                         <td className="fst-num">{pct(c.share, 0)}</td>
                         <td className="fst-num">{count(c.r1)}</td>
                         {cmp && <td><Versus value={c.total} previous={before?.[c.key]?.total ?? 0} cmp={cmp} inTable /></td>}
@@ -1183,11 +1186,11 @@ const Margin = ({ value }) => <span className="ld-board-margin" data-tone={margi
 
 // Les KPI du haut : ce que l'acquisition a rapporté face à ce qu'elle a coûté sur la période. Une ligne qui se lit de
 // gauche à droite (leads reçus → clients signés → ARR Owner → coût → rentabilité), puis la même lecture canal par canal.
-function Kpi({ label, value, format = whole, sub, tone }) {
+function Kpi({ label, value, format = whole, sub, tone, star }) {
   return (
     <div className="ld-kpi-tile" data-tone={tone}>
       <span className="ld-eyebrow">{label}</span>
-      <Num className="ld-kpi-value fst-num" value={value ?? 0} format={format} duration={900} />
+      <span className="ld-kpi-value fst-num"><Num value={value ?? 0} format={format} duration={900} />{star}</span>
       <span className="ld-kpi-sub">{sub}</span>
     </div>
   );
@@ -1208,7 +1211,7 @@ function BoardKpisCard({ state, when, onSeeLeads, row = null }) {
       actions={b && !row && <button type="button" className="fst-btn is-small" onClick={() => onSeeLeads(null)}><List size={14} />Voir les leads</button>}>
       {b && t && (
         <div className="ld-kpis">
-          <Kpi label={row?.leadsLabel || 'Leads reçus'} value={leads}
+          <Kpi label={row?.leadsLabel || 'Leads reçus'} value={leads} star={row && !row.leadsRow && <LeadStar counted={row.lead_count} />}
             sub={from.r1 != null ? <>{plural(from.r1, 'R1 posé', 'R1 posés')} · {plural(from.r2, 'R2 posé', 'R2 posés')}</> : 'Tous canaux d\'acquisition'} />
           <Kpi label="Clients signés" value={t.net}
             sub={<>{plural(t.sales, 'vente')}, {plural(t.retracted, 'rétractation')}{row?.leadsRow
@@ -1243,7 +1246,7 @@ function BoardCells({ row, rdvKnown, sub = false }) {
   const costTitle = [row.ads_spend_eur != null && `Budget ads ${euros(row.ads_spend_eur)}`, `Commissions ${euros(row.commissions_eur)}`].filter(Boolean).join(' · ');
   return (
     <>
-      <td className="fst-num is-strong">{row.leads == null ? '' : count(row.leads)}</td>
+      <td className="fst-num is-strong">{row.leads == null ? '' : count(row.leads)}<LeadStar counted={row.lead_count} /></td>
       <td className="fst-num">{row.leads == null ? '' : rdv(row.r1, rdvKnown)}</td>
       <td className="fst-num">{row.leads == null ? '' : rdv(row.r2, rdvKnown)}</td>
       <td className="fst-num is-strong">
