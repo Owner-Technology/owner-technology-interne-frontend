@@ -1,11 +1,15 @@
 // Écarts du mois avec le montant payé (dev 15/12/2026 : « during the call, we see the page and we already see the gap
 // and why there is that gap […] "this one, we don't consider it this month. We consider it the next month" »).
 // Une ligne par personne : calculé, payé, écart ; l'écart s'ouvre sur les ventes qui le font, au centime.
+// Avant la paie (dev 31/12/2026 : « lui donner le résultat qu'on a, puis lui dire là où potentiellement peuvent être les
+// écarts, un peu plus subtilement ») : le calculé de chacun, et un écart possible au trait fin là où un point reste ouvert ;
+// il s'ouvre sur ses ventes et les deux façons de les compter, chacune avec son net.
 // Mouvement :
 // - arrivée, une fois : les lignes montent de 8 px en cascade (22 ms, 14 au plus) ;
 // - un écart qui tombe à zéro : sa pastille devient une coche, la ligne glisse vers les identiques (FLIP), son segment
 //   de la barre passe au vert ; les montants roulent d'une valeur à l'autre ;
 // - le détail d'une personne et les jours de l'arrêt de paie s'ouvrent en hauteur ;
+// - un écart possible tranché : sa pastille tourne pendant le calcul puis devient une coche, le net roule ;
 // - « La prime compte pour le palier » : la pastille choisie se remplit, les lignes du palier quittent l'écart.
 // Mouvement réduit : aucun déplacement, les valeurs changent dans l'image.
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -15,6 +19,7 @@ import { money, Rational, ZERO } from "./calculation.js";
 import { FLIP, GLIDE, SPRING_UI } from "./motion.js";
 import { addMonths, dayMonthLabel, monthName } from "./presentation.js";
 import { ProfileAvatar } from "./profileAvatar.jsx";
+import { openPoints, readPoint } from "./points.js";
 import { cutoffOf, reconcileRows, reconcileSummary, tiedToTier } from "./reconcile.js";
 import { Collapse, Roll } from "./transitions.jsx";
 import { IconButton } from "./ui.jsx";
@@ -62,9 +67,13 @@ function whyOf(row, period) {
 const statusOf = (line) =>
   line.kind === "tier" ? "Complément de palier" : line.paidOn ? `Payée le ${shortDay(line.paidOn)}` : "Pas encore payée";
 
-export function ReconcileView({ source, draft, period, month, direction, busy, onPaid, onCutoff, onLine, onAlign, onTierBonuses, onOpen }) {
+export function ReconcileView({ source, draft, period, month, direction, busy, onPaid, onCutoff, onLine, onAlign, onTierBonuses, onOpen, points, onPoint, calculator }) {
   const reduce = useReducedMotion();
-  const rows = useMemo(() => reconcileRows(source, draft, period), [source, draft, period]);
+  // Les personnes qui ont un écart possible passent devant, tant que leur montant payé n'est pas saisi.
+  const rows = useMemo(() => reconcileRows(source, draft, period)
+    .map((r) => ({ ...r, points: points.filter((p) => p.person === r.person).map((p) => readPoint(p, source, calculator)) }))
+    .sort((a, b) => (!b.gap && b.points.length ? 1 : 0) - (!a.gap && a.points.length ? 1 : 0)), [source, draft, period, points, calculator]);
+  const unsettled = rows.filter((r) => openPoints(r.points).length).length;
   const summary = useMemo(() => reconcileSummary(rows), [rows]);
   // Mois sans montant payé : le total calculé de l'équipe, en attendant la saisie.
   const calculated = useMemo(() => rows.reduce((sum, r) => (r.total ? sum.add(r.total) : sum), ZERO), [rows]);
@@ -106,6 +115,11 @@ export function ReconcileView({ source, draft, period, month, direction, busy, o
               <strong className="vr-num"><Roll id={money(calculated)} direction={direction}>{money(calculated)}</Roll></strong>
             </div>
           )}
+          {!summary.compared && unsettled > 0 && (
+            <div className="vr-recon-figures">
+              <span className="vr-figure">Écart possible <b className="vr-num">{plural(unsettled, "personne", "personnes")}</b></span>
+            </div>
+          )}
           <div className="vr-recon-tools">
             {month}
             <button type="button" className={`vr-action ${picking ? "open" : ""}`} aria-expanded={picking} onClick={() => setPicking((v) => !v)}>
@@ -138,8 +152,11 @@ export function ReconcileView({ source, draft, period, month, direction, busy, o
         </div>
         {rows.map((r, i) => {
           // Une ligne identique reste ouvrable si le palier y a été choisi à la main : on peut revenir dessus.
-          const isOpen = expanded === r.person, canOpen = !!r.gap && (!r.explanation.same || !!r.tierBonuses?.chosen);
-          const cause = canOpen ? causeOf(r, period) : "";
+          const isOpen = expanded === r.person, gapOpen = !!r.gap && (!r.explanation.same || !!r.tierBonuses?.chosen);
+          const canOpen = gapOpen || r.points.length > 0;
+          // Payé saisi : si un point ouvert fait l'écart au centime, c'est lui l'explication.
+          const match = r.gap && openPoints(r.points).find((p) => p.delta.add(r.gap).n === 0n);
+          const cause = match ? match.label : gapOpen ? causeOf(r, period) : r.gap ? "" : openPoints(r.points).map((p) => p.label).join(", ");
           return (
             <Motion.div key={r.person} layout={reduce ? false : "position"} className={`vr-recon-item ${busy === r.person ? "busy" : ""}`}
               initial={arrived.current || reduce ? false : { opacity: 0, y: 8 }}
@@ -154,14 +171,15 @@ export function ReconcileView({ source, draft, period, month, direction, busy, o
                 </button>
                 <span className="vr-num vr-recon-amount">{r.total ? <Roll id={money(r.total)} direction={direction} align="end">{money(r.total)}</Roll> : "—"}</span>
                 <PaidCell row={r} disabled={!!busy} onSave={(text) => onPaid(r, text)} />
-                <GapCell row={r} />
+                <GapCell row={r} explained={!!match} />
                 <span className="vr-recon-end">
                   {canOpen && <ChevronDown size={15} className={`vr-recon-chevron ${isOpen ? "open" : ""}`} aria-hidden="true" />}
                   <IconButton label={`Ouvrir le relevé de ${r.name}`} onClick={() => onOpen(r.person)}><ArrowUpRight size={15} /></IconButton>
                 </span>
               </div>
               <Collapse open={isOpen && canOpen}>
-                {canOpen && <GapLines row={r} period={period} disabled={!!busy} onLine={onLine} onAlign={onAlign} onTierBonuses={onTierBonuses} onOpen={onOpen} />}
+                {r.points.length > 0 && (!r.gap || match) && <PointLines row={r} onPoint={onPoint} />}
+                {gapOpen && !match && <GapLines row={r} period={period} disabled={!!busy} onLine={onLine} onAlign={onAlign} onTierBonuses={onTierBonuses} onOpen={onOpen} />}
               </Collapse>
             </Motion.div>
           );
@@ -172,22 +190,72 @@ export function ReconcileView({ source, draft, period, month, direction, busy, o
 }
 
 // Écart : pastille signée, ou coche quand le calculé vaut le payé ; l'une remplace l'autre sur place.
-function GapCell({ row }) {
+function GapCell({ row, explained }) {
   const reduce = useReducedMotion();
-  if (!row.gap) return <span className="vr-recon-gap" />;
-  const same = row.explanation.same;
+  if (!row.gap && !row.points.length) return <span className="vr-recon-gap" />;
+  if (row.points.some((p) => p.saving)) return <span className="vr-recon-gap"><span className="vr-button-spinner vr-recon-spinner" role="status" aria-label="Calcul en cours" /></span>;
+  const open = openPoints(row.points);
+  const same = row.gap ? row.explanation.same : !open.length;
   const pop = reduce ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } }
     : { initial: { opacity: 0, scale: 0.9 }, animate: { opacity: 1, scale: 1 }, exit: { opacity: 0, scale: 0.9, transition: { duration: 0.12 } } };
   return (
     <span className="vr-recon-gap">
       <AnimatePresence mode="popLayout" initial={false}>
         {same ? (
-          <Motion.span key="same" className="vr-recon-same" {...pop} transition={SPRING_UI} aria-label="Identique"><Check size={13} strokeWidth={2.4} /></Motion.span>
+          <Motion.span key="same" className="vr-recon-same" {...pop} transition={SPRING_UI} aria-label={row.gap ? "Identique" : "Écart possible tranché"}><Check size={13} strokeWidth={2.4} /></Motion.span>
+        ) : !row.gap ? (
+          <Motion.span key="maybe" className="vr-recon-pill maybe vr-num" title="Écart possible" {...pop} transition={SPRING_UI}>{maybeOf(open)}</Motion.span>
         ) : (
-          <Motion.span key="gap" className={`vr-recon-pill vr-num ${row.explanation.rest ? "open" : ""}`} {...pop} transition={SPRING_UI}>{signed(row.gap)}</Motion.span>
+          <Motion.span key="gap" className={`vr-recon-pill vr-num ${row.explanation.rest && !explained ? "open" : ""}`} {...pop} transition={SPRING_UI}>{signed(row.gap)}</Motion.span>
         )}
       </AnimatePresence>
     </span>
+  );
+}
+
+// L'écart possible d'une personne : un seul montant signé, ou « ± » quand deux points jouent autant dans les deux sens.
+function maybeOf(points) {
+  if (points.length === 1) return signed(points[0].delta);
+  const total = points.reduce((sum, p) => sum.add(p.delta), ZERO);
+  const up = points.reduce((sum, p) => (p.delta.n > 0n ? sum.add(p.delta) : sum), ZERO);
+  if (total.n === 0n) return `± ${money(up)}`;
+  return up.n === 0n || total.sub(up).n === 0n ? signed(total) : plural(points.length, "point", "points");
+}
+
+// Les points d'une personne : pourquoi, les ventes en jeu, et les deux façons de les compter avec le net de chacune.
+function PointLines({ row, onPoint }) {
+  return (
+    <div className="vr-recon-detail">
+      {row.points.map((p) => (
+        <div key={p.key} className="vr-point">
+          {p.why && <p className="vr-recon-why">{p.why}</p>}
+          <div className="vr-recon-group">
+            {p.lines.map((l) => (
+              <div key={`${l.kind}:${l.contractId}`} className="vr-recon-line">
+                <span className="vr-recon-client">
+                  <strong>{l.client}</strong>
+                  {l.kind === "team" && <small>Part d’équipe{l.seller ? `, vente de ${l.seller}` : ""}</small>}
+                </span>
+                <span className="vr-recon-status">{statusOf(l)}</span>
+                <span className="vr-num vr-recon-amount">{money(l.amount)}</span>
+              </div>
+            ))}
+          </div>
+          <div className="vr-point-options" role="group" aria-label={p.label}>
+            {p.options.map((o) => {
+              const active = (p.answer || p.applied).id === o.id;
+              return (
+                <button type="button" key={o.id} className={`vr-point-option ${active ? "active" : ""}`} aria-pressed={active}
+                  onClick={() => { if (p.answer?.id !== o.id) onPoint(p, o); }}>
+                  {o.label}
+                  {row.total && !p.saving && <b className="vr-num">{money(row.total.add(o.delta))}</b>}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
 

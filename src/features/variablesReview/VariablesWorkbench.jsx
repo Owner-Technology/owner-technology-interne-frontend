@@ -60,6 +60,7 @@ import { personFigures } from "./ticket.js";
 import { SaleChoice } from "./SaleChoice.jsx";
 import { ReconcileView } from "./Reconcile.jsx";
 import { cutoffKey, cutoffsOf, paidOutOf, tiedToTier } from "./reconcile.js";
+import { openPoints, pointsOf, settlePoint } from "./points.js";
 import { payslipOf } from "./payslip.js";
 import { SalesTable } from "./SalesTable.jsx";
 import { TeamShareTable } from "./TeamShareTable.jsx";
@@ -107,13 +108,19 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
   // Choix « valider toutes les ventes du mois » en cours d'enregistrement : {statementId, value}, gardé ici pour que la
   // carte montre le nouveau choix et le recalcul jusqu'au bout, même si elle se redessine.
   const [tierPending, setTierPending] = useState(null);
-  const [draft, setDraft] = useState(loaded.draft),
+  const [draft, storeDraft] = useState(loaded.draft),
     // Bloquant (brouillon illisible ou révision dépassée) : plus aucune écriture avant rechargement.
     [blockingError, setBlockingError] = useState(loaded.error),
     // Échec ponctuel (réseau) : rien n'a été appliqué, une nouvelle tentative reste possible.
     [saveError, setSaveError] = useState(""),
     [toast, setToast] = useState(null);
   const saving = useRef(false);
+  // Dernier brouillon connu, lisible entre deux enregistrements qui se suivent (choix sur les écarts possibles).
+  const latestDraft = useRef(draft);
+  function setDraft(next) {
+    latestDraft.current = next;
+    storeDraft(next);
+  }
   const salesPane = useRef(null);
   const paneRef = useCallback((el) => {
     salesPane.current = el;
@@ -132,13 +139,20 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
   // Le mois affiché est toujours un mois qui a des relevés (donc au moins une ligne d'équipe) :
   // une valeur inconnue (option absente, valeur vide) retombe sur le mois par défaut.
   const fallbackPeriod = periods.includes(source.defaultPeriod) ? source.defaultPeriod : periods.at(-1);
-  const [periodChoice, setPeriod] = useState(fallbackPeriod);
+  // La page s'ouvre sur le dernier mois qui a encore un écart possible, sinon sur le mois par défaut.
+  const [periodChoice, setPeriod] = useState(() => periods.findLast((p) => openPoints(pointsOf(loaded.draft, p)).length) ?? fallbackPeriod);
   const period = periods.includes(periodChoice) ? periodChoice : fallbackPeriod;
   const team = useMemo(() => teamRows(source, draft, period), [source, draft, period]);
   const totals = useMemo(() => teamTotals(team), [team]);
   const [person, setPerson] = useState(() => team[0]?.person ?? null);
-  // Vue de la page : les écarts avec le payé (dès qu'un montant payé existe pour le mois ouvert), ou les relevés.
-  const [view, setView] = useState(() => (team.some((r) => paidOutOf(statementSettings(r.statement, loaded.draft))) ? "gaps" : "statements"));
+  // Choix en cours d'enregistrement sur les écarts possibles ({ point: option }) : ils s'affichent tout de suite et partent
+  // l'un après l'autre.
+  const [settling, setSettling] = useState({});
+  const settleQueue = useRef([]);
+  const points = useMemo(() => pointsOf(draft, period).map((p) => (settling[p.key]
+    ? { ...p, saving: true, answer: p.options.find((o) => o.id === settling[p.key]) } : p)), [draft, period, settling]);
+  // Vue de la page : les écarts dès qu'un montant payé ou un écart possible existe pour le mois ouvert, sinon les relevés.
+  const [view, setView] = useState(() => (openPoints(points).length || team.some((r) => paidOutOf(statementSettings(r.statement, loaded.draft))) ? "gaps" : "statements"));
   const [gapBusy, setGapBusy] = useState(null);
   const row = team.find((r) => r.person === person) || team[0];
   const statement = row.statement;
@@ -342,6 +356,7 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
   // options.reload : le serveur applique le réglage (arrêt de la paie, alignement), la source est relue.
   async function commit(next, action, detail, before, after, options = {}) {
     const target = options.target || statement;
+    const base = options.base || draft;
     if (blockingError) {
       notify("Rechargez cette page avant de continuer.");
       return false;
@@ -350,7 +365,7 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
     const item = { id: crypto.randomUUID(), at: new Date().toISOString(), statementId: target.id, person: target.person, action, detail, before, after };
     saving.current = true;
     try {
-      const response = await saveDraft({ expected_revision: draft.revision, changes: next.changes, settings: next.settings, audit_item: item });
+      const response = await saveDraft({ expected_revision: base.revision, changes: next.changes, settings: next.settings, audit_item: item });
       setDraft(parseDraft(response?.draft));
       setSaveError("");
       setMotionState({ direction: 1, cause: "edit" });
@@ -358,8 +373,9 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
       // (le palier solde les ventes du mois, ou les rend au mois où le client paie).
       // Un choix sur une vente (ou leur remise à zéro) est appliqué par le serveur : la source est relue aussi.
       const modeOf = (d) => d.settings?.[statement.id]?.tierMode ?? null;
-      if ((statement.tier?.reached && tierInputs(next) !== tierInputs(draft)) || saleChoicesOf(next) !== saleChoicesOf(draft)
-        || modeOf(next) !== modeOf(draft) || cutoffsOf(next) !== cutoffsOf(draft) || options.reload) {
+      const moved = (statement.tier?.reached && tierInputs(next) !== tierInputs(base)) || saleChoicesOf(next) !== saleChoicesOf(base)
+        || modeOf(next) !== modeOf(base) || cutoffsOf(next) !== cutoffsOf(base);
+      if (typeof options.reload === "function" ? options.reload() : moved || options.reload) {
         try {
           const data = await reload();
           setDraft(parseDraft(data.draft));
@@ -533,6 +549,37 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
       setGapBusy(null);
     }
   }
+  // Choix sur un écart possible : les réglages de l'option sont enregistrés, puis la source est relue (le serveur
+  // recalcule). On passe au suivant sans attendre : une seule relecture, après le dernier choix.
+  async function savePoint(point, option) {
+    setSettling((a) => ({ ...a, [point.key]: option.id }));
+    settleQueue.current.push({ point, option });
+    if (settleQueue.current.length > 1) return;
+    let unread = false;
+    while (settleQueue.current.length) {
+      const { point: p, option: o } = settleQueue.current[0];
+      while (saving.current) await new Promise((done) => setTimeout(done, 80));
+      const base = latestDraft.current;
+      const before = p.options.find((x) => x.id === base.settings[p.key]?.answer)?.label ?? null;
+      const saved = await commit({ ...base, settings: settlePoint(base.settings, p.key, o.id) }, "Écart possible tranché", `${p.label} · ${o.label}`,
+        before, o.label, { target: { id: p.key, person: p.person }, base, reload: () => {
+          unread = settleQueue.current.length > 1;
+          return !unread;
+        } });
+      // Dernier choix refusé alors que le précédent attendait sa relecture : on la fait ici.
+      if (!saved && unread && settleQueue.current.length === 1) {
+        try {
+          setDraft(parseDraft((await reload()).draft));
+        } catch {
+          setSaveError(SAVE_FAILED_MESSAGE);
+        }
+      }
+      settleQueue.current.shift();
+      if (!settleQueue.current.some((x) => x.point.key === p.key)) {
+        setSettling((a) => Object.fromEntries(Object.entries(a).filter(([key]) => key !== p.key)));
+      }
+    }
+  }
   function openStatement(name) {
     selectPerson(name);
     setView("statements");
@@ -664,7 +711,7 @@ export default function VariablesWorkbench({ source, initialDraft, saveDraft, sa
           {view === "gaps" ? (
             <ReconcileView source={source} draft={draft} period={period} month={monthNav} direction={motionState.direction} busy={gapBusy}
               onPaid={savePaidOut} onCutoff={saveCutoff} onLine={(r, line) => alignGap(r, [line])} onAlign={(r) => alignGap(r, r.explanation.lines)}
-              onTierBonuses={saveTierBonuses}
+              onTierBonuses={saveTierBonuses} points={points} onPoint={savePoint} calculator={calculator}
               onOpen={openStatement} />
           ) : (
           <div className="vr-layout">
