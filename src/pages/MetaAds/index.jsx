@@ -12,6 +12,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
 import apiClient from '../../services/apiClient.js';
+import { leadCountRows, withUniqueDays } from '../../components/leadCount/model.js';
 import SharedNavbar from '../../components/SharedNavbar.jsx';
 import Filters, { PERIODS } from './Filters.jsx';
 import MetricTiles from './MetricTiles.jsx';
@@ -28,6 +29,27 @@ import MetaEnrich, { useActiveAds } from '../../components/ceoCockpit/MetaEnrich
 const ALLOWED_ROLES = ['admin', 'ceo', 'marketing', 'acquisition_director', 'head_of_acquisition', 'finance_director', 'hr'];
 const MAX_SELECTED = 4;
 
+// ── bandeau du tableau des créas : de nos leads uniques au compteur de Meta ──
+// Le même détail que l'astérisque des leads ; pour un seul portefeuille, le rapprochement créa par créa.
+function LeadsStrip({ T, counted, reconciliation: r, padding }) {
+  if (!r) return null;
+  const strong = (v, color = T.text) => <strong style={{ color }}>{v}</strong>;
+  const rows = counted?.meta != null ? leadCountRows(counted) || [{ key: 'unique', label: 'Leads uniques, comme Meta', value: fmtInt(counted.unique) }] : null;
+  return (
+    <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', padding, fontSize: 12.5, color: T.textMuted, borderBottom: `1px solid ${T.borderSoft}`, background: T.surfaceAlt }}>
+      {rows ? rows.map((x) => <span key={x.key}>{x.label} {strong(x.value)}</span>) : (
+        <>
+          <span>Leads facturés par Meta {strong(fmtInt(r.meta_leads))}</span>
+          <span>Reçus au CRM {strong(fmtInt(r.received))}{r.recovery_rate != null && <span> ({Math.round(r.recovery_rate * 100)} %)</span>}</span>
+          <span>Doublons écartés {strong(fmtInt(r.duplicates))}</span>
+          <span>Écart inexpliqué {strong(fmtInt(r.unexplained), r.unexplained > 0 ? T.red : T.green)}</span>
+        </>
+      )}
+      {r.fresh_day && <span style={{ color: T.textFaint }}>aujourd'hui inclus, chiffres Meta du jour incomplets</span>}
+    </div>
+  );
+}
+
 // ── métriques (tuiles + courbe) ────────────────────────────────────────────
 function metricsFor(T) {
   const s = T.series;
@@ -35,7 +57,7 @@ function metricsFor(T) {
     { key: 'spend', label: 'Dépense', color: s[0], fmt: fmtEur, daily: (d) => d.spend },
     { key: 'leads', label: 'Leads', color: s[3], fmt: fmtInt, daily: (d) => d.leads },
     { key: 'sales', label: 'Ventes', color: s[2], fmt: fmtInt, daily: (d) => d.sales },
-    { key: 'cpl', label: 'Coût par lead', color: s[1], fmt: fmtEur2, goodWhenDown: true, daily: (d) => (d.leads ? d.spend / d.leads : null) },
+    { key: 'cpl', label: 'Coût par lead', color: s[1], fmt: fmtEur2, goodWhenDown: true, daily: (d) => { const n = d.meta_leads ?? d.leads; return n ? d.spend / n : null; } },
     { key: 'roas', label: 'Retour sur dépense', color: s[4], fmt: fmtRoas, daily: (d) => (d.spend ? d.ca / d.spend : null) },
     { key: 'reach', label: 'Portée', color: s[5], fmt: fmtCompact, daily: (d) => d.reach },
     { key: 'impressions', label: 'Impressions', color: s[6], fmt: fmtCompact, daily: (d) => d.impressions },
@@ -48,7 +70,7 @@ function valuesFrom(ov) {
   const t = ov.totals || {};
   const s = ov.sales || {};
   return {
-    spend: t.spend ?? null, leads: t.leads ?? null, sales: s.total ?? null, cpl: t.cpl ?? null,
+    spend: t.spend ?? null, leads: ov.lead_count?.shown ?? t.leads ?? null, sales: s.total ?? null, cpl: t.cpl ?? null,
     roas: t.spend ? (s.ca_attributed || 0) / t.spend : null, reach: t.reach ?? null, impressions: t.impressions ?? null, clicks: t.clicks ?? null,
     salesLine: s.total != null ? `${fmtInt(s.meta)} créa · ${fmtInt(s.webinaire)} webinaire · ${fmtInt(s.hors_meta)} hors Meta${s.sans_client ? ` · ${fmtInt(s.sans_client)} sans client` : ''}` : null,
   };
@@ -77,7 +99,7 @@ function daysFrom(ov) {
   if (!ov?.daily) return [];
   const sales = {}, ca = {};
   (ov.sales?.detail || []).forEach((x) => { if (x.date) { sales[x.date] = (sales[x.date] || 0) + 1; ca[x.date] = (ca[x.date] || 0) + (x.attributed_to ? x.amount || 0 : 0); } });
-  return ov.daily.map((d) => ({ ...d, sales: sales[d.date] || 0, ca: ca[d.date] || 0 }));
+  return withUniqueDays(ov.daily, ov.lead_count).map((d) => ({ ...d, sales: sales[d.date] || 0, ca: ca[d.date] || 0 }));
 }
 
 function previousWindow(since, until) {
@@ -262,15 +284,7 @@ export default function MetaAds({ embedded = false, darkMode: parentDark = false
           detail={(
             <>
               <div className="cp-meta-dims"><Segmented value={tab} onChange={setTab} label="Dimension" options={TABS} /></div>
-              {reconciliation && (
-                <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', padding: '10px 22px', fontSize: 12.5, color: T.textMuted, borderBottom: `1px solid ${T.borderSoft}`, background: T.surfaceAlt }}>
-                  <span>Leads facturés par Meta <strong style={{ color: T.text }}>{fmtInt(reconciliation.meta_leads)}</strong></span>
-                  <span>Reçus au CRM <strong style={{ color: T.text }}>{fmtInt(reconciliation.received)}</strong>{reconciliation.recovery_rate != null && <span> ({Math.round(reconciliation.recovery_rate * 100)} %)</span>}</span>
-                  <span>Doublons écartés <strong style={{ color: T.text }}>{fmtInt(reconciliation.duplicates)}</strong></span>
-                  <span>Écart inexpliqué <strong style={{ color: reconciliation.unexplained > 0 ? T.red : T.green }}>{fmtInt(reconciliation.unexplained)}</strong></span>
-                  {reconciliation.fresh_day && <span style={{ color: T.textFaint }}>aujourd'hui inclus, chiffres Meta du jour incomplets</span>}
-                </div>
-              )}
+              <LeadsStrip T={T} counted={ovData?.lead_count} reconciliation={reconciliation} padding="10px 22px" />
               {salesSummary && (
                 <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', padding: '10px 22px', fontSize: 12.5, color: T.textMuted, borderBottom: `1px solid ${T.borderSoft}`, background: T.surfaceAlt }}>
                   <span><strong style={{ color: T.text }}>{fmtInt(salesSummary.total)}</strong> {cockpit ? 'ventes déclarées hors webinaire' : 'ventes déclarées, même total que le Suivi des ventes'}</span>
@@ -314,7 +328,7 @@ export default function MetaAds({ embedded = false, darkMode: parentDark = false
         {/* ── métriques + courbe ── */}
         <section style={{ marginTop: 16, background: T.surface, border: `1px solid ${T.border}`, borderRadius: T.radius, boxShadow: T.shadow }}>
           <div style={{ padding: 16 }}>
-            <MetricTiles T={T} metrics={METRICS} values={values} previous={prevValues} selected={selected} onToggle={onToggle} />
+            <MetricTiles T={T} metrics={METRICS} values={values} counted={ovData?.lead_count} previous={prevValues} selected={selected} onToggle={onToggle} />
           </div>
           <div style={{ padding: '0 16px 16px' }}>
             {overview.error ? <div style={{ height: 120, display: 'flex', alignItems: 'center', justifyContent: 'center', color: T.red, fontSize: 13 }}>{overview.error}</div>
@@ -326,15 +340,7 @@ export default function MetaAds({ embedded = false, darkMode: parentDark = false
         {/* ── tableau par dimension ── */}
         <section style={{ marginTop: 16, background: T.surface, border: `1px solid ${T.border}`, borderRadius: T.radius, boxShadow: T.shadow, overflow: 'hidden' }}>
           <DimensionTabs T={T} tabs={TABS} value={tab} onChange={setTab} />
-          {reconciliation && (
-            <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', padding: '10px 16px', fontSize: 12.5, color: T.textMuted, borderBottom: `1px solid ${T.borderSoft}`, background: T.surfaceAlt }}>
-              <span>Leads facturés par Meta <strong style={{ color: T.text }}>{fmtInt(reconciliation.meta_leads)}</strong></span>
-              <span>Reçus au CRM <strong style={{ color: T.text }}>{fmtInt(reconciliation.received)}</strong>{reconciliation.recovery_rate != null && <span> ({Math.round(reconciliation.recovery_rate * 100)} %)</span>}</span>
-              <span>Doublons écartés <strong style={{ color: T.text }}>{fmtInt(reconciliation.duplicates)}</strong></span>
-              <span>Écart inexpliqué <strong style={{ color: reconciliation.unexplained > 0 ? T.red : T.green }}>{fmtInt(reconciliation.unexplained)}</strong></span>
-              {reconciliation.fresh_day && <span style={{ color: T.textFaint }}>aujourd'hui inclus, chiffres Meta du jour incomplets</span>}
-            </div>
-          )}
+          <LeadsStrip T={T} counted={ovData?.lead_count} reconciliation={reconciliation} padding="10px 16px" />
           {salesSummary && (
             <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', padding: '10px 16px', fontSize: 12.5, color: T.textMuted, borderBottom: `1px solid ${T.borderSoft}`, background: T.surfaceAlt }}>
               <span><strong style={{ color: T.text }}>{fmtInt(salesSummary.total)}</strong> ventes déclarées, même total que le Suivi des ventes</span>

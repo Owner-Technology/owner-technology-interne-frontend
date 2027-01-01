@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FLOW, flowLayout, ribbonAt } from './flowLayout.js';
 import { flowGraph, nodeDetail, nodeText } from './flowData.js';
+import { nodeLeads } from './intakeData.js';
 
 // Octobre 2026 en direct (15/10, intake.links) : 497 fiches de Funnel Leads.
 const L = (channel, funnel, fate, n) => ({ channel, funnel, fate, n });
@@ -68,3 +69,16 @@ for (const [name, data] of Object.entries({ octobre: october, 'petites bandes': 
     });
   }
 }
+
+test('ADS : Ads Meta et organique à part, leads uniques affichés, mêmes fiches en aval', () => {
+  const S = (sub, funnel, fate, n) => ({ channel: 'ads', sub, funnel, fate, n });
+  const counted = { shown: 8, unique: 8, webinar: 0, duplicates: 1, site: 1, gap: 0, meta: 10 };
+  const g = flowGraph({ created: 15, ads_lead_count: counted, links: [S('meta', 'fr', 'ads_affectation', 6), S('meta', 'small', 'not_given_small', 3),
+    S('organic', 'fr', 'ads_affectation', 4), S('other', 'fr', 'ads_pool', 2)] });
+  const by = (id) => g.nodes.find((n) => n.id === id);
+  assert.deepEqual(['ch:ads:meta', 'ch:ads:organic', 'ch:ads:other'].map((id) => [by(id).label, by(id).value, by(id).shown]), [['Ads Meta', 9, 8], ['Organique', 4, undefined], ['Autres ads', 2, undefined]]);
+  assert.deepEqual([by('fun:fr').value, by('fun:small').value, by('ads:ads_affectation').value], [12, 3, 10]);
+  for (const id of ['ch:ads:meta', 'ch:ads:organic', 'ch:ads:other']) assert.equal(g.links.filter((l) => l.source === id).reduce((a, l) => a + l.value, 0), by(id).value);
+  const row = (sub) => ({ channel: 'ads', sub, funnel: 'fr', fate: 'ads_affectation' });
+  assert.equal(nodeLeads(by('ch:ads:organic'), 'décembre').pick({ leads: [row('meta'), row('organic')] }).length, 1);
+});

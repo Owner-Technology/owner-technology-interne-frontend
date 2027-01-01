@@ -15,6 +15,7 @@ import CreativeThumb from '../../pages/MetaAds/CreativeThumb.jsx';
 import { scoreColor } from '../../pages/MetaAds/CreativePanel.jsx';
 import { PLATFORM, POSITION } from '../../pages/MetaAds/tabs.jsx';
 import { fmtCompact, fmtEur, fmtEur2, fmtInt } from '../../pages/MetaAds/theme.js';
+import LeadStar from '../leadCount/LeadStar.jsx';
 import { Box } from './parts.jsx';
 import { daysIn, perDay } from './figures.js';
 
@@ -45,6 +46,7 @@ const times = (n) => (n == null ? '–' : `${n.toFixed(1).replace('.', ',')} ×`
 
 function SpendCard({ ov, values, prev, label, portfolio, span }) {
   const t = ov?.totals || {};
+  const leads = values?.leads ?? t.leads;      // les leads uniques ; le coût par lead reste celui de Meta
   const nDays = span ? daysIn(span.since, span.until) : (ov?.daily || []).length;
   const books = (ov?.portfolios || []).filter((p) => p.spend > 0);
   const totalBooks = books.reduce((a, p) => a + p.spend, 0) || 1;
@@ -55,9 +57,9 @@ function SpendCard({ ov, values, prev, label, portfolio, span }) {
         {prev?.spend ? <span className="cp-lead-sub"><Delta now={values?.spend} before={prev?.spend} goodWhenDown />par rapport aux {nDays} jours d'avant</span> : null}
       </div>
       <Kpis items={[
-        { label: 'Leads', value: fmtInt(t.leads), sub: <Delta now={values?.leads} before={prev?.leads} /> },
+        { label: 'Leads', value: <>{fmtInt(leads)}<LeadStar counted={ov?.lead_count} /></>, sub: <Delta now={values?.leads} before={prev?.leads} /> },
         { label: 'Coût par lead', value: fmtEur2(t.cpl), sub: <Delta now={values?.cpl} before={prev?.cpl} goodWhenDown /> },
-        { label: 'Par jour', value: nDays ? fmtEur2(t.spend / nDays) : '–', sub: nDays ? `${perDay(t.leads || 0, nDays)} leads par jour` : null },
+        { label: 'Par jour', value: nDays ? fmtEur2(t.spend / nDays) : '–', sub: nDays ? `${perDay(leads || 0, nDays)} leads par jour` : null },
       ]} />
       <div className="cp-foot">
         {portfolio === 'all' && books.length > 1 && (
@@ -194,7 +196,7 @@ function SalesCard({ month }) {
             {rows.map((x, i) => (
               <div key={x.month}>
                 <span><i style={{ background: MONTH_HUES[i] }} />{monthWord(x.month)[0].toUpperCase()}{monthWord(x.month).slice(1)}</span>
-                <span>{x.leads == null ? '–' : fmtInt(x.leads)}</span>
+                <span>{x.leads == null ? '–' : fmtInt(x.leads)}<LeadStar counted={x.lead_count} /></span>
                 <b>{fmtInt(x.sales)}</b>
               </div>
             ))}

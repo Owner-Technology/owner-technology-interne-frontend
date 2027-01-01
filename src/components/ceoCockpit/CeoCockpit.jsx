@@ -31,6 +31,7 @@ import { cockpitTheme } from '../../pages/MetaAds/theme.js';
 import AdSwitch from './AdSwitch.jsx';
 import { AdsRights } from './adsRights.js';
 import { FacebookMark, InstagramMark, LinkedinMark, MetaLogo, TiktokMark, YoutubeMark } from './AdsMark.jsx';
+import LeadStar from '../leadCount/LeadStar.jsx';
 import './cockpit.css';
 
 // La page Meta Ads, chargée seulement à l'ouverture de son onglet.
@@ -690,7 +691,7 @@ function AdsCard({ ads, month, range }) {
   const metaLate = day && a && a.meta_status !== 'ok';
   const reasons = [
     intake.small_revenue ? `${intake.small_revenue} CA sous 100 000 €` : null,
-    intake.duplicate ? plural(intake.duplicate, 'doublon') : null,
+    intake.duplicate ? `${intake.duplicate} déjà reçu${intake.duplicate > 1 ? 's' : ''} avant` : null,
     intake.other ? `${intake.other} autres` : null,
   ].filter(Boolean).join(', ');
   return (
@@ -715,7 +716,7 @@ function AdsCard({ ads, month, range }) {
         : <AdsDayLoading label={`Lecture du ${dayTitle(day, today).toLowerCase()}`} />) : (
         <>
           <div className="cp-big fst-num">
-            <Num value={a.leads} format={whole} duration={600} /><span className="cp-big-unit">leads</span>
+            <span><Num value={a.leads} format={whole} duration={600} /><LeadStar counted={a.lead_count} /></span><span className="cp-big-unit">leads</span>
             {!day && <span className="cp-ads-pace">·&nbsp;{perDay(ads.leads, daysIn(range.from, range.to))} par jour<Trend t={ads.trend} /></span>}
           </div>
           <div className="cp-hero-facts cp-ads-facts">

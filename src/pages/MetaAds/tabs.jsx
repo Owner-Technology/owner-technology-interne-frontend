@@ -22,6 +22,8 @@ export const POSITION = {
 };
 const BUCKET = { meta: ['Créa Meta', 'green'], webinaire: ['Webinaire', 'navy'], hors_meta: ['Hors Meta', 'muted'], sans_client: ['Sans client', 'red'] };
 const humanize = (v) => String(v || '').replace(/_/g, ' ');
+// Un jour montre ses leads uniques ; son coût par lead se lit sur les leads de Meta.
+const dayCpl = (r) => { const n = r.meta_leads ?? r.leads; return n ? r.spend / n : null; };
 const hasLeads = (rows) => (rows || []).some((r) => r.leads > 0);
 
 const money = (key, label, opts = {}) => ({ key, label, align: 'right', format: fmtEur, ...opts });
@@ -173,7 +175,7 @@ export const TABS = [
     columns: [
       { key: 'date', label: 'Jour', sortValue: (r) => r.date, render: (r) => fmtDay(r.date) },
       money('spend', 'Dépense'), compact('impressions', 'Impressions'), compact('reach', 'Personnes touchées'), int('clicks', 'Clics'), int('leads', 'Leads'),
-      { key: 'cpl', label: 'Coût / lead', align: 'right', sortValue: (r) => (r.leads ? r.spend / r.leads : null), render: (r) => (r.leads ? fmtEur2(r.spend / r.leads) : '—') },
+      { key: 'cpl', label: 'Coût / lead', align: 'right', sortValue: (r) => dayCpl(r), render: (r) => (dayCpl(r) != null ? fmtEur2(dayCpl(r)) : '—') },
       { key: 'sales', label: 'Ventes', align: 'right', format: fmtInt, strong: true, color: (r, T) => (r.sales ? T.green : T.textFaint) },
     ],
   },

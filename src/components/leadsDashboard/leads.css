@@ -37,6 +37,9 @@
 
 .ld-hero-btn { display: inline-flex; align-items: baseline; text-align: left; border-radius: 14px; transition: background .15s; }
 .ld-hero-btn:hover { background: var(--hover); }
+/* Le grand chiffre et l'astérisque des leads, hors du bouton. */
+.ld-hero-line { display: flex; align-items: flex-start; gap: 8px; }
+.ld-hero-line .lead-star { font-size: 26px; color: var(--ink); }
 
 /* Liste des leads reçus, à droite. */
 .ld-scrim { position: fixed; inset: 0; z-index: 60; background: rgba(28, 27, 25, .22); }

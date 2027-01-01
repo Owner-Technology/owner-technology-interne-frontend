@@ -7,6 +7,7 @@
 
 import React from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
+import LeadStar from '../../components/leadCount/LeadStar.jsx';
 import Pict from './icons.jsx';
 import { CountUp, EASE } from './motion.jsx';
 
@@ -21,7 +22,7 @@ function Delta({ current, previous, goodWhenDown, onColor, T }) {
   return <span title="par rapport à la période précédente de même durée" style={{ fontSize: 11.5, color, fontVariantNumeric: 'tabular-nums' }}>{flat ? 'stable' : `${up ? '↑' : '↓'} ${Math.abs(pct).toFixed(0)} %`}</span>;
 }
 
-export default function MetricTiles({ T, metrics, values, previous, selected, onToggle }) {
+export default function MetricTiles({ T, metrics, values, previous, selected, onToggle, counted }) {
   const reduce = useReducedMotion();
   return (
     <div style={{ display: 'grid', gap: 0, gridTemplateColumns: `repeat(${metrics.length}, minmax(0, 1fr))`, border: `1px solid ${T.border}`, borderRadius: T.radius, overflow: 'hidden', background: T.surface }}>
@@ -44,7 +45,7 @@ export default function MetricTiles({ T, metrics, values, previous, selected, on
               {m.label}
             </div>
             <div style={{ marginTop: 6, fontSize: 24, fontWeight: 500, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-              {typeof v === 'number' && Number.isFinite(v) ? <CountUp value={v} format={m.fmt} /> : (v ?? '—')}
+              {typeof v === 'number' && Number.isFinite(v) ? <CountUp value={v} format={m.fmt} /> : (v ?? '—')}{m.key === 'leads' && <LeadStar counted={counted} nested />}
             </div>
             <div style={{ marginTop: 5, minHeight: 15, display: 'flex', alignItems: 'center', gap: 6 }}>
               <Delta current={v} previous={p} goodWhenDown={m.goodWhenDown} onColor={on} T={T} />

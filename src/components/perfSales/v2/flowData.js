@@ -31,6 +31,15 @@ export const WEBINAR_LINKS = {
 };
 const LINK_ORDER = ['lamia', 'aurelie', 'setter', 'live'];
 
+// D'où vient une fiche du canal ADS (dev 01/01/2027 : « il faut qu'on soit en raccord ») : `links[].sub`, calculé par le
+// serveur (perf_intake.ads_link) d'après le canal de la page Leads. Les cases d'aujourd'hui restent communes.
+export const ADS_LINKS = {
+  meta: { label: 'Ads Meta', color: '#8fbdf3' },
+  organic: { label: 'Organique', color: '#7fd3df' },
+  other: { label: 'Autres ads', color: '#cfc8bd' },
+};
+const ADS_LINK_ORDER = ['meta', 'organic', 'other'];
+
 export const FUNNEL = {
   fr: { label: 'Traitables', sub: 'tél. FR, 100 k€ et plus', color: 'var(--navy)' },
   non_fr: { label: 'Tél. non français', color: '#b5b0a8' },
@@ -103,16 +112,30 @@ export function flowGraph(intake) {
       }
       continue;
     }
-    const id = `ch:${channel}`;
-    nodes.push({ id, col: 1, label: c.label, value: sum(own), color: c.color, group: channel, kind: 'channel' });
-    links.push({ source: 'root', target: id, value: sum(own) });
+    // ADS : un bloc par provenance (pub Meta, organique), tous vers les mêmes blocs Funnel Leads.
+    const subs = channel === 'ads' && own.some((r) => r.sub) ? [...new Set(own.map((r) => r.sub || 'other'))].sort((a, b) => rank(ADS_LINK_ORDER, a) - rank(ADS_LINK_ORDER, b)) : [null];
+    const sources = subs.map((sub) => {
+      const part = sub ? own.filter((r) => (r.sub || 'other') === sub) : own;
+      const view = sub ? ADS_LINKS[sub] || { label: sub, color: c.color } : c;
+      const id = sub ? `ch:ads:${sub}` : `ch:${channel}`;
+      // Ads Meta : le chiffre montré est celui des leads uniques, comme partout ; le bloc garde l'échelle de ses fiches.
+      const counted = sub === 'meta' ? intake.ads_lead_count || null : null;
+      nodes.push({ id, col: 1, label: view.label, value: sum(part), color: view.color, group: channel, kind: 'channel',
+        ...(sub ? { link: sub } : {}), ...(counted ? { shown: counted.unique, counted } : {}) });
+      links.push({ source: 'root', target: id, value: sum(part) });
+      return { id, part };
+    });
+    const [{ id }] = sources;
     if (channel === 'ads') {
       for (const funnel of FUNNEL_ORDER) {
         const part = own.filter((r) => r.funnel === funnel);
         if (!sum(part)) continue;
         const fid = `fun:${funnel}`;
         nodes.push({ id: fid, col: 2, label: FUNNEL[funnel].label, sub: FUNNEL[funnel].sub, value: sum(part), color: FUNNEL[funnel].color, group: 'ads', kind: 'funnel', funnel });
-        links.push({ source: id, target: fid, value: sum(part) });
+        for (const s of sources) {
+          const n = sum(s.part.filter((r) => r.funnel === funnel));
+          if (n) links.push({ source: s.id, target: fid, value: n });
+        }
         part.forEach((r) => addLeaf('ads', r.fate, r.n, fid));
       }
     } else {
